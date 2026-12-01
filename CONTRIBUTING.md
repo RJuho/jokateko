@@ -4,15 +4,17 @@ Thanks for helping! Jokateko is developed with Jokateko: the plan, the architect
 
 ## Setup
 
-**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Bun and Playwright Chromium, and runs `make skills` on creation.
+**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Bun and Playwright Chromium, and runs `just skills` on creation.
 
-**Manual.** You need Go 1.27+, [Bun](https://bun.sh) 1.4+ and `make`. `make install-tools` installs `sqlc`, which only `make generate` needs. Run `make skills` once to restore the AI agent skills listed in `skills-lock.json`.
+**Manual.** You need Go 1.27+, [Bun](https://bun.sh) 1.4+ and [just](https://just.systems) 1.40+. `just install-tools` installs `sqlc`, which only `just generate` needs. Run `just skills` once to restore the AI agent skills listed in `skills-lock.json`.
 
-## Make targets
+## Recipes
 
-| Target | Does |
+The `justfile` holds all build, test and setup recipes. Run `just` to list them. Set variables through the environment, for example `INSTALL_DIR=/usr/local/bin just install` or `FUZZTIME=1m just fuzz-all`.
+
+| Recipe | Does |
 |---|---|
-| `build` · `install` | Build `bin/jokateko` (rebuilds the web UI if needed); copy it to `INSTALL_DIR` (default `~/.local/bin`) |
+| `build` · `install` | Build `bin/jokateko` (always rebuilds the web UI first); copy it to `INSTALL_DIR` (default `~/.local/bin`) |
 | `test` · `cover` | Go tests with `CGO_ENABLED=0`; `cover` also writes `coverage.out` and prints total coverage |
 | `lint` | `gofmt` check and `go vet` |
 | `e2e-test` · `lighthouse-test` | Playwright end-to-end tests; Lighthouse audits of every view (reports in `lighthouse-report/`) |
@@ -37,7 +39,7 @@ Thanks for helping! Jokateko is developed with Jokateko: the plan, the architect
 
 - **Go:** standard `testing`, next to the code as `*_test.go`.
 - **Web UI:** `bun test` unit tests next to the code, Playwright specs in `tests/e2e/`. Target elements only through `data-testid`.
-- **Before a PR:** `make lint test e2e-test` and `jokateko parse` must pass.
+- **Before a PR:** `just lint test e2e-test` and `jokateko parse` must pass.
 - **Race detector:** `go test -race` needs CGO and a C compiler, which the devcontainer doesn't have. Run it on a host that does when you touch concurrency.
 
 ## AI-assisted contributions

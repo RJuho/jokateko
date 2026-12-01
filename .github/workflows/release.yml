@@ -41,7 +41,7 @@ jobs:
           fetch-depth: 0
 
       - name: Build and Cross-Compile Static Binaries
-        run: make cross-compile VERSION=$VERSION
+        run: just cross-compile
 
       # Run the installer against the binaries about to be published (checksum check, install, run)
       - name: Verify Installer

@@ -23,7 +23,7 @@ COPY --chown=bun:bun . .
 USER bun
 
 # Build self-contained Web UI and compile zero-CGO static executable
-RUN make ui-build && GOOS=$TARGETOS GOARCH=$TARGETARCH make build
+RUN just ui-build && GOOS=$TARGETOS GOARCH=$TARGETARCH just build
 
 # ==============================================================================
 # Final stage: minimal, zero-attack-surface container (FROM scratch)

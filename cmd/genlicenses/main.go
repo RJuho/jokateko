@@ -1,5 +1,5 @@
 // Package main generates an automated license report for all Go and Web dependencies.
-// Run via 'go run ./cmd/genlicenses' or 'make generate'.
+// Run via 'go run ./cmd/genlicenses' or 'just generate'.
 package main
 
 import (

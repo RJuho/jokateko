@@ -7,7 +7,7 @@
 		]
 	},
 	"remoteUser": "bun",
-	"postCreateCommand": "make skills",
+	"postCreateCommand": "just skills",
 	"forwardPorts": [8080, 4321],
 	"portsAttributes": {
 		"8080": {
@@ -26,7 +26,7 @@
 				"biomejs.biome",
 				"bradlc.vscode-tailwindcss",
 				"golang.Go",
-				"ms-vscode.makefile-tools",
+				"nefrob.vscode-just-syntax",
 				"GitHub.vscode-github-actions"
 			],
 			"settings": {

@@ -48,7 +48,7 @@ chmod +x jokateko-linux-amd64 && mv jokateko-linux-amd64 ~/.local/bin/jokateko
 docker run --rm -p 8080:8080 -e JOKATEKO_HOST=0.0.0.0 -v "$PWD:/workspace" ghcr.io/rjuho/jokateko
 ```
 
-**From source.** This needs Go 1.27+ and [Bun](https://bun.sh). `make build` puts the binary in `bin/jokateko`, and `make install` copies it to `~/.local/bin`. (`go install` does not work, because the embedded web UI is generated at build time.)
+**From source.** This needs Go 1.27+, [Bun](https://bun.sh) and [just](https://just.systems). `just build` puts the binary in `bin/jokateko`, and `just install` copies it to `~/.local/bin`. (`go install` does not work, because the embedded web UI is generated at build time.)
 
 ## Quickstart
 

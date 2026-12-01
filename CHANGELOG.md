@@ -4,6 +4,10 @@ All notable changes to Jokateko are listed here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+
+- **Build:** a `justfile` replaces the `Makefile`. The recipe names are the same, so use `just build`, `just test` or `just install` in place of `make …`. Run `just` to list all recipes. Recipes always rebuild the web UI, because `just` does not compare file times.
+
 ### Added
 
 - **Online board:** each stable release publishes Jokateko's own board, exported by the release binary with `jokateko build`, at https://jokateko.dev/jokateko/.

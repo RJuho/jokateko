@@ -4,7 +4,7 @@ package main
 // to `go mod edit -json` and `go list -deps ./cmd/jokateko` and depend on the
 // repository's go.mod and module cache, so a unit test would be slow,
 // environment-dependent and would not exercise anything the pure helpers below
-// don't already check. `make generate` exercises them end to end.
+// don't already check. `just generate` exercises them end to end.
 
 import (
 	"os"

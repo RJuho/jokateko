@@ -1,7 +1,7 @@
 #!/bin/sh
 # End-to-end test for site/install.sh against locally built release assets.
 #
-#   sh tests/install/run.sh [asset-dir]   (default: bin, as written by `make cross-compile`)
+#   sh tests/install/run.sh [asset-dir]   (default: bin, as written by `just cross-compile`)
 #
 # Runs the installer under dash (strict POSIX) when available, else sh.
 set -eu
@@ -27,7 +27,7 @@ run() {
 	env JOKATEKO_INSTALL_DIR="$work/$name" "$@" "$shell" "$script" >"$work/out" 2>&1
 }
 
-[ -f "$assets/checksums.txt" ] || die "no checksums.txt in $assets; run make cross-compile"
+[ -f "$assets/checksums.txt" ] || die "no checksums.txt in $assets; run just cross-compile"
 
 # 1. Happy path: verifies, installs, the binary runs
 run ok JOKATEKO_DOWNLOAD_URL="file://$assets" || die "install from $assets"

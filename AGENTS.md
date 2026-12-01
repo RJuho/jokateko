@@ -12,12 +12,12 @@ More resources:
 - [Valibot documentation](https://valibot.dev/llms.txt)
 - [daisyUI documentation](https://daisyui.com/llms.txt)
 
-Remember to check SKILLS (restore them with `make skills` after cloning) and inspect the active MCP server to see what tools are available and review their schemas.
+Remember to check SKILLS (restore them with `just skills` after cloning) and inspect the active MCP server to see what tools are available and review their schemas.
 
 ## Workflow
 *   Follow given task, document key details to Jokateko Tasks, or if suitable Strategies or Glossary. Check Jokateko MCP tools for Tasks, Strategies and Glossary.
 *   Do not make a git commit by yourself, everything must be validated by human.
-*   When you are done, leave the task in the 'In Review' (`in_review`) column to wait for human check. Also build and install Jokateko with `make install` (installs to `INSTALL_DIR`, default `~/.local/bin`), so the MCP server picks up your changes.
+*   When you are done, leave the task in the 'In Review' (`in_review`) column to wait for human check. Also build and install Jokateko with `just install` (installs to `INSTALL_DIR`, default `~/.local/bin`), so the MCP server picks up your changes.
 
 ## 1. Project Overview
 This project is a local, Markdown-driven Kanban and task management tool designed for both human developers and AI agents. It operates on a "Tasks-as-Code" and "Spec-First" methodology, where the repository files are the absolute source of truth. The architecture relies on a local backend that handles safe file writing and provides structured Model Context Protocol (MCP) interfaces to AI agents.
