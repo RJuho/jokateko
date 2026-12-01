@@ -58,3 +58,6 @@ lighthouse-report/
 
 # Claude local
 .claude/*.local.*
+
+# Dump
+dump/
