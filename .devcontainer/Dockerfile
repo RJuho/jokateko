@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fd-find \
     jq \
     bat \
+    just \
     && rm -rf /var/lib/apt/lists/* \
     && sed -i 's|/bin/sh|/bin/bash|' /etc/passwd \
     && ln -s $(which fdfind) /usr/local/bin/fd \
