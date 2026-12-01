@@ -1,5 +1,8 @@
 # Project name: jokateko
 
+- Use English in documentation, comments and code, regardless of the language of the instructions and the discussion.
+- Use ASD-STE100 Simplified Technical English for about 80 % of all prose: docs, comments, commit messages and changelog entries.
+
 Other documentation:
 - README.md (CLI reference)
 - Architecture and specifications are Jokateko strategies and glossary terms (`list_strategies`, `lookup_glossary`); start with the tier-1 `architecture` strategy
