@@ -15,7 +15,7 @@ More resources:
 Remember to check SKILLS (restore them with `just skills` after cloning; `just claude-plugins` installs the Claude Code plugins) and inspect the active MCP server to see what tools are available and review their schemas.
 
 ## Workflow
-*   Follow given task, document key details to Jokateko Tasks, or if suitable Strategies or Glossary. Check Jokateko MCP tools for Tasks, Strategies and Glossary.
+*   Follow given task, document key details to Jokateko Tasks, or if suitable Strategies or Glossary. Check Jokateko MCP tools for Tasks, Strategies and Glossary. By default use Medium priority for Tasks, unless otherwise stated.
 *   Do not make a git commit by yourself, everything must be validated by human.
 *   When you are done, leave the task in the 'In Review' (`in_review`) column to wait for human check. Also build and install Jokateko with `just install` (installs to `INSTALL_DIR`, default `~/.local/bin`), so the MCP server picks up your changes.
 
