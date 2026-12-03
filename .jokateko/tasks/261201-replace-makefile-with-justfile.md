@@ -1,11 +1,11 @@
 +++
 title = 'Replace Makefile with justfile'
-status = 'in_review'
+status = 'done'
 priority = 'medium'
-tags = ['build', 'refactor', 'ci', 'devcontainer']
-summary = 'Part 1 of the build and tooling refactor. A `justfile` replaces the `Makefile`, with the same recipe names, and CI, Docker, devcontainer and docs use `just`.'
+tags = ['build', 'ci', 'devcontainer', 'refactor']
+summary = 'Part 1 of the build and tooling refactor is done. A `justfile` replaces the `Makefile` with the same recipe names, and CI, Docker, the devcontainer and the docs use `just`.'
 created_at = '2026-12-01T16:26:24Z'
-changed_at = '2026-12-01T16:26:24Z'
+changed_at = '2026-12-03T07:48:32Z'
 +++
 
 ## Specification
@@ -29,3 +29,12 @@ Decisions (maintainer, 2026-12-01):
 ## Notes
 - Verified: Go tests all ok, e2e 60/60, installer 6/6, fuzz-markdown 2s ok.
 - **Found, not fixed:** when `licenses.json` is missing and `go run ./cmd/genlicenses` regenerates it, all Go packages are missing from `internal/version/licenses.json` and `web/src/data/licenses.json`. The Makefile ran the same command, so this is a genlicenses problem, not a justfile problem. Both files were restored from git.
+
+## Completion Summary
+- **Completed At:** 2026-12-03T07:48:32Z
+
+### What Was Done
+The `Makefile` is removed. The `justfile` (just 1.40+) has the same recipes in groups, with `env()` overrides for INSTALL_DIR, FUZZTIME and other variables. CI, Dockerfiles, the devcontainer, CONTRIBUTING and the CHANGELOG use `just`. The human reviewed and committed the change.
+
+### Why / Rationale
+`just` has clear recipe syntax, recipe groups, parameters and `just --list`, without Make's file-timestamp rules. Because `just` does not compare file times, recipes always rebuild the web UI, which the user accepted.
