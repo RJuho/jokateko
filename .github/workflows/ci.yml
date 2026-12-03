@@ -41,6 +41,9 @@ jobs:
       - name: Build Web UI
         run: just ui-build
 
+      - name: Lint (gofmt, go vet, agent files, MCP config, hooks)
+        run: just lint
+
       - name: Run Go Unit Tests
         run: just test
 

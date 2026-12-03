@@ -12,12 +12,50 @@ More resources:
 - [Valibot documentation](https://valibot.dev/llms.txt)
 - [daisyUI documentation](https://daisyui.com/llms.txt)
 
-Remember to check SKILLS (restore them with `just skills` after cloning) and inspect the active MCP server to see what tools are available and review their schemas.
+Remember to check SKILLS (restore them with `just skills` after cloning; `just claude-plugins` installs the Claude Code plugins) and inspect the active MCP server to see what tools are available and review their schemas.
 
 ## Workflow
 *   Follow given task, document key details to Jokateko Tasks, or if suitable Strategies or Glossary. Check Jokateko MCP tools for Tasks, Strategies and Glossary.
 *   Do not make a git commit by yourself, everything must be validated by human.
 *   When you are done, leave the task in the 'In Review' (`in_review`) column to wait for human check. Also build and install Jokateko with `just install` (installs to `INSTALL_DIR`, default `~/.local/bin`), so the MCP server picks up your changes.
+
+## Main agent
+The main session is the orchestrator. Claude Code and Antigravity use the same six custom agents (strategy `agent-team`). Their sources are in `.agents/agent-src/`; `just agents` generates `.claude/agents/` and `.agents/agents/`. Do not edit the generated files.
+
+*   Only the main agent changes git state (commit, push, stash, reset, checkout, branch, tag), and only when the user asks. A hook (`.agents/hooks/git-guard.sh`) blocks these commands in Claude Code subagents; in Antigravity it asks the user.
+*   Delegate:
+
+    | Agent | Use for |
+    |---|---|
+    | `architect` | A change that crosses a boundary: MCP tool design, REST/SSE API, `.jokateko/` file format, config schema, or Go and Web UI together. It writes the plan into the task. |
+    | `go-coder` | Go code in `cmd/`, `internal/`, `tests/chaos/`. |
+    | `web-coder` | Web UI code in `web/`, with its `bun test` unit tests. |
+    | `go-tester` | Go unit, table, property and fuzz tests (`*_test.go`, `testdata/`). |
+    | `e2e-tester` | Playwright tests in `tests/e2e/` and UI exploration. |
+    | `security-reviewer` | Supply chain (dependencies, skills, plugins, MCP config), build and release, runtime surface. |
+
+*   One writing agent at a time for each part (Go, Web UI, Go tests, e2e tests, shared root files). Two writers in parallel only in different parts or with `isolation: worktree`. Do not edit a part while a writer works on it.
+*   Give each subagent: the Jokateko task id, the plan (task body or `architect` note), the user decisions that apply (subagents do not see this conversation or the memory) and the files that must not change.
+*   Send blocker and major findings back to the same coder. There is no fixed number of rounds: you decide when to change the plan or ask the user.
+*   Before the task goes to `in_review`: read the diff, run the gates of the changed parts, and update the task.
+*   Use subagents to save context, and check their output.
+
+## Feedback on how we work
+When you find an anomaly or a thing that can be better in the way agents work on this project, tell it. Examples: a tool, skill, hook, MCP server or recipe that is missing, wrong or slow; a rule that is not clear or that conflicts with another; a doc that is out of date; a code pattern that causes repeated mistakes.
+
+*   Give each point in two or three lines: what you saw, why it matters, and what to change. Give the evidence (file:line, command, output).
+*   Report only what you saw in this work, not general advice.
+*   Do not fix it on your own when it is outside the task. The main agent collects the points from the subagents and tells the user at the end of the task. A point that the user accepts becomes a Jokateko task.
+
+## Gates
+Use the `just` recipes for repeated tasks (`just --list`). If a long command repeats and has no recipe, add one.
+
+| Part | Paths | Gate |
+|---|---|---|
+| Go | `cmd/**`, `internal/**`, `tests/chaos/**` | `just lint test` |
+| Web UI | `web/**` | `just typecheck`, `cd web && bun test`, `cd web && bun run check` |
+| E2E | `tests/e2e/**`, `playwright*.config.ts` | `just e2e-test` |
+| Agents and config | `.agents/**`, `.claude/**`, `.mcp.json`, `justfile` | `just agents-check mcp-check test-hooks` (all in `just lint`) |
 
 ## 1. Project Overview
 This project is a local, Markdown-driven Kanban and task management tool designed for both human developers and AI agents. It operates on a "Tasks-as-Code" and "Spec-First" methodology, where the repository files are the absolute source of truth. The architecture relies on a local backend that handles safe file writing and provides structured Model Context Protocol (MCP) interfaces to AI agents.

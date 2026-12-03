@@ -10,6 +10,7 @@ All notable changes to Jokateko are listed here. The format follows [Keep a Chan
 
 ### Added
 
+- **AI agents:** six custom agents (`architect`, `go-coder`, `web-coder`, `go-tester`, `e2e-tester`, `security-reviewer`) for Claude Code and Antigravity. `cmd/genagents` generates the files for both tools from one source per agent in `.agents/agent-src/`. A git guard hook stops git writes in subagents. New shared skills (`modern-web-guidance`, Trail of Bits `differential-review`, `sharp-edges`, `property-based-testing`, `supply-chain-risk-auditor`), the Claude Code plugin `gopls-lsp`, and `just` recipes to install and update all agent tools. CI now runs `just lint`.
 - **Online board:** each stable release publishes Jokateko's own board, exported by the release binary with `jokateko build`, at https://jokateko.dev/jokateko/.
 
 ## [0.1.0] - TBD

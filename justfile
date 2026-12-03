@@ -39,9 +39,13 @@ licenses_json := "internal/version/licenses.json"
 
 playwright := "web/node_modules/.bin/playwright"
 
-# Pinned version of the agent-skills CLI (https://github.com/vercel-labs/skills)
+# Agent-skills CLI (https://github.com/vercel-labs/skills); always the latest release (always-latest policy)
 
-skills_cli := "skills@1.7.0"
+skills_cli := "skills@latest"
+
+# Claude Code plugins installed at project scope by `just claude-plugins`
+
+claude_plugins := "gopls-lsp@claude-plugins-official"
 fuzztime := env("FUZZTIME", "10s")
 
 # List all recipes
@@ -123,9 +127,9 @@ cover: ui-build licenses
     CGO_ENABLED=0 go test -coverprofile=coverage.out ./cmd/... ./internal/...
     go tool cover -func=coverage.out | tail -1
 
-# Check Go formatting and run go vet
+# Check Go formatting, go vet, the agent files, the MCP config and the hooks
 [group('test')]
-lint:
+lint: agents-check mcp-check test-hooks
     @test -z "$(gofmt -l cmd internal web tests)" || { echo "gofmt needed:"; gofmt -l cmd internal web tests; exit 1; }
     CGO_ENABLED=0 go vet ./...
 
@@ -177,28 +181,105 @@ chaos-test:
 # Setup
 # ----------------------------------------------------------------------------
 
-# Install development and code generation tools (sqlc)
+# Install development and code generation tools (sqlc, gopls for the Go MCP server and the gopls-lsp plugin)
 [group('setup')]
 install-tools:
     go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
-
-# Restore the agent skills into .agents/skills/ (gitignored) from skills-lock.json; run once after cloning
-[group('setup')]
-skills:
-    bunx {{ skills_cli }} experimental_install
-
-# Maintainers only: update all agent skills to their latest versions and rewrite skills-lock.json
-[group('setup')]
-skills-update:
-    bunx {{ skills_cli }} update -p -y
-
-# Optional: install third-party AI agent CLIs (gopls MCP, Claude Code, Antigravity) by piping vendor install scripts to bash
-[group('setup')]
-install-ai-tools:
     go install golang.org/x/tools/gopls@latest
-    mkdir -p "{{ install_dir }}"
-    curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+# Optional: install the latest Claude Code CLI (pipes the vendor install script to bash)
+[group('setup')]
+install-claude:
     curl -fsSL https://claude.ai/install.sh | bash
+
+# Optional: install the latest Antigravity CLI, agy (pipes the vendor install script to bash)
+[group('setup')]
+install-antigravity:
+    curl -fsSL https://antigravity.google/cli/install.sh | bash
+
+# ----------------------------------------------------------------------------
+# AI agents: skills, plugins, agent files, hooks, MCP config
+# ----------------------------------------------------------------------------
+
+# Restore the shared agent skills (Claude Code and Antigravity) from skills-lock.json into .agents/skills/
+[group('agents')]
+skills:
+    DISABLE_TELEMETRY=1 bunx {{ skills_cli }} experimental_install
+
+# Maintainers: update all project skills to the latest commit and rewrite skills-lock.json (review the diff)
+[group('agents')]
+skills-update:
+    DISABLE_TELEMETRY=1 bunx {{ skills_cli }} update -p -y
+
+# Maintainers: add one skill for Claude Code and Antigravity, e.g. `just skill-add trailofbits/skills sharp-edges`
+[group('agents')]
+skill-add repo skill:
+    DISABLE_TELEMETRY=1 bunx {{ skills_cli }} add {{ repo }} --skill {{ skill }} -a claude-code -a antigravity -y
+
+# Install the Claude Code plugins at project scope (run in a terminal or CI, not from a Claude session)
+[group('agents')]
+claude-plugins:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v claude >/dev/null; then echo "claude not found: skip the Claude Code plugins (see just install-claude)"; exit 0; fi
+    claude plugin marketplace add anthropics/claude-plugins-official
+    for p in {{ claude_plugins }}; do claude plugin install "$p" --scope project; done
+
+# Update the Claude Code plugins of this project to the latest version
+[group('agents')]
+claude-plugins-update:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    claude plugin marketplace update
+    claude plugin list --json \
+      | jq -r '.[] | select(.scope == "project") | .id | select(test("@(skills-dir|builtin)$") | not)' \
+      | while read -r p; do claude plugin update "$p" --scope project -y; done
+
+# Update the Antigravity CLI (agy has no plugin update command; shared skills come from `just skills-update`)
+[group('agents')]
+antigravity-update:
+    agy update
+
+# Maintainers: update skills, Claude Code plugins and the Antigravity CLI, then show what changed
+[group('agents')]
+update-agents: skills-update claude-plugins-update antigravity-update
+    git status --short skills-lock.json .agents .claude
+
+# Generate the agent files for Claude Code (.claude/agents) and Antigravity (.agents/agents) from .agents/agent-src
+[group('agents')]
+agents:
+    go run ./cmd/genagents
+
+# Check that the generated agent files are up to date and valid
+[group('agents')]
+agents-check:
+    go run ./cmd/genagents -check
+
+# Generate the Antigravity MCP config (.agents/mcp_config.json) from the Claude Code config (.mcp.json)
+[group('agents')]
+mcp-sync:
+    just _mcp-render > .agents/mcp_config.json.tmp
+    mv .agents/mcp_config.json.tmp .agents/mcp_config.json
+
+# Check that .agents/mcp_config.json matches .mcp.json
+[group('agents')]
+mcp-check:
+    @diff <(just _mcp-render) <(jq -S . .agents/mcp_config.json) > /dev/null || { echo ".agents/mcp_config.json is out of date (run just mcp-sync)"; exit 1; }
+    @echo "MCP config in sync"
+
+# Test the git guard hook
+[group('agents')]
+test-hooks:
+    bash .agents/hooks/git-guard_test.sh
+
+# Map .mcp.json to the Antigravity format: no type, url -> serverUrl; stop on ${VAR} (Antigravity does not expand it) and on sse/ws
+[private]
+_mcp-render:
+    @if grep -q '\${' .mcp.json; then echo '.mcp.json uses ${VAR}; Antigravity does not expand it' >&2; exit 1; fi
+    @jq -S '{mcpServers: (.mcpServers | with_entries(.value |= ( \
+      if (.type // "stdio") == "stdio" then del(.type) \
+      elif (.type == "http" or .type == "streamable-http") then (.serverUrl = .url | del(.url, .type, .headersHelper)) \
+      else error("unsupported transport for Antigravity: " + .type) end)))}' .mcp.json
 
 # ----------------------------------------------------------------------------
 # Docker

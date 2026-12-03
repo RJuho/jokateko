@@ -7,7 +7,7 @@
 		]
 	},
 	"remoteUser": "bun",
-	"postCreateCommand": "just skills",
+	"postCreateCommand": "just skills claude-plugins",
 	"forwardPorts": [8080, 4321],
 	"portsAttributes": {
 		"8080": {

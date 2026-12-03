@@ -4,9 +4,9 @@ Thanks for helping! Jokateko is developed with Jokateko: the plan, the architect
 
 ## Setup
 
-**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Bun and Playwright Chromium, and runs `just skills` on creation.
+**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Bun and Playwright Chromium, and runs `just skills claude-plugins` on creation.
 
-**Manual.** You need Go 1.27+, [Bun](https://bun.sh) 1.4+ and [just](https://just.systems) 1.40+. `just install-tools` installs `sqlc`, which only `just generate` needs. Run `just skills` once to restore the AI agent skills listed in `skills-lock.json`.
+**Manual.** You need Go 1.27+, [Bun](https://bun.sh) 1.4+ and [just](https://just.systems) 1.40+. `just install-tools` installs `sqlc` (only `just generate` needs it) and `gopls`. Run `just skills` once to restore the AI agent skills listed in `skills-lock.json`.
 
 ## Recipes
 
@@ -16,7 +16,7 @@ The `justfile` holds all build, test and setup recipes. Run `just` to list them.
 |---|---|
 | `build` · `install` | Build `bin/jokateko` (always rebuilds the web UI first); copy it to `INSTALL_DIR` (default `~/.local/bin`) |
 | `test` · `cover` | Go tests with `CGO_ENABLED=0`; `cover` also writes `coverage.out` and prints total coverage |
-| `lint` | `gofmt` check and `go vet` |
+| `lint` | `gofmt` check, `go vet`, and the agent checks (`agents-check`, `mcp-check`, `test-hooks`) |
 | `e2e-test` · `lighthouse-test` | Playwright end-to-end tests; Lighthouse audits of every view (reports in `lighthouse-report/`) |
 | `test-install` | Cross-compiles the release binaries and runs `site/install.sh` against them (checksum, install, failure cases) |
 | `screenshots` | README screenshots of a demo workspace and the cover image built from them (output in `screenshots/`; copy `cover.jpg` and `cover-social.jpg` to `.github/assets/cover.jpg` and `social-preview.jpg` to update them) |
@@ -24,7 +24,10 @@ The `justfile` holds all build, test and setup recipes. Run `just` to list them.
 | `fuzz-markdown` · `fuzz-api` · `fuzz-mcp` · `fuzz-all` | Go fuzzing (`FUZZTIME=10s` by default) |
 | `chaos-test` | Concurrent REST + MCP + file-edit stress test |
 | `cross-compile` · `docker-build` | Release binaries for all platforms with `checksums.txt`; the `FROM scratch` image |
-| `skills` · `skills-update` | Restore the agent skills; maintainers: update them and `skills-lock.json` |
+| `skills` · `skills-update` · `skill-add` | Restore the shared agent skills; maintainers: update them (`skills-lock.json`) or add one for Claude Code and Antigravity |
+| `claude-plugins` · `claude-plugins-update` · `update-agents` | Install the Claude Code plugins at project scope; update them; update skills, plugins and the Antigravity CLI together |
+| `agents` · `agents-check` · `mcp-sync` · `mcp-check` | Generate the agent files from `.agents/agent-src/`; generate `.agents/mcp_config.json` from `.mcp.json`; check both |
+| `install-claude` · `install-antigravity` | Optional: install the latest Claude Code or Antigravity CLI |
 | `clean` · `clean-cache` | Remove `bin/`; clear Go caches and test reports |
 
 ## Workflow
@@ -45,6 +48,8 @@ The `justfile` holds all build, test and setup recipes. Run `just` to list them.
 ## AI-assisted contributions
 
 Welcome, and held to the same review bar as any other change. The agent works through the Jokateko MCP tools and leaves the task In Review. A human reviews the result, makes the commit, and is responsible for it.
+
+The project has six custom agents for Claude Code and Antigravity: `architect`, `go-coder`, `web-coder`, `go-tester`, `e2e-tester` and `security-reviewer`. Change an agent in `.agents/agent-src/<name>.md` and run `just agents`; the files in `.claude/agents/` and `.agents/agents/` are generated. The rules for the main agent are in `AGENTS.md`, and the design is in the strategy `agent-team`. A skill or plugin must come from the vendor of the technology, Anthropic, Google, Microsoft, JetBrains or Trail of Bits; add skills with `just skill-add`.
 
 ## Commits and pull requests
 
