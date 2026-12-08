@@ -190,7 +190,7 @@ importers:
     dependencies:
       '@preact/signals':
         specifier: ^2.11.4
-        version: 2.11.4(preact@11.2.0)
+        version: 2.11.4(preact@11.3.0)
       '@tailwindcss/typography':
         specifier: ^0.5.20
         version: 0.5.20(tailwindcss@4.3.5)
@@ -199,13 +199,13 @@ importers:
         version: 5.8.3
       lucide-preact:
         specifier: ^1.87.0
-        version: 1.88.0(preact@11.2.0)
+        version: 1.88.0(preact@11.3.0)
       mermaid:
         specifier: ^12.4.1
         version: 12.4.1
       preact:
-        specifier: 11.2.0
-        version: 11.2.0
+        specifier: 11.3.0
+        version: 11.3.0
       tailwindcss:
         specifier: ^4
         version: 4.3.5
@@ -1476,8 +1476,8 @@ packages:
     resolution: {integrity: sha512-GwxlMgTTXwIom+ebC7an3k6RaJDwklRQQnfiXsLPGicu8FYV/k/+1/9YY2OU2+r938H2t4X0TDxoif+HP2rjzQ==}
     engines: {node: '>=4'}
 
-  preact@11.2.0:
-    resolution: {integrity: sha512-/HfHI/7N84e6GrWBJ3J280z3mLaRJiDcSvj/A+y/4AbLnND/1UlGHe1sR6oYuTGwId0nP7dqDU9OnLxMPZ7xBg==}
+  preact@11.3.0:
+    resolution: {integrity: sha512-wVrk8JgYg6prRFvdGssPI+ZDFNKc5sAlihtovQ/9ZiLYgqctQMGCzlXuPUeYuAO7WwjTPLhvsrD+xMrHZqdKfg==}
     peerDependencies:
       preact-render-to-string: '>=6.7.0'
     peerDependenciesMeta:
@@ -1882,10 +1882,10 @@ snapshots:
 
   '@preact/signals-core@1.14.5': {}
 
-  '@preact/signals@2.11.4(preact@11.2.0)':
+  '@preact/signals@2.11.4(preact@11.3.0)':
     dependencies:
       '@preact/signals-core': 1.14.5
-      preact: 11.2.0
+      preact: 11.3.0
 
   '@puppeteer/browsers@3.3.1':
     dependencies:
@@ -2630,9 +2630,9 @@ snapshots:
 
   lodash-es@4.18.1: {}
 
-  lucide-preact@1.88.0(preact@11.2.0):
+  lucide-preact@1.88.0(preact@11.3.0):
     dependencies:
-      preact: 11.2.0
+      preact: 11.3.0
 
   magic-string@1.4.5:
     dependencies:
@@ -2702,7 +2702,7 @@ snapshots:
     dependencies:
       util-deprecate: 1.0.2
 
-  preact@11.2.0: {}
+  preact@11.3.0: {}
 
   puppeteer-core@26.0.0:
     dependencies:

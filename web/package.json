@@ -39,7 +39,7 @@
 		"daisyui": "^5.8.3",
 		"lucide-preact": "^1.87.0",
 		"mermaid": "^12.4.1",
-		"preact": "11.2.0",
+		"preact": "11.3.0",
 		"tailwindcss": "^4",
 		"valibot": "1.6.0"
 	},
