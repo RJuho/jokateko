@@ -1,7 +1,7 @@
 +++
 title = 'Agent team'
 tier = 2
-tags = ['devops', 'testing', 'security']
+tags = ['devops', 'security', 'testing']
 summary = 'Six custom agents work for the main agent in Claude Code and Antigravity. One source per agent generates the files for both tools; a git guard hook keeps git state with the main agent; shared skills come from trusted vendors and are always the latest version after a human review.'
 +++
 
@@ -45,7 +45,7 @@ summary = 'Six custom agents work for the main agent in Claude Code and Antigrav
 
 ## Skills, plugins and MCP
 
-- Shared skills: `skills-lock.json` (lock v2, commit per skill), installed with the `skills` CLI into `.agents/skills/` (gitignored) and linked from `.claude/skills/` (committed). `just skills` restores, `just skill-add <repo> <skill>` adds for both tools.
+- Shared skills: `skills-lock.json` (lock v2, commit per skill), installed with the `skills` CLI via `pnpm dlx` into `.agents/skills/` (gitignored) and linked from `.claude/skills/` (committed). `just skills` restores, `just skill-add <repo> <skill>` adds for both tools.
 - Trust rule: a skill or plugin comes from the vendor of the technology, Anthropic, Google, Microsoft, JetBrains or Trail of Bits. Read a new skill before agents use it; skills run with full agent permissions.
 - Claude Code plugin `gopls-lsp` at project scope (`just claude-plugins`). Claude plugins do not load in Antigravity; Antigravity gets gopls through the `Go` MCP server.
 - MCP: `.mcp.json` is the source; `just mcp-sync` generates `.agents/mcp_config.json` (no `type`, `url` becomes `serverUrl`). Do not use `${VAR}`: Antigravity does not expand it. `just mcp-check` is part of `just lint`.
@@ -58,5 +58,5 @@ summary = 'Six custom agents work for the main agent in Claude Code and Antigrav
 
 ## Known limits
 
-- The devcontainer has no `npx`, `uv` or Python: `modern-web-guidance` runs with `bunx`; the `supply-chain-risk-auditor` scripts cannot run (the reviewer uses the skill as a checklist).
+- The devcontainer ships Node 26, `pnpm`, Python 3, and `uv`: `modern-web-guidance` runs with `pnpm dlx`, and `supply-chain-risk-auditor` runs with `uv run`.
 - Antigravity (agy 1.5.21) in the devcontainer: a custom agent's `run_command` sometimes fails with `fork/exec .../agy: operation not permitted`. It is flaky, more frequent when MCP servers are configured, and the same agent file works in a clean workspace. The main Antigravity agent is not affected. In headless mode (`agy -p`) the main agent does not wait for subagent results; test an agent with `agy --agent <name> -p`.

@@ -1,9 +1,18 @@
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
+import * as esbuild from 'esbuild'
+
+const execFileAsync = promisify(execFile)
+const MAX_BUFFER = 16 * 1024 * 1024
 
 const startTime = performance.now()
-const webDir = resolve(import.meta.dir, '..')
+const webDir = resolve(import.meta.dirname, '..')
+const tailwindBin = resolve(webDir, 'node_modules/.bin/tailwindcss')
 const templatePath = resolve(webDir, 'index.html')
 const distDir = resolve(webDir, 'dist')
 const distHtmlPath = resolve(distDir, 'index.html')
@@ -12,30 +21,23 @@ console.log('📦 Starting Jokateko single-file bundle build...')
 
 // 1. Compile Tailwind CSS
 async function buildCSS(): Promise<string> {
-	const hasGlobalTailwind = Bun.which('tailwindcss') !== null
-	const cmd = hasGlobalTailwind
-		? ['tailwindcss', '-i', 'src/styles.css', '--minify']
-		: ['bun', 'x', '@tailwindcss/cli', '-i', 'src/styles.css', '--minify']
-
-	const proc = Bun.spawn(cmd, {
-		cwd: webDir,
-		stdout: 'pipe',
-		stderr: 'pipe',
-	})
-
-	const [stdout, stderr] = await Promise.all([
-		new Response(proc.stdout).text(),
-		new Response(proc.stderr).text(),
-	])
-
-	const exitCode = await proc.exited
-	if (exitCode !== 0) {
+	try {
+		const { stdout } = await execFileAsync(
+			tailwindBin,
+			['-i', 'src/styles.css', '--minify'],
+			{
+				cwd: webDir,
+				maxBuffer: MAX_BUFFER,
+			},
+		)
+		return stdout
+	} catch (err) {
+		const stderr =
+			err && typeof err === 'object' && 'stderr' in err ? err.stderr : ''
 		throw new Error(
-			`Tailwind CSS compilation failed (exit code ${exitCode}):\n${stderr}`,
+			`Tailwind CSS compilation failed:\n${stderr || String(err)}`,
 		)
 	}
-
-	return stdout
 }
 
 interface MermaidRuntime {
@@ -51,13 +53,15 @@ interface MermaidRuntime {
 // SRI hash computed here.
 async function readMermaidRuntime(): Promise<MermaidRuntime> {
 	const pkgDir = resolve(webDir, 'node_modules/mermaid')
-	const { version } = await Bun.file(resolve(pkgDir, 'package.json')).json()
-	const js = await Bun.file(resolve(pkgDir, 'dist/mermaid.min.js')).text()
+	const pkgJson = JSON.parse(
+		await readFile(resolve(pkgDir, 'package.json'), 'utf-8'),
+	) as { version: string }
+	const { version } = pkgJson
+	const js = await readFile(resolve(pkgDir, 'dist/mermaid.min.js'), 'utf-8')
 	if (/<\/script/i.test(js)) {
 		throw new Error('mermaid.min.js contains "</script" and cannot be inlined')
 	}
 
-	const { createHash } = await import('node:crypto')
 	const integrity = `sha384-${createHash('sha384').update(js).digest('base64')}`
 
 	return { version, integrity, js }
@@ -66,32 +70,28 @@ async function readMermaidRuntime(): Promise<MermaidRuntime> {
 // 2. Compile JavaScript (Preact, Signals, Valibot, Router, UI)
 async function buildJS(mermaid: MermaidRuntime): Promise<string> {
 	const entrypoint = resolve(webDir, 'src/main.tsx')
-	const result = await Bun.build({
-		entrypoints: [entrypoint],
-		minify: {
-			whitespace: true,
-			identifiers: true,
-			syntax: true,
-		},
+	const result = await esbuild.build({
+		entryPoints: [entrypoint],
+		bundle: true,
+		minify: true,
+		format: 'iife',
+		platform: 'browser',
+		jsx: 'automatic',
+		jsxImportSource: 'preact',
 		define: {
 			'process.env.NODE_ENV': JSON.stringify('production'),
 			__MERMAID_VERSION__: JSON.stringify(mermaid.version),
 			__MERMAID_INTEGRITY__: JSON.stringify(mermaid.integrity),
 		},
 		drop: ['debugger'],
-		target: 'browser',
+		write: false,
 	})
 
-	if (!result.success) {
-		const errors = result.logs.map((log) => log.message).join('\n')
-		throw new Error(`Bun.build failed:\n${errors}`)
+	if (result.outputFiles.length === 0) {
+		throw new Error('esbuild produced no output files')
 	}
 
-	if (result.outputs.length === 0) {
-		throw new Error('Bun.build produced no output files')
-	}
-
-	return result.outputs[0].text()
+	return result.outputFiles[0].text
 }
 
 // 3. Assemble Single-File index.html
@@ -103,7 +103,13 @@ async function main() {
 	const mermaid = await readMermaidRuntime()
 	const [css, js] = await Promise.all([buildCSS(), buildJS(mermaid)])
 
-	const { createHash } = await import('node:crypto')
+	if (/<\/style/i.test(css)) {
+		throw new Error('Compiled CSS contains "</style" and cannot be inlined')
+	}
+	if (/<\/script/i.test(js)) {
+		throw new Error('Bundled JS contains "</script" and cannot be inlined')
+	}
+
 	const scriptSha256 = createHash('sha256').update(js).digest('base64')
 	const styleSha256 = createHash('sha256').update(css).digest('base64')
 
@@ -117,12 +123,12 @@ async function main() {
 		`   ✓ Preact SPA bundled (${(js.length / 1024).toFixed(1)} KB) -> '${scriptHash}'`,
 	)
 
-	const template = await Bun.file(templatePath).text()
+	const template = await readFile(templatePath, 'utf-8')
 
 	// Replace stylesheet link with inlined <style> tag
 	let output = template.replace(
 		/<link\s+rel=["']stylesheet["']\s+href=["'][^"']+["']\s*\/?>/i,
-		`<style>${css}</style>`,
+		() => `<style>${css}</style>`,
 	)
 
 	// Ensure the payload placeholder is present inside jokateko-data script tag
@@ -130,13 +136,13 @@ async function main() {
 	if (output.includes('id="jokateko-data"')) {
 		output = output.replace(
 			/<script\s+id=["']jokateko-data["'][^>]*>[\s\S]*?<\/script>/i,
-			placeholderScript,
+			() => placeholderScript,
 		)
 	} else {
 		// Fallback: inject right before app container
 		output = output.replace(
 			/<div\s+id=["']app["']/i,
-			`${placeholderScript}\n  <div id="app"`,
+			() => `${placeholderScript}\n  <div id="app"`,
 		)
 	}
 
@@ -150,28 +156,29 @@ async function main() {
 		mkdirSync(distDir, { recursive: true })
 	}
 
-	await Bun.write(distHtmlPath, output)
+	await writeFile(distHtmlPath, output, 'utf-8')
 	const distGzPath = resolve(distDir, 'index.html.gz')
 	const gzipped = gzipSync(Buffer.from(output, 'utf-8'), { level: 9 })
-	await Bun.write(distGzPath, gzipped)
+	await writeFile(distGzPath, gzipped)
 
 	// Mermaid runtime: gzip only (embedded in the binary) plus its version and SRI hash
-	await Bun.write(
+	await writeFile(
 		resolve(distDir, 'mermaid.min.js.gz'),
 		gzipSync(Buffer.from(mermaid.js, 'utf-8'), { level: 9 }),
 	)
-	await Bun.write(
+	await writeFile(
 		resolve(distDir, 'mermaid.json'),
 		JSON.stringify(
 			{ version: mermaid.version, integrity: mermaid.integrity },
 			null,
 			2,
 		),
+		'utf-8',
 	)
 
-	await Bun.write(resolve(distDir, 'script.sha256'), scriptHash)
-	await Bun.write(resolve(distDir, 'style.sha256'), styleHash)
-	await Bun.write(
+	await writeFile(resolve(distDir, 'script.sha256'), scriptHash, 'utf-8')
+	await writeFile(resolve(distDir, 'style.sha256'), styleHash, 'utf-8')
+	await writeFile(
 		resolve(distDir, 'hashes.json'),
 		JSON.stringify(
 			{
@@ -183,6 +190,7 @@ async function main() {
 			null,
 			2,
 		),
+		'utf-8',
 	)
 
 	console.log(

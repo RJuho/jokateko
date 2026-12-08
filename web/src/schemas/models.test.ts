@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import * as v from 'valibot'
 import {
 	BoardStateSchema,
@@ -17,12 +18,12 @@ describe('Valibot Models', () => {
 		}
 
 		const result = v.safeParse(TaskSchema, rawTask)
-		expect(result.success).toBe(true)
+		assert.equal(result.success, true)
 		if (result.success) {
-			expect(result.output.priority).toBe('medium')
-			expect(result.output.tags).toEqual([])
-			expect(result.output.dependencies).toEqual([])
-			expect(result.output.total_criteria).toBe(0)
+			assert.equal(result.output.priority, 'medium')
+			assert.deepEqual(result.output.tags, [])
+			assert.deepEqual(result.output.dependencies, [])
+			assert.equal(result.output.total_criteria, 0)
 		}
 	})
 
@@ -35,7 +36,7 @@ describe('Valibot Models', () => {
 		}
 
 		const result = v.safeParse(TaskSchema, rawTask)
-		expect(result.success).toBe(false)
+		assert.equal(result.success, false)
 	})
 
 	it('validates custom priority strings', () => {
@@ -47,9 +48,9 @@ describe('Valibot Models', () => {
 		}
 
 		const result = v.safeParse(TaskSchema, rawTask)
-		expect(result.success).toBe(true)
+		assert.equal(result.success, true)
 		if (result.success) {
-			expect(result.output.priority).toBe('ultra-high')
+			assert.equal(result.output.priority, 'ultra-high')
 		}
 	})
 
@@ -111,7 +112,7 @@ describe('Valibot Models', () => {
 		}
 
 		const result = v.safeParse(SnapshotSchema, rawSnapshot)
-		expect(result.success).toBe(true)
+		assert.equal(result.success, true)
 	})
 
 	it('validates live REST BoardState payload', () => {
@@ -136,9 +137,9 @@ describe('Valibot Models', () => {
 		}
 
 		const result = v.safeParse(BoardStateSchema, rawBoard)
-		expect(result.success).toBe(true)
+		assert.equal(result.success, true)
 		if (result.success) {
-			expect(result.output.columns[0].tasks[0].priority).toBe('low')
+			assert.equal(result.output.columns[0].tasks[0].priority, 'low')
 		}
 	})
 
@@ -178,10 +179,10 @@ describe('Valibot Models', () => {
 		}
 
 		const result = v.safeParse(SnapshotSchema, snapshotWithTiers)
-		expect(result.success).toBe(true)
+		assert.equal(result.success, true)
 		if (result.success) {
-			expect(result.output.config.tiers?.length).toBe(2)
-			expect(result.output.strategies[0].tier).toBe('domain')
+			assert.equal(result.output.config.tiers?.length, 2)
+			assert.equal(result.output.strategies[0].tier, 'domain')
 		}
 	})
 })

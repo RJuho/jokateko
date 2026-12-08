@@ -46,7 +46,6 @@ func TestIsExcludedNpmPackage(t *testing.T) {
 		{"@types/geojson", true},
 		{"tailwindcss", false},
 		{"daisyui", false},
-		{"bun-plugin-tailwind", true},
 		{"@tailwindcss/typography", false},
 		{"preact", false},
 		{"@preact/signals", false},

@@ -1,7 +1,35 @@
-import { describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
+import { describe, it } from 'node:test'
 import { config } from '../state/store'
 import { defaultTranslations, t, tf, tParts, uiLocale } from './i18n'
+
+function parseTranslationsSection(tomlText: string): Record<string, string> {
+	const result: Record<string, string> = {}
+	let inSection = false
+
+	for (const rawLine of tomlText.split(/\r?\n/)) {
+		const line = rawLine.trim()
+		if (line === '' || line.startsWith('#')) {
+			continue
+		}
+		if (line.startsWith('[')) {
+			inSection = line === '[translations]'
+			continue
+		}
+		if (!inSection) {
+			continue
+		}
+		const match =
+			/^([A-Za-z0-9_-]+)\s*=\s*("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/.exec(line)
+		if (!match) {
+			throw new Error(`Unsupported line in [translations]: ${line}`)
+		}
+		result[match[1]] = JSON.parse(match[2]) as string
+	}
+
+	return result
+}
 
 describe('i18n Translations System', () => {
 	it('returns default English translation when translations config is undefined or empty', () => {
@@ -10,22 +38,24 @@ describe('i18n Translations System', () => {
 			translations: undefined,
 		}
 
-		expect(t('board')).toBe('Board')
-		expect(t('strategies')).toBe('Strategies')
-		expect(t('glossary')).toBe('Glossary')
-		expect(t('search')).toBe('Search')
-		expect(t('tasks')).toBe('tasks')
-		expect(t('architectural_strategies')).toBe('Architectural Strategies')
-		expect(t('strategies_subtitle')).toBe(
+		assert.equal(t('board'), 'Board')
+		assert.equal(t('strategies'), 'Strategies')
+		assert.equal(t('glossary'), 'Glossary')
+		assert.equal(t('search'), 'Search')
+		assert.equal(t('tasks'), 'tasks')
+		assert.equal(t('architectural_strategies'), 'Architectural Strategies')
+		assert.equal(
+			t('strategies_subtitle'),
 			'Tiered guidelines and system design rules using progressive disclosure',
 		)
-		expect(t('tiers')).toBe('Tiers')
-		expect(t('all_tiers')).toBe('All Tiers')
-		expect(t('project_glossary')).toBe('Project Glossary')
-		expect(t('glossary_subtitle')).toBe(
+		assert.equal(t('tiers'), 'Tiers')
+		assert.equal(t('all_tiers'), 'All Tiers')
+		assert.equal(t('project_glossary'), 'Project Glossary')
+		assert.equal(
+			t('glossary_subtitle'),
 			'Standardized domain definitions and terminology dictionary',
 		)
-		expect(t('footer_text')).toBe('Build with ❤️ in 🇪🇺 with 🤖')
+		assert.equal(t('footer_text'), 'Build with ❤️ in 🇪🇺 with 🤖')
 	})
 
 	it('returns configured translation when provided in config.translations', () => {
@@ -42,18 +72,18 @@ describe('i18n Translations System', () => {
 			},
 		}
 
-		expect(t('board')).toBe('Taulu')
-		expect(t('strategies')).toBe('Strategiat')
-		expect(t('glossary')).toBe('Sanasto')
-		expect(t('search')).toBe('Etsi')
-		expect(t('tasks')).toBe('askaretta')
-		expect(t('footer_text')).toBe('Rakennettu rakkaudella')
-		expect(t('arial_main_nav')).toBe('Päänavigaatio')
+		assert.equal(t('board'), 'Taulu')
+		assert.equal(t('strategies'), 'Strategiat')
+		assert.equal(t('glossary'), 'Sanasto')
+		assert.equal(t('search'), 'Etsi')
+		assert.equal(t('tasks'), 'askaretta')
+		assert.equal(t('footer_text'), 'Rakennettu rakkaudella')
+		assert.equal(t('arial_main_nav'), 'Päänavigaatio')
 
 		// Untranslated keys should still fall back to English
-		expect(t('architectural_strategies')).toBe('Architectural Strategies')
-		expect(t('tiers')).toBe('Tiers')
-		expect(t('all_tiers')).toBe('All Tiers')
+		assert.equal(t('architectural_strategies'), 'Architectural Strategies')
+		assert.equal(t('tiers'), 'Tiers')
+		assert.equal(t('all_tiers'), 'All Tiers')
 	})
 
 	it('supports all arial aria keys with English defaults', () => {
@@ -62,48 +92,50 @@ describe('i18n Translations System', () => {
 			translations: undefined,
 		}
 
-		expect(t('arial_main_nav')).toBe('Main Navigation')
-		expect(t('arial_mobile_nav')).toBe('Mobile Navigation')
-		expect(t('arial_mobile_menu')).toBe('Mobile navigation menu')
-		expect(t('arial_open_menu')).toBe('Open menu')
-		expect(t('arial_close_menu')).toBe('Close menu')
-		expect(t('arial_search')).toBe('Site search')
-		expect(t('arial_search_input')).toBe(
+		assert.equal(t('arial_main_nav'), 'Main Navigation')
+		assert.equal(t('arial_mobile_nav'), 'Mobile Navigation')
+		assert.equal(t('arial_mobile_menu'), 'Mobile navigation menu')
+		assert.equal(t('arial_open_menu'), 'Open menu')
+		assert.equal(t('arial_close_menu'), 'Close menu')
+		assert.equal(t('arial_search'), 'Site search')
+		assert.equal(
+			t('arial_search_input'),
 			'Search tasks, milestones, strategies, and glossary',
 		)
-		expect(t('arial_search_results')).toBe('Search results')
-		expect(t('arial_theme_toggle')).toBe('Toggle light and dark theme')
-		expect(t('arial_theme_dark')).toBe('Toggle dark theme')
-		expect(t('arial_theme_light_label')).toBe('Light theme')
-		expect(t('arial_theme_dark_label')).toBe('Dark theme')
-		expect(t('arial_filter_tasks')).toBe('Filter tasks')
-		expect(t('arial_filter_by_priority')).toBe('Filter by priority')
-		expect(t('arial_filter_by_tags')).toBe('Filter by tags')
-		expect(t('arial_reset_all_filters')).toBe('Reset all filters')
-		expect(t('arial_column_quick_nav')).toBe('Column quick navigation')
-		expect(t('arial_kanban_columns')).toBe('Kanban columns')
-		expect(t('arial_milestones_roadmap')).toBe('Milestones roadmap')
-		expect(t('arial_footer')).toBe('Application footer')
-		expect(t('arial_github_repo')).toBe('Jokateko GitHub repository')
+		assert.equal(t('arial_search_results'), 'Search results')
+		assert.equal(t('arial_theme_toggle'), 'Toggle light and dark theme')
+		assert.equal(t('arial_theme_dark'), 'Toggle dark theme')
+		assert.equal(t('arial_theme_light_label'), 'Light theme')
+		assert.equal(t('arial_theme_dark_label'), 'Dark theme')
+		assert.equal(t('arial_filter_tasks'), 'Filter tasks')
+		assert.equal(t('arial_filter_by_priority'), 'Filter by priority')
+		assert.equal(t('arial_filter_by_tags'), 'Filter by tags')
+		assert.equal(t('arial_reset_all_filters'), 'Reset all filters')
+		assert.equal(t('arial_column_quick_nav'), 'Column quick navigation')
+		assert.equal(t('arial_kanban_columns'), 'Kanban columns')
+		assert.equal(t('arial_milestones_roadmap'), 'Milestones roadmap')
+		assert.equal(t('arial_footer'), 'Application footer')
+		assert.equal(t('arial_github_repo'), 'Jokateko GitHub repository')
 	})
 
 	it('returns fallback parameter if key is unknown and fallback is supplied', () => {
-		expect(t('non_existent_key', 'Custom Fallback')).toBe('Custom Fallback')
+		assert.equal(t('non_existent_key', 'Custom Fallback'), 'Custom Fallback')
 	})
 
 	it('provides English defaults for modal strings', () => {
 		config.value = { ...config.value, translations: undefined }
 
-		expect(t('task_edit')).toBe('Edit Task')
-		expect(t('task_create_new')).toBe('Create New Task')
-		expect(t('task_title_required')).toBe('Title is required')
-		expect(t('task_edit_body_placeholder')).toBe(
+		assert.equal(t('task_edit'), 'Edit Task')
+		assert.equal(t('task_create_new'), 'Create New Task')
+		assert.equal(t('task_title_required'), 'Title is required')
+		assert.equal(
+			t('task_edit_body_placeholder'),
 			'## Acceptance Criteria\n- [ ] Criterion 1\n- [ ] Criterion 2',
 		)
-		expect(t('column_policies')).toBe('Column Policies')
-		expect(t('about_tab_licenses')).toBe('Open Source Licenses')
-		expect(t('arial_close_modal')).toBe('Close modal')
-		expect(t('cancel')).toBe('Cancel')
+		assert.equal(t('column_policies'), 'Column Policies')
+		assert.equal(t('about_tab_licenses'), 'Open Source Licenses')
+		assert.equal(t('arial_close_modal'), 'Close modal')
+		assert.equal(t('cancel'), 'Cancel')
 	})
 
 	it('lets config.translations override modal strings', () => {
@@ -116,10 +148,10 @@ describe('i18n Translations System', () => {
 			},
 		}
 
-		expect(t('task_edit')).toBe('Muokkaa tehtävää')
-		expect(t('arial_close_modal')).toBe('Sulje')
-		expect(tf('task_dependencies_count', { count: 3 })).toBe('Riippuvuudet: 3')
-		expect(t('task_create')).toBe('Create Task')
+		assert.equal(t('task_edit'), 'Muokkaa tehtävää')
+		assert.equal(t('arial_close_modal'), 'Sulje')
+		assert.equal(tf('task_dependencies_count', { count: 3 }), 'Riippuvuudet: 3')
+		assert.equal(t('task_create'), 'Create Task')
 	})
 })
 
@@ -127,10 +159,12 @@ describe('i18n interpolation', () => {
 	it('tf fills {name} placeholders in the default text', () => {
 		config.value = { ...config.value, translations: undefined }
 
-		expect(tf('arial_task_details', { title: 'Fix login' })).toBe(
+		assert.equal(
+			tf('arial_task_details', { title: 'Fix login' }),
 			'Task Details: Fix login',
 		)
-		expect(tf('task_criteria_done', { completed: 2, total: 5 })).toBe(
+		assert.equal(
+			tf('task_criteria_done', { completed: 2, total: 5 }),
 			'2 / 5 done',
 		)
 	})
@@ -141,20 +175,23 @@ describe('i18n interpolation', () => {
 			translations: { task_column_badge: '{column} -sarake' },
 		}
 
-		expect(tf('task_column_badge', { column: 'Valmis' })).toBe('Valmis -sarake')
+		assert.equal(
+			tf('task_column_badge', { column: 'Valmis' }),
+			'Valmis -sarake',
+		)
 	})
 
 	it('tf keeps placeholders that have no value', () => {
 		config.value = { ...config.value, translations: undefined }
 
-		expect(tf('task_criteria_done', { completed: 1 })).toBe('1 / {total} done')
+		assert.equal(tf('task_criteria_done', { completed: 1 }), '1 / {total} done')
 	})
 
 	it('tParts places non-string values between text segments', () => {
 		config.value = { ...config.value, translations: undefined }
 		const node = { node: true }
 
-		expect(tParts('column_assigned_text', { handler: node })).toEqual([
+		assert.deepEqual(tParts('column_assigned_text', { handler: node }), [
 			'Tasks in this column are designated for handling by ',
 			node,
 			'.',
@@ -166,16 +203,20 @@ describe('screen-reader labels', () => {
 	it('fills placeholders in the English defaults', () => {
 		config.value = { ...config.value, translations: undefined }
 
-		expect(tf('arial_calendar_day', { day: 'Mon', date: 5, count: 2 })).toBe(
+		assert.equal(
+			tf('arial_calendar_day', { day: 'Mon', date: 5, count: 2 }),
 			'Mon 5 (2 tasks)',
 		)
-		expect(tf('arial_open_task', { title: 'Fix', priority: 'high' })).toBe(
+		assert.equal(
+			tf('arial_open_task', { title: 'Fix', priority: 'high' }),
 			'Open task: Fix, Priority: high',
 		)
-		expect(tf('arial_target_overdue_title', { date: '2026-09-01' })).toBe(
+		assert.equal(
+			tf('arial_target_overdue_title', { date: '2026-09-01' }),
 			'Target: 2026-09-01 (Overdue)',
 		)
-		expect(t('arial_dismiss_schema_warning')).toBe(
+		assert.equal(
+			t('arial_dismiss_schema_warning'),
 			'Dismiss schema warning banner',
 		)
 	})
@@ -186,7 +227,8 @@ describe('screen-reader labels', () => {
 			translations: { arial_scroll_to_column: '{count} tehtävää: {name}' },
 		}
 
-		expect(tf('arial_scroll_to_column', { name: 'Valmis', count: 3 })).toBe(
+		assert.equal(
+			tf('arial_scroll_to_column', { name: 'Valmis', count: 3 }),
 			'3 tehtävää: Valmis',
 		)
 	})
@@ -197,9 +239,9 @@ describe('screen-reader labels', () => {
 			recursive: true,
 			encoding: 'utf8',
 		}).filter((f) => f.endsWith('.tsx'))
-		// aria-label/title/alt given as a string literal or template literal,
-		// or an SVG <title> with literal text
-		const literal = /(aria-label|title|alt)=('|"|\{`)|<title>[A-Za-z]/
+		// aria-label/title/alt given as a non-empty string literal or template literal,
+		// or an SVG <title> with literal text (empty alt='' is valid for decorative images)
+		const literal = /(aria-label|title|alt)=('[^']+|"[^"]+|\{`)|<title>[A-Za-z]/
 		const offenders = files.flatMap((f) =>
 			readFileSync(new URL(f, dir), 'utf8')
 				.split('\n')
@@ -207,7 +249,7 @@ describe('screen-reader labels', () => {
 				.filter(({ line }) => literal.test(line))
 				.map(({ at, line }) => `${at} ${line}`),
 		)
-		expect(offenders).toEqual([])
+		assert.deepEqual(offenders, [])
 	})
 })
 
@@ -221,40 +263,41 @@ describe('uiLocale', () => {
 
 	it('is undefined (browser locale) when the project locale is unset or blank', () => {
 		withLocale(undefined)
-		expect(uiLocale()).toBeUndefined()
+		assert.equal(uiLocale(), undefined)
 		withLocale('  ')
-		expect(uiLocale()).toBeUndefined()
+		assert.equal(uiLocale(), undefined)
 	})
 
 	it('returns the canonical form of a valid tag', () => {
 		withLocale('fi-fi')
-		expect(uiLocale()).toBe('fi-FI')
+		assert.equal(uiLocale(), 'fi-FI')
 		withLocale(' en-GB ')
-		expect(uiLocale()).toBe('en-GB')
+		assert.equal(uiLocale(), 'en-GB')
 	})
 
 	it('falls back to the browser locale for an invalid tag', () => {
 		withLocale('fi_FI')
-		expect(uiLocale()).toBeUndefined()
+		assert.equal(uiLocale(), undefined)
 		withLocale(undefined)
 	})
 })
 
 describe('default.toml parity', () => {
-	const toml = Bun.TOML.parse(
+	const translations = parseTranslationsSection(
 		readFileSync(
 			new URL('../../../internal/config/default.toml', import.meta.url),
 			'utf8',
 		),
-	) as { translations: Record<string, string> }
+	)
 
 	it('declares exactly the keys of defaultTranslations', () => {
-		expect(Object.keys(toml.translations).sort()).toEqual(
+		assert.deepEqual(
+			Object.keys(translations).sort(),
 			Object.keys(defaultTranslations).sort(),
 		)
 	})
 
 	it('uses the same English defaults', () => {
-		expect(toml.translations).toEqual({ ...defaultTranslations })
+		assert.deepEqual(translations, { ...defaultTranslations })
 	})
 })

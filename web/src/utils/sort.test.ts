@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import type { Column } from '../schemas/models'
 import { compareTasks, getPriorityRank, type SortableTask } from './sort'
 
@@ -30,11 +31,11 @@ describe('Multi-Criteria Task Sorting Utilities', () => {
 	}
 
 	it('ranks priorities in correct urgency order', () => {
-		expect(getPriorityRank('critical')).toBe(0)
-		expect(getPriorityRank('high')).toBe(1)
-		expect(getPriorityRank('medium')).toBe(2)
-		expect(getPriorityRank('low')).toBe(3)
-		expect(getPriorityRank(undefined)).toBe(2)
+		assert.equal(getPriorityRank('critical'), 0)
+		assert.equal(getPriorityRank('high'), 1)
+		assert.equal(getPriorityRank('medium'), 2)
+		assert.equal(getPriorityRank('low'), 3)
+		assert.equal(getPriorityRank(undefined), 2)
 	})
 
 	it('sorts backlog by priority then changed_at descending', () => {
@@ -71,12 +72,10 @@ describe('Multi-Criteria Task Sorting Utilities', () => {
 
 		tasks.sort((a, b) => compareTasks(a, b, defaultBacklogCol, 'default'))
 
-		expect(tasks.map((t) => t.id)).toEqual([
-			't-crit',
-			't-high-newer',
-			't-high-older',
-			't-low',
-		])
+		assert.deepEqual(
+			tasks.map((t) => t.id),
+			['t-crit', 't-high-newer', 't-high-older', 't-low'],
+		)
 	})
 
 	it('sorts active column by priority then target_at ascending with fallback to changed_at descending', () => {
@@ -125,13 +124,16 @@ describe('Multi-Criteria Task Sorting Utilities', () => {
 
 		tasks.sort((a, b) => compareTasks(a, b, defaultInProgressCol, 'default'))
 
-		expect(tasks.map((t) => t.id)).toEqual([
-			't-crit',
-			't-target-sooner',
-			't-target-later',
-			't-no-target-new',
-			't-no-target-old',
-		])
+		assert.deepEqual(
+			tasks.map((t) => t.id),
+			[
+				't-crit',
+				't-target-sooner',
+				't-target-later',
+				't-no-target-new',
+				't-no-target-old',
+			],
+		)
 	})
 
 	it('sorts done column by changed_at descending regardless of priority', () => {
@@ -161,11 +163,10 @@ describe('Multi-Criteria Task Sorting Utilities', () => {
 
 		tasks.sort((a, b) => compareTasks(a, b, defaultDoneCol, 'default'))
 
-		expect(tasks.map((t) => t.id)).toEqual([
-			't-low-new',
-			't-med-mid',
-			't-crit-old',
-		])
+		assert.deepEqual(
+			tasks.map((t) => t.id),
+			['t-low-new', 't-med-mid', 't-crit-old'],
+		)
 	})
 
 	it('supports custom sort_by and sort_direction from column configuration in default mode', () => {
@@ -195,7 +196,10 @@ describe('Multi-Criteria Task Sorting Utilities', () => {
 
 		tasks.sort((a, b) => compareTasks(a, b, customCol, 'default'))
 
-		expect(tasks.map((t) => t.id)).toEqual(['t2', 't3', 't1'])
+		assert.deepEqual(
+			tasks.map((t) => t.id),
+			['t2', 't3', 't1'],
+		)
 	})
 
 	it('applies global sort mode overrides', () => {
@@ -233,30 +237,45 @@ describe('Multi-Criteria Task Sorting Utilities', () => {
 		const byPriority = [...tasks].sort((a, b) =>
 			compareTasks(a, b, defaultBacklogCol, 'priority'),
 		)
-		expect(byPriority.map((t) => t.id)).toEqual(['t-a', 't-b', 't-c'])
+		assert.deepEqual(
+			byPriority.map((t) => t.id),
+			['t-a', 't-b', 't-c'],
+		)
 
 		// Target Date mode: soonest first -> t-b (Sep 08) > t-c (Sep 12) > t-a (Sep 15)
 		const byTarget = [...tasks].sort((a, b) =>
 			compareTasks(a, b, defaultBacklogCol, 'target_at'),
 		)
-		expect(byTarget.map((t) => t.id)).toEqual(['t-b', 't-c', 't-a'])
+		assert.deepEqual(
+			byTarget.map((t) => t.id),
+			['t-b', 't-c', 't-a'],
+		)
 
 		// Recently Changed mode: changed_at desc -> t-c (Sep 05) > t-b (Sep 03) > t-a (Sep 01)
 		const byChanged = [...tasks].sort((a, b) =>
 			compareTasks(a, b, defaultBacklogCol, 'changed_at'),
 		)
-		expect(byChanged.map((t) => t.id)).toEqual(['t-c', 't-b', 't-a'])
+		assert.deepEqual(
+			byChanged.map((t) => t.id),
+			['t-c', 't-b', 't-a'],
+		)
 
 		// Created Date mode: created_at desc -> t-a (Sep 03) > t-b (Sep 02) > t-c (Sep 01)
 		const byCreated = [...tasks].sort((a, b) =>
 			compareTasks(a, b, defaultBacklogCol, 'created_at'),
 		)
-		expect(byCreated.map((t) => t.id)).toEqual(['t-a', 't-b', 't-c'])
+		assert.deepEqual(
+			byCreated.map((t) => t.id),
+			['t-a', 't-b', 't-c'],
+		)
 
 		// Alphabetical mode: Alpha (t-a) > Bravo (t-b) > Charlie (t-c)
 		const byTitle = [...tasks].sort((a, b) =>
 			compareTasks(a, b, defaultBacklogCol, 'title'),
 		)
-		expect(byTitle.map((t) => t.id)).toEqual(['t-a', 't-b', 't-c'])
+		assert.deepEqual(
+			byTitle.map((t) => t.id),
+			['t-a', 't-b', 't-c'],
+		)
 	})
 })

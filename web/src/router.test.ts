@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { sampleSnapshot } from './fixtures/sampleData'
 import {
 	navigateTo,
@@ -16,7 +17,7 @@ import {
 	setMilestoneFilter,
 } from './state/store'
 
-// Setup lightweight DOM mocks for headless Bun test runner
+// Setup lightweight DOM mocks for headless Node test runner
 const mockLocation = { hash: '' }
 const mockWindow = {
 	location: mockLocation,
@@ -39,7 +40,7 @@ const mockDocument = { title: '' }
 
 describe('Router & URL Anchor Parser', () => {
 	it('parses empty or standard anchor hashes correctly', () => {
-		expect(parseHash('')).toEqual({
+		assert.deepEqual(parseHash(''), {
 			tab: 'board',
 			milestoneId: null,
 			taskId: null,
@@ -47,7 +48,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#')).toEqual({
+		assert.deepEqual(parseHash('#'), {
 			tab: 'board',
 			milestoneId: null,
 			taskId: null,
@@ -55,7 +56,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#board')).toEqual({
+		assert.deepEqual(parseHash('#board'), {
 			tab: 'board',
 			milestoneId: null,
 			taskId: null,
@@ -63,7 +64,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#strategies')).toEqual({
+		assert.deepEqual(parseHash('#strategies'), {
 			tab: 'strategies',
 			milestoneId: null,
 			taskId: null,
@@ -71,7 +72,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#glossary')).toEqual({
+		assert.deepEqual(parseHash('#glossary'), {
 			tab: 'glossary',
 			milestoneId: null,
 			taskId: null,
@@ -82,7 +83,7 @@ describe('Router & URL Anchor Parser', () => {
 	})
 
 	it('parses task, milestone, strategy, and glossary routes accurately', () => {
-		expect(parseHash('#task/260901-user-auth')).toEqual({
+		assert.deepEqual(parseHash('#task/260901-user-auth'), {
 			tab: 'board',
 			milestoneId: null,
 			taskId: '260901-user-auth',
@@ -90,7 +91,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#/task/260901-user-auth')).toEqual({
+		assert.deepEqual(parseHash('#/task/260901-user-auth'), {
 			tab: 'board',
 			milestoneId: null,
 			taskId: '260901-user-auth',
@@ -98,7 +99,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#milestone/m1-mvp-release')).toEqual({
+		assert.deepEqual(parseHash('#milestone/m1-mvp-release'), {
 			tab: 'board',
 			milestoneId: 'm1-mvp-release',
 			taskId: null,
@@ -106,7 +107,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#/milestone/m1-mvp-release')).toEqual({
+		assert.deepEqual(parseHash('#/milestone/m1-mvp-release'), {
 			tab: 'board',
 			milestoneId: 'm1-mvp-release',
 			taskId: null,
@@ -114,7 +115,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#strategy/strat-arch-01')).toEqual({
+		assert.deepEqual(parseHash('#strategy/strat-arch-01'), {
 			tab: 'strategies',
 			milestoneId: null,
 			taskId: null,
@@ -122,7 +123,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#/strategy/strat-arch-01')).toEqual({
+		assert.deepEqual(parseHash('#/strategy/strat-arch-01'), {
 			tab: 'strategies',
 			milestoneId: null,
 			taskId: null,
@@ -130,7 +131,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: null,
 			calendarPeriod: null,
 		})
-		expect(parseHash('#glossary/term-tasks-as-code')).toEqual({
+		assert.deepEqual(parseHash('#glossary/term-tasks-as-code'), {
 			tab: 'glossary',
 			milestoneId: null,
 			taskId: null,
@@ -138,7 +139,7 @@ describe('Router & URL Anchor Parser', () => {
 			glossaryId: 'term-tasks-as-code',
 			calendarPeriod: null,
 		})
-		expect(parseHash('#/glossary/term-tasks-as-code')).toEqual({
+		assert.deepEqual(parseHash('#/glossary/term-tasks-as-code'), {
 			tab: 'glossary',
 			milestoneId: null,
 			taskId: null,
@@ -156,18 +157,19 @@ describe('Router & URL Anchor Parser', () => {
 		activeTaskDetailId.value = null
 		setMilestoneFilter(null)
 		updateDocumentTitle()
-		expect(mockDocument.title).toBe('Board · Jokateko Kanban')
+		assert.equal(mockDocument.title, 'Board · Jokateko Kanban')
 
 		// 2. Strategies tab title
 		activeTab.value = 'strategies'
 		activeStrategyId.value = null
 		updateDocumentTitle()
-		expect(mockDocument.title).toBe('Strategies · Jokateko Kanban')
+		assert.equal(mockDocument.title, 'Strategies · Jokateko Kanban')
 
 		// 3. Strategy specific title
 		activeStrategyId.value = 'strat-progressive-disclosure'
 		updateDocumentTitle()
-		expect(mockDocument.title).toBe(
+		assert.equal(
+			mockDocument.title,
 			'Tiered Progressive Disclosure · Jokateko Kanban',
 		)
 
@@ -175,12 +177,12 @@ describe('Router & URL Anchor Parser', () => {
 		activeTab.value = 'glossary'
 		activeGlossaryId.value = null
 		updateDocumentTitle()
-		expect(mockDocument.title).toBe('Glossary · Jokateko Kanban')
+		assert.equal(mockDocument.title, 'Glossary · Jokateko Kanban')
 
 		// 5. Glossary specific title
 		activeGlossaryId.value = 'term-tasks-as-code'
 		updateDocumentTitle()
-		expect(mockDocument.title).toBe('Tasks-as-Code · Jokateko Kanban')
+		assert.equal(mockDocument.title, 'Tasks-as-Code · Jokateko Kanban')
 
 		// 6. Milestone title
 		activeTab.value = 'board'
@@ -188,12 +190,13 @@ describe('Router & URL Anchor Parser', () => {
 		activeGlossaryId.value = null
 		setMilestoneFilter('m1-mvp-release')
 		updateDocumentTitle()
-		expect(mockDocument.title).toBe('v1.0 MVP Launch · Jokateko Kanban')
+		assert.equal(mockDocument.title, 'v1.0 MVP Launch · Jokateko Kanban')
 
 		// 7. Task title
 		activeTaskDetailId.value = '260901-user-auth'
 		updateDocumentTitle()
-		expect(mockDocument.title).toBe(
+		assert.equal(
+			mockDocument.title,
 			'Implement OAuth2 and Session Authentication · Jokateko Kanban',
 		)
 	})
@@ -203,56 +206,56 @@ describe('Router & URL Anchor Parser', () => {
 
 		mockLocation.hash = '#task/260901-user-auth'
 		syncFromHash()
-		expect(activeTab.value).toBe('board')
-		expect(activeTaskDetailId.value).toBe('260901-user-auth')
+		assert.equal(activeTab.value, 'board')
+		assert.equal(activeTaskDetailId.value, '260901-user-auth')
 
 		mockLocation.hash = '#milestone/m1-mvp-release'
 		syncFromHash()
-		expect(activeTab.value).toBe('board')
-		expect(activeTaskDetailId.value).toBe(null)
-		expect(filters.value.selectedMilestone).toBe('m1-mvp-release')
+		assert.equal(activeTab.value, 'board')
+		assert.equal(activeTaskDetailId.value, null)
+		assert.equal(filters.value.selectedMilestone, 'm1-mvp-release')
 
 		mockLocation.hash = '#strategies'
 		syncFromHash()
-		expect(activeTab.value).toBe('strategies')
-		expect(activeTaskDetailId.value).toBe(null)
+		assert.equal(activeTab.value, 'strategies')
+		assert.equal(activeTaskDetailId.value, null)
 
 		mockLocation.hash = '#strategy/strat-arch-01'
 		syncFromHash()
-		expect(activeTab.value).toBe('strategies')
-		expect(activeStrategyId.value).toBe('strat-arch-01')
+		assert.equal(activeTab.value, 'strategies')
+		assert.equal(activeStrategyId.value, 'strat-arch-01')
 
 		mockLocation.hash = '#glossary/term-tasks-as-code'
 		syncFromHash()
-		expect(activeTab.value).toBe('glossary')
-		expect(activeGlossaryId.value).toBe('term-tasks-as-code')
+		assert.equal(activeTab.value, 'glossary')
+		assert.equal(activeGlossaryId.value, 'term-tasks-as-code')
 
 		// navigateTo helper
 		navigateTo('glossary')
-		expect(mockLocation.hash).toBe('#glossary')
-		expect(activeTab.value).toBe('glossary')
+		assert.equal(mockLocation.hash, '#glossary')
+		assert.equal(activeTab.value, 'glossary')
 
 		navigateTo('task/260901-user-auth')
-		expect(mockLocation.hash).toBe('#task/260901-user-auth')
-		expect(activeTaskDetailId.value).toBe('260901-user-auth')
+		assert.equal(mockLocation.hash, '#task/260901-user-auth')
+		assert.equal(activeTaskDetailId.value, '260901-user-auth')
 
 		// calendar navigation
 		mockLocation.hash = '#calendar'
 		syncFromHash()
-		expect(activeTab.value).toBe('calendar')
+		assert.equal(activeTab.value, 'calendar')
 
 		mockLocation.hash = '#calendar/2026-09'
 		syncFromHash()
-		expect(activeTab.value).toBe('calendar')
+		assert.equal(activeTab.value, 'calendar')
 
 		mockLocation.hash = '#calendar/2026-09/task/260901-user-auth'
 		syncFromHash()
-		expect(activeTab.value).toBe('calendar')
-		expect(activeTaskDetailId.value).toBe('260901-user-auth')
+		assert.equal(activeTab.value, 'calendar')
+		assert.equal(activeTaskDetailId.value, '260901-user-auth')
 	})
 
 	it('parses calendar routes with periods, tasks, and milestones', () => {
-		expect(parseHash('#calendar')).toEqual({
+		assert.deepEqual(parseHash('#calendar'), {
 			tab: 'calendar',
 			milestoneId: null,
 			taskId: null,
@@ -261,7 +264,7 @@ describe('Router & URL Anchor Parser', () => {
 			calendarPeriod: null,
 		})
 
-		expect(parseHash('#calendar/2026-09')).toEqual({
+		assert.deepEqual(parseHash('#calendar/2026-09'), {
 			tab: 'calendar',
 			milestoneId: null,
 			taskId: null,
@@ -270,7 +273,7 @@ describe('Router & URL Anchor Parser', () => {
 			calendarPeriod: '2026-09',
 		})
 
-		expect(parseHash('#calendar/2026-W36')).toEqual({
+		assert.deepEqual(parseHash('#calendar/2026-W36'), {
 			tab: 'calendar',
 			milestoneId: null,
 			taskId: null,
@@ -279,7 +282,7 @@ describe('Router & URL Anchor Parser', () => {
 			calendarPeriod: '2026-W36',
 		})
 
-		expect(parseHash('#calendar/2026-09/task/task-abc')).toEqual({
+		assert.deepEqual(parseHash('#calendar/2026-09/task/task-abc'), {
 			tab: 'calendar',
 			milestoneId: null,
 			taskId: 'task-abc',
@@ -288,7 +291,7 @@ describe('Router & URL Anchor Parser', () => {
 			calendarPeriod: '2026-09',
 		})
 
-		expect(parseHash('#calendar/task/task-xyz')).toEqual({
+		assert.deepEqual(parseHash('#calendar/task/task-xyz'), {
 			tab: 'calendar',
 			milestoneId: null,
 			taskId: 'task-xyz',
@@ -297,7 +300,7 @@ describe('Router & URL Anchor Parser', () => {
 			calendarPeriod: null,
 		})
 
-		expect(parseHash('#calendar/2026-09/milestone/m1-mvp')).toEqual({
+		assert.deepEqual(parseHash('#calendar/2026-09/milestone/m1-mvp'), {
 			tab: 'calendar',
 			milestoneId: 'm1-mvp',
 			taskId: null,

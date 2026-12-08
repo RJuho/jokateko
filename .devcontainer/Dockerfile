@@ -1,14 +1,17 @@
-# Pinned by version and digest (updated by Dependabot)
-FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
+ARG VARIANT
+FROM mcr.microsoft.com/devcontainers/typescript-node:${VARIANT}
 
-# Core build utilities and non-opinionated developer CLI tools
+ARG PNPM_VERSION
+ARG PLAYWRIGHT_VERSION
+
+USER root
+
+# Install pnpm globally (Corepack was removed in Node 25+)
+RUN npm install -g --ignore-scripts "pnpm@${PNPM_VERSION:?PNPM_VERSION build arg is required}" \
+    && npm cache clean --force
+
+# Additional developer CLI tools not pre-installed in typescript-node
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    git \
-    bash \
-    coreutils \
-    curl \
-    procps \
     unzip \
     tree \
     ripgrep \
@@ -17,29 +20,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     bat \
     just \
     && rm -rf /var/lib/apt/lists/* \
-    && sed -i 's|/bin/sh|/bin/bash|' /etc/passwd \
-    && ln -s $(which fdfind) /usr/local/bin/fd \
-    && ln -s $(which batcat) /usr/local/bin/bat \
+    && ln -sf "$(command -v fdfind)" /usr/local/bin/fd \
+    && ln -sf "$(command -v batcat)" /usr/local/bin/bat \
     && git config --system --add safe.directory '*'
 
-# Install Playwright browser dependencies (Chromium headless)
-RUN bunx playwright install-deps chromium
+# Install Playwright Chromium (matching web/package.json) and OS libraries into a shared path so both `node` (dev) and `root` (CI) reuse it
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN mkdir -p "${PLAYWRIGHT_BROWSERS_PATH}" \
+    && pnpm dlx --yes "playwright@${PLAYWRIGHT_VERSION:?PLAYWRIGHT_VERSION build arg is required}" install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.cache/pnpm /root/.local/share/pnpm \
+    && chown -R node:node "${PLAYWRIGHT_BROWSERS_PATH}" \
+    && chmod -R a+rX "${PLAYWRIGHT_BROWSERS_PATH}"
 
-USER bun
+# Install uv and uvx from Astral.sh (https://astral.sh/uv)
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
-ENV PATH="/home/bun/.local/bin/go/bin:/home/bun/go/bin:/home/bun/.local/bin:${PATH}"
+USER node
 
-# Install pure Go compiler matching the image architecture (amd64 / arm64)
-ARG GO_VERSION=1.27.1
-ARG TARGETARCH
-RUN mkdir -p /home/bun/.local/bin \
-    && curl -fL https://go.dev/dl/go${GO_VERSION}.linux-${TARGETARCH}.tar.gz \
-    -o /home/bun/.local/bin/go.tar.gz \
-    && tar -C /home/bun/.local/bin -xzf /home/bun/.local/bin/go.tar.gz \
-    && rm /home/bun/.local/bin/go.tar.gz
-
-# Install Playwright Chromium headless browser binary
-RUN bunx playwright install chromium
-
-# Terminal prompt styling
-RUN echo 'export PS1="\e[01;32m\u\e[m:\e[01;34m\w\e[m\$ "' >> /home/bun/.bashrc
+ENV PATH="/home/node/.local/bin:${PATH}"

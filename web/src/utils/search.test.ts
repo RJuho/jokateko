@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import { matchesQuery, normalizeQuery } from './search'
 
 describe('matchesQuery', () => {
@@ -12,19 +13,19 @@ describe('matchesQuery', () => {
 
 	it('matches every field case-insensitively', () => {
 		for (const q of ['task-42', 'login', 'SESSION', 'oauth', 'backend']) {
-			expect(matchesQuery(item, normalizeQuery(q))).toBe(true)
+			assert.equal(matchesQuery(item, normalizeQuery(q)), true)
 		}
 	})
 
 	it('empty query matches', () => {
-		expect(matchesQuery(item, normalizeQuery('   '))).toBe(true)
+		assert.equal(matchesQuery(item, normalizeQuery('   ')), true)
 	})
 
 	it('rejects non-matching query', () => {
-		expect(matchesQuery(item, normalizeQuery('frontend'))).toBe(false)
+		assert.equal(matchesQuery(item, normalizeQuery('frontend')), false)
 	})
 
 	it('tolerates missing optional fields', () => {
-		expect(matchesQuery({ id: 'x', title: 'Y' }, 'z')).toBe(false)
+		assert.equal(matchesQuery({ id: 'x', title: 'Y' }, 'z'), false)
 	})
 })

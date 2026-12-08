@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { beforeEach, describe, it } from 'node:test'
 import { sampleSnapshot } from '../fixtures/sampleData'
 import {
 	clearStateFromStorage,
@@ -27,28 +28,29 @@ describe('LocalStorage State Persistence with Valibot', () => {
 	})
 
 	it('returns null when localStorage is empty', () => {
-		expect(loadStateFromStorage()).toBeNull()
+		assert.equal(loadStateFromStorage(), null)
 	})
 
 	it('saves and reloads valid snapshot state', () => {
 		const saved = saveStateToStorage(sampleSnapshot)
-		expect(saved).toBe(true)
+		assert.equal(saved, true)
 
 		const loaded = loadStateFromStorage()
-		expect(loaded).not.toBeNull()
-		expect(loaded?.snapshot?.config.project.name).toBe(
+		assert.notEqual(loaded, null)
+		assert.equal(
+			loaded?.snapshot?.config.project.name,
 			sampleSnapshot.config.project.name,
 		)
-		expect(loaded?.snapshot?.tasks.length).toBe(sampleSnapshot.tasks.length)
-		expect(loaded?.warnings).toEqual([])
+		assert.equal(loaded?.snapshot?.tasks.length, sampleSnapshot.tasks.length)
+		assert.deepEqual(loaded?.warnings, [])
 	})
 
 	it('handles corrupt json gracefully with warnings', () => {
 		localStorage.setItem(STORAGE_KEY, 'not-valid-json{{')
 		const loaded = loadStateFromStorage()
-		expect(loaded).not.toBeNull()
-		expect(loaded?.snapshot).toBeNull()
-		expect(loaded?.warnings.length).toBeGreaterThan(0)
+		assert.notEqual(loaded, null)
+		assert.equal(loaded?.snapshot, null)
+		assert.ok((loaded?.warnings.length ?? 0) > 0)
 	})
 
 	it('handles schema validation errors with Valibot diagnostics', () => {
@@ -60,16 +62,16 @@ describe('LocalStorage State Persistence with Valibot', () => {
 			}),
 		)
 		const loaded = loadStateFromStorage()
-		expect(loaded).not.toBeNull()
-		expect(loaded?.warnings.length).toBeGreaterThan(0)
+		assert.notEqual(loaded, null)
+		assert.ok((loaded?.warnings.length ?? 0) > 0)
 	})
 
 	it('clears state correctly', () => {
 		saveStateToStorage(sampleSnapshot)
-		expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
+		assert.notEqual(localStorage.getItem(STORAGE_KEY), null)
 
 		clearStateFromStorage()
-		expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
-		expect(loadStateFromStorage()).toBeNull()
+		assert.equal(localStorage.getItem(STORAGE_KEY), null)
+		assert.equal(loadStateFromStorage(), null)
 	})
 })

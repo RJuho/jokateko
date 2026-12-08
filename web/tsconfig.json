@@ -12,7 +12,7 @@
 		"esModuleInterop": true,
 		"skipLibCheck": true,
 		"noEmit": true,
-		"types": ["@types/bun", "@types/node"]
+		"types": ["@types/node"]
 	},
 	"include": ["src/**/*", "scripts/**/*"]
 }

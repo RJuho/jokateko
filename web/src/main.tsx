@@ -2,7 +2,6 @@ import { render } from 'preact'
 import { App } from './App'
 import { initTheme } from './state/theme'
 import { initDocumentLang } from './utils/i18n'
-import './styles.css'
 
 if (process.env.NODE_ENV !== 'production') {
 	await import('preact/debug')

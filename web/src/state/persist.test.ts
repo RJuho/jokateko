@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { beforeEach, describe, it } from 'node:test'
 import { sampleSnapshot } from '../fixtures/sampleData'
 import { STORAGE_KEY } from './storage'
 import { initFromSnapshot, persistCurrentState } from './store'
@@ -25,14 +26,14 @@ describe('persistCurrentState mode gating', () => {
 	it('writes localStorage in client mode', () => {
 		initFromSnapshot(sampleSnapshot, [], 'client')
 		persistCurrentState()
-		expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
+		assert.notEqual(localStorage.getItem(STORAGE_KEY), null)
 	})
 
 	it('skips localStorage in live and static modes', () => {
 		for (const m of ['live', 'static'] as const) {
 			initFromSnapshot(sampleSnapshot, [], m)
 			persistCurrentState()
-			expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+			assert.equal(localStorage.getItem(STORAGE_KEY), null)
 		}
 	})
 })

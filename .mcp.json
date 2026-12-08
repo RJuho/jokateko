@@ -7,8 +7,8 @@
 		},
 		"Playwright": {
 			"type": "stdio",
-			"command": "bunx",
-			"args": ["@playwright/mcp@latest", "--headless", "--browser=chromium"]
+			"command": "pnpm",
+			"args": ["dlx", "--yes", "@playwright/mcp@latest", "--headless", "--browser=chromium"]
 		},
 		"Valibot": {
 			"type": "http",

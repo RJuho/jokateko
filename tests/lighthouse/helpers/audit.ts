@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import lighthouse, { desktopConfig } from 'lighthouse'
 
-// Types are derived rather than imported: the Bun-backed Playwright runner
-// cannot transpile type-only imports.
+// Derive Lighthouse types from the default export instead of importing
+// type-only paths.
 type Flags = NonNullable<Parameters<typeof lighthouse>[1]>
 export type Result = NonNullable<Awaited<ReturnType<typeof lighthouse>>>['lhr']
 

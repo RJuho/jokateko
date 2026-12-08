@@ -8,7 +8,6 @@ Other documentation:
 - Architecture and specifications are Jokateko strategies and glossary terms (`list_strategies`, `lookup_glossary`); start with the tier-1 `architecture` strategy
 
 More resources:
-- [Bun documentation](https://bun.com/llms.txt)
 - [Valibot documentation](https://valibot.dev/llms.txt)
 - [daisyUI documentation](https://daisyui.com/llms.txt)
 
@@ -29,7 +28,7 @@ The main session is the orchestrator. Claude Code and Antigravity use the same s
     |---|---|
     | `architect` | A change that crosses a boundary: MCP tool design, REST/SSE API, `.jokateko/` file format, config schema, or Go and Web UI together. It writes the plan into the task. |
     | `go-coder` | Go code in `cmd/`, `internal/`, `tests/chaos/`. |
-    | `web-coder` | Web UI code in `web/`, with its `bun test` unit tests. |
+    | `web-coder` | Web UI code in `web/`, with its `node:test` unit tests. |
     | `go-tester` | Go unit, table, property and fuzz tests (`*_test.go`, `testdata/`). |
     | `e2e-tester` | Playwright tests in `tests/e2e/` and UI exploration. |
     | `security-reviewer` | Supply chain (dependencies, skills, plugins, MCP config), build and release, runtime surface. |
@@ -53,7 +52,7 @@ Use the `just` recipes for repeated tasks (`just --list`). If a long command rep
 | Part | Paths | Gate |
 |---|---|---|
 | Go | `cmd/**`, `internal/**`, `tests/chaos/**` | `just lint test` |
-| Web UI | `web/**` | `just typecheck`, `cd web && bun test`, `cd web && bun run check` |
+| Web UI | `web/**` | `just typecheck`, `cd web && pnpm test`, `cd web && pnpm run check` |
 | E2E | `tests/e2e/**`, `playwright*.config.ts` | `just e2e-test` |
 | Agents and config | `.agents/**`, `.claude/**`, `.mcp.json`, `justfile` | `just agents-check mcp-check test-hooks` (all in `just lint`) |
 
@@ -67,12 +66,12 @@ Agents MUST NOT introduce any new libraries, frameworks, or dependencies without
 *   **Database & File Watching:** `modernc.org/sqlite` (no CGO) + `sqlc`, and `fsnotify` for unidirectional file tracking.
 *   **Markdown Parsing:** `yuin/goldmark`.
 *   **AI / MCP Integration:** Official Model Context Protocol Go SDK (`modelcontextprotocol/go-sdk`).
-*   **Frontend (JS):** Preact components and Valibot schema validation (`valibot`), bundled into a single self-contained HTML file using the Bun 1.4 native bundler. Styling uses Tailwind CSS.
+*   **Frontend (JS):** Preact components and Valibot schema validation (`valibot`), bundled into a single self-contained HTML file using Node v26, pnpm, `esbuild`, and `@tailwindcss/cli`. Styling uses Tailwind CSS.
 *   **Communication:** Server-Sent Events (SSE) for Go-to-browser updates, and native `fetch()` in the browser.
 
 ## 3. Build Process and Platform Support
 The software is distributed as an auditable, zero-dependency single executable across macOS, Linux, and Windows. 
-1.  **Web UI (Bun):** The frontend (HTML + inlined CSS + inlined JS) is compiled into a single self-contained `web/dist/index.html` file using Bun.
+1.  **Web UI (Node + pnpm):** The frontend (HTML + inlined CSS + inlined JS) is compiled into a single self-contained `web/dist/index.html` file using Node, `esbuild`, and `@tailwindcss/cli`.
 2.  **Go Binary:** The Go compiler utilizes the `//go:embed` feature to bake the compiled web UI directly into the final backend executable.
 
 ## 4. Testing and Deterministic Validation

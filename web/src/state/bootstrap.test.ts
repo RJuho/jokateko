@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import {
 	bootstrap,
 	PAYLOAD_PLACEHOLDER,
@@ -24,24 +25,24 @@ describe('Bootstrap Loader & Error Boundary', () => {
 	it('boots into Client mode by default when script tag does not exist', () => {
 		const doc = createMockDocument(null)
 		const result = bootstrap(doc, { checkStorage: false })
-		expect(result.mode).toBe('client')
-		expect(result.snapshot).toBeNull()
-		expect(result.warnings).toEqual([])
+		assert.equal(result.mode, 'client')
+		assert.equal(result.snapshot, null)
+		assert.deepEqual(result.warnings, [])
 	})
 
 	it('boots into Client mode when script tag contains placeholder comment', () => {
 		const doc = createMockDocument(`\n  ${PAYLOAD_PLACEHOLDER}\n  `)
 		const result = bootstrap(doc, { checkStorage: false })
-		expect(result.mode).toBe('client')
-		expect(result.snapshot).toBeNull()
-		expect(result.warnings).toEqual([])
+		assert.equal(result.mode, 'client')
+		assert.equal(result.snapshot, null)
+		assert.deepEqual(result.warnings, [])
 	})
 
 	it('boots into Client mode when script tag is empty', () => {
 		const doc = createMockDocument('   ')
 		const result = bootstrap(doc, { checkStorage: false })
-		expect(result.mode).toBe('client')
-		expect(result.snapshot).toBeNull()
+		assert.equal(result.mode, 'client')
+		assert.equal(result.snapshot, null)
 	})
 
 	it('boots into Static mode when script tag contains valid snapshot', () => {
@@ -67,11 +68,11 @@ describe('Bootstrap Loader & Error Boundary', () => {
 
 		const doc = createMockDocument(JSON.stringify(validSnapshot))
 		const result = bootstrap(doc)
-		expect(result.mode).toBe('static')
-		expect(result.warnings).toEqual([])
-		expect(result.snapshot).not.toBeNull()
-		expect(result.snapshot?.config.project.name).toBe('Test Project')
-		expect(result.snapshot?.tasks[0].priority).toBe('medium') // default value applied
+		assert.equal(result.mode, 'static')
+		assert.deepEqual(result.warnings, [])
+		assert.notEqual(result.snapshot, null)
+		assert.equal(result.snapshot?.config.project.name, 'Test Project')
+		assert.equal(result.snapshot?.tasks[0].priority, 'medium') // default value applied
 	})
 
 	it('boots into Static mode when snapshot text mentions the placeholder token', () => {
@@ -96,18 +97,18 @@ describe('Bootstrap Loader & Error Boundary', () => {
 
 		const doc = createMockDocument(JSON.stringify(snapshot))
 		const result = bootstrap(doc, { checkStorage: false })
-		expect(result.mode).toBe('static')
-		expect(result.snapshot?.config.project.name).toBe('Test Project')
+		assert.equal(result.mode, 'static')
+		assert.equal(result.snapshot?.config.project.name, 'Test Project')
 	})
 
 	it('handles malformed JSON syntax gracefully with diagnostic error', () => {
 		const doc = createMockDocument('{ invalid json')
 		const result = bootstrap(doc)
-		expect(result.mode).toBe('static')
-		expect(result.snapshot).toBeNull()
-		expect(result.warnings.length).toBeGreaterThan(0)
-		expect(result.warnings[0]).toContain(
-			'Failed to parse embedded JSON payload',
+		assert.equal(result.mode, 'static')
+		assert.equal(result.snapshot, null)
+		assert.ok(result.warnings.length > 0)
+		assert.ok(
+			result.warnings[0].includes('Failed to parse embedded JSON payload'),
 		)
 	})
 
@@ -132,21 +133,24 @@ describe('Bootstrap Loader & Error Boundary', () => {
 
 		const doc = createMockDocument(JSON.stringify(invalidSnapshot))
 		const result = bootstrap(doc)
-		expect(result.mode).toBe('static')
-		expect(result.warnings.length).toBeGreaterThanOrEqual(2)
-		expect(result.warnings.some((w) => w.includes('config.project.name'))).toBe(
+		assert.equal(result.mode, 'static')
+		assert.ok(result.warnings.length >= 2)
+		assert.equal(
+			result.warnings.some((w) => w.includes('config.project.name')),
 			true,
 		)
-		expect(result.warnings.some((w) => w.includes('tasks.0.priority'))).toBe(
+		assert.equal(
+			result.warnings.some((w) => w.includes('tasks.0.priority')),
 			true,
 		)
 	})
 
 	it('parseSnapshotContent directly returns null on empty or placeholder', () => {
-		expect(parseSnapshotContent(undefined)).toBeNull()
-		expect(parseSnapshotContent('')).toBeNull()
-		expect(
+		assert.equal(parseSnapshotContent(undefined), null)
+		assert.equal(parseSnapshotContent(''), null)
+		assert.equal(
 			parseSnapshotContent('/* JOKATEKO_PAYLOAD_PLACEHOLDER */'),
-		).toBeNull()
+			null,
+		)
 	})
 })

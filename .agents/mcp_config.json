@@ -1,19 +1,29 @@
 {
-	"mcpServers": {
-		"Jokateko": {
-			"command": "jokateko",
-			"args": ["mcp"]
-		},
-		"Playwright": {
-			"command": "bunx",
-			"args": ["@playwright/mcp@latest", "--headless", "--browser=chromium"]
-		},
-		"Valibot": {
-			"serverUrl": "https://valibot.dev/mcp"
-		},
-		"Go": {
-			"command": "gopls",
-			"args": ["mcp"]
-		}
-	}
+  "mcpServers": {
+    "Go": {
+      "args": [
+        "mcp"
+      ],
+      "command": "gopls"
+    },
+    "Jokateko": {
+      "args": [
+        "mcp"
+      ],
+      "command": "jokateko"
+    },
+    "Playwright": {
+      "args": [
+        "dlx",
+        "--yes",
+        "@playwright/mcp@latest",
+        "--headless",
+        "--browser=chromium"
+      ],
+      "command": "pnpm"
+    },
+    "Valibot": {
+      "serverUrl": "https://valibot.dev/mcp"
+    }
+  }
 }

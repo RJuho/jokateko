@@ -3295,7 +3295,7 @@ export const sampleSnapshot: Snapshot = {
 			tags: ['performance', 'backend'],
 			summary:
 				'Embed HTML, CSS, and JS directly into the compiled Go binary using go:embed.',
-			body: '### Deployment Target\n- Distribution consists of a single binary requiring zero install scripts or runtime daemons.\n- Web frontend is inlined into a self-contained index.html via Bun before Go compile.',
+			body: '### Deployment Target\n- Distribution consists of a single binary requiring zero install scripts or runtime daemons.\n- Web frontend is inlined into a self-contained index.html via esbuild before Go compile.',
 		},
 	],
 	glossary: [

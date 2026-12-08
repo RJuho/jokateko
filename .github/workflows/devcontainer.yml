@@ -6,11 +6,13 @@ on:
     paths:
       - '.devcontainer/Dockerfile'
       - '.devcontainer/devcontainer.json'
+      - '.devcontainer/devcontainer-lock.json'
   pull_request:
     branches: [ main ]
     paths:
       - '.devcontainer/Dockerfile'
       - '.devcontainer/devcontainer.json'
+      - '.devcontainer/devcontainer-lock.json'
   workflow_dispatch:
 
 # Automatically cancel in-progress runs when new commits are pushed
@@ -46,4 +48,11 @@ jobs:
           imageName: ghcr.io/rjuho/jokateko-devcontainer
           cacheFrom: ghcr.io/rjuho/jokateko-devcontainer
           push: ${{ github.ref == 'refs/heads/main' && 'always' || 'never' }}
-          runCmd: just test e2e-test build && ./bin/jokateko parse
+          runCmd: |
+            set -euo pipefail
+            node --version && pnpm --version && go version && python3 --version && uv --version && docker --version && gh --version && just --version
+            ! command -v bun
+            ! (cd web && npm install --dry-run)
+            uv run .agents/skills/supply-chain-risk-auditor/scripts/collect.py --help
+            cd web && pnpm install --frozen-lockfile && pnpm test && pnpm run check && pnpm audit && cd ..
+            just lint test e2e-test build && ./bin/jokateko parse

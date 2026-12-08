@@ -3,20 +3,39 @@
 	"version": "0.1.0",
 	"private": true,
 	"type": "module",
+	"packageManager": "pnpm@12.26.0",
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": ">=26.0.0",
+			"onFail": "error"
+		},
+		"packageManager": {
+			"name": "pnpm",
+			"version": ">=12.0.0",
+			"onFail": "error"
+		}
+	},
+	"engines": {
+		"node": ">=26.0.0",
+		"pnpm": ">=12.0.0",
+		"npm": "please-use-pnpm"
+	},
 	"scripts": {
-		"build": "bun run scripts/bundle.ts",
-		"check:fix": "biome check --write && bun run scripts/check-tailwind.ts --fix",
-		"check:tailwind": "bun run scripts/check-tailwind.ts",
-		"check": "biome check && bun run scripts/check-tailwind.ts",
-		"dev": "bun --hot scripts/dev.ts",
-		"test:e2e": "bunx playwright test --config ../playwright.config.ts",
-		"test:lighthouse": "bunx playwright test --config ../playwright.lighthouse.config.ts",
-		"typecheck": "tsc --noEmit"
+		"preinstall": "node scripts/assert-pnpm.mjs --require-pnpm",
+		"build": "node scripts/assert-pnpm.mjs && node scripts/bundle.ts",
+		"check:fix": "node scripts/assert-pnpm.mjs && biome check --write && node scripts/check-tailwind.ts --fix",
+		"check:tailwind": "node scripts/assert-pnpm.mjs && node scripts/check-tailwind.ts",
+		"check": "node scripts/assert-pnpm.mjs && biome check && node scripts/check-tailwind.ts",
+		"dev": "node scripts/assert-pnpm.mjs && node scripts/dev.ts",
+		"test": "node scripts/assert-pnpm.mjs && node --import ./scripts/ts-resolve.mjs --test 'src/**/*.test.ts'",
+		"test:e2e": "node scripts/assert-pnpm.mjs && playwright test --config ../playwright.config.ts",
+		"test:lighthouse": "node scripts/assert-pnpm.mjs && playwright test --config ../playwright.lighthouse.config.ts",
+		"typecheck": "node scripts/assert-pnpm.mjs && tsc --noEmit"
 	},
 	"dependencies": {
 		"@preact/signals": "^2.11.4",
 		"@tailwindcss/typography": "^0.5.20",
-		"bun-plugin-tailwind": "^0.1.2",
 		"daisyui": "^5.8.3",
 		"lucide-preact": "^1.87.0",
 		"mermaid": "^12.4.1",
@@ -27,8 +46,9 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.10",
 		"@playwright/test": "^1.65.2",
-		"@types/bun": "^1.4.5",
+		"@tailwindcss/cli": "^4",
 		"@types/node": "26.6.11",
+		"esbuild": "^0.28.2",
 		"lighthouse": "^13.7.0",
 		"typescript": "^7.0.2"
 	}

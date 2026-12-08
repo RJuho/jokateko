@@ -4,9 +4,9 @@ Thanks for helping! Jokateko is developed with Jokateko: the plan, the architect
 
 ## Setup
 
-**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Bun and Playwright Chromium, and runs `just skills claude-plugins` on creation.
+**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Node 26, pnpm, uv, and Playwright Chromium, and runs `just skills claude-plugins` on creation.
 
-**Manual.** You need Go 1.27+, [Bun](https://bun.sh) 1.4+ and [just](https://just.systems) 1.40+. `just install-tools` installs `sqlc` (only `just generate` needs it) and `gopls`. Run `just skills` once to restore the AI agent skills listed in `skills-lock.json`.
+**Manual.** You need Go 1.27+, [Node.js](https://nodejs.org) 26+, [pnpm](https://pnpm.io) 12+, and [just](https://just.systems) 1.40+. `just install-tools` installs `sqlc` (only `just generate` needs it) and `gopls`. Run `just skills` once to restore the AI agent skills listed in `skills-lock.json`.
 
 ## Recipes
 
@@ -41,7 +41,7 @@ The `justfile` holds all build, test and setup recipes. Run `just` to list them.
 ## Tests
 
 - **Go:** standard `testing`, next to the code as `*_test.go`.
-- **Web UI:** `bun test` unit tests next to the code, Playwright specs in `tests/e2e/`. Target elements only through `data-testid`.
+- **Web UI:** `node:test` unit tests (`cd web && pnpm test`) next to the code, Playwright specs in `tests/e2e/`. Target elements only through `data-testid`.
 - **Before a PR:** `just lint test e2e-test` and `jokateko parse` must pass.
 - **Race detector:** `go test -race` needs CGO and a C compiler, which the devcontainer doesn't have. Run it on a host that does when you touch concurrency.
 

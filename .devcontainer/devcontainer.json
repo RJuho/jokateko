@@ -2,13 +2,31 @@
 	"name": "jokateko",
 	"build": {
 		"dockerfile": "Dockerfile",
+		"args": {
+			"VARIANT": "26-trixie",
+			"PNPM_VERSION": "12.26.0",
+			"PLAYWRIGHT_VERSION": "1.65.2"
+		},
 		"cacheFrom": [
 			"ghcr.io/rjuho/jokateko-devcontainer:latest"
 		]
 	},
-	"remoteUser": "bun",
+	"features": {
+		"ghcr.io/devcontainers/features/go:1": {
+			"version": "1.27",
+			"installGoTools": false
+		},
+		"ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+			"moby": false
+		},
+		"ghcr.io/devcontainers/features/github-cli:1": {}
+	},
+	"remoteUser": "node",
 	"postCreateCommand": "just skills claude-plugins",
-	"forwardPorts": [8080, 4321],
+	"forwardPorts": [
+		8080,
+		4321
+	],
 	"portsAttributes": {
 		"8080": {
 			"label": "Jokateko Web",
@@ -22,7 +40,6 @@
 	"customizations": {
 		"vscode": {
 			"extensions": [
-				"oven.bun-vscode",
 				"biomejs.biome",
 				"bradlc.vscode-tailwindcss",
 				"golang.Go",

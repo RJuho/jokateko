@@ -35,7 +35,7 @@ go_build := "CGO_ENABLED=0 go build -trimpath -ldflags=\"" + ldflags + "\""
 
 licenses_json := "internal/version/licenses.json"
 
-# Lockfile-pinned Playwright CLI (bunx could fetch a second copy that clashes with @playwright/test)
+# Lockfile-pinned Playwright CLI (pnpm dlx could fetch a second copy that clashes with @playwright/test)
 
 playwright := "web/node_modules/.bin/playwright"
 
@@ -62,10 +62,10 @@ all: test build
 # Build
 # ----------------------------------------------------------------------------
 
-# Bundle the Web UI into web/dist/ using Bun
+# Bundle the Web UI into web/dist/ using Node and esbuild
 [group('build')]
 ui-build: deps
-    cd web && bun run build
+    cd web && pnpm run build
 
 # Build the Go binary with link-time version flags (honours GOOS/GOARCH from the environment)
 [group('build')]
@@ -117,7 +117,7 @@ clean-cache:
 # Type-check the Web UI, including the drift check between the Valibot schemas and the generated Go types
 [group('test')]
 typecheck: deps
-    cd web && bun run typecheck
+    cd web && pnpm run typecheck
 
 # Type-check the Web UI, then run all Go tests with CGO disabled
 [group('test')]
@@ -207,17 +207,17 @@ install-antigravity:
 # Restore the shared agent skills (Claude Code and Antigravity) from skills-lock.json into .agents/skills/
 [group('agents')]
 skills:
-    DISABLE_TELEMETRY=1 bunx {{ skills_cli }} experimental_install
+    DISABLE_TELEMETRY=1 pnpm dlx --yes {{ skills_cli }} experimental_install
 
 # Maintainers: update all project skills to the latest commit and rewrite skills-lock.json (review the diff)
 [group('agents')]
 skills-update:
-    DISABLE_TELEMETRY=1 bunx {{ skills_cli }} update -p -y
+    DISABLE_TELEMETRY=1 pnpm dlx --yes {{ skills_cli }} update -p -y
 
 # Maintainers: add one skill for Claude Code and Antigravity, e.g. `just skill-add trailofbits/skills sharp-edges`
 [group('agents')]
 skill-add repo skill:
-    DISABLE_TELEMETRY=1 bunx {{ skills_cli }} add {{ repo }} --skill {{ skill }} -a claude-code -a antigravity -y
+    DISABLE_TELEMETRY=1 pnpm dlx --yes {{ skills_cli }} add {{ repo }} --skill {{ skill }} -a claude-code -a antigravity -y
 
 # Install the Claude Code plugins at project scope (run in a terminal or CI, not from a Claude session)
 [group('agents')]
@@ -288,10 +288,10 @@ _mcp-render:
 # Docker
 # ----------------------------------------------------------------------------
 
-# Build the devcontainer image locally
+# Build the devcontainer image locally (including devcontainer features)
 [group('docker')]
 devcontainer-build:
-    docker build -t jokateko-devcontainer:latest -f .devcontainer/Dockerfile .
+    pnpm dlx --yes @devcontainers/cli@0.92.0 build --workspace-folder . --image-name jokateko-devcontainer:latest
 
 # Build the minimal production scratch image, using the local devcontainer image as builder
 [group('docker')]
@@ -305,7 +305,7 @@ docker-build:
 # Install Web UI dependencies from the lockfile
 [private]
 deps:
-    cd web && bun install --frozen-lockfile
+    cd web && pnpm install --frozen-lockfile
 
 # Root link, so the repo-root Playwright configs and tests resolve @playwright/test from web/
 [private]

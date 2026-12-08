@@ -2,14 +2,14 @@
 title = 'Web UI architecture'
 tier = 2
 tags = ['frontend']
-summary = 'One Preact bundle, built by Bun into a single self-contained index.html and embedded in the binary, boots in live, static or client mode; state is signals, all external data is validated with Valibot, Mermaid is lazy-loaded and SRI-pinned, and tests target data-testid.'
+summary = 'One Preact bundle, built with Node, pnpm, esbuild, and @tailwindcss/cli into a single self-contained index.html and embedded in the binary, boots in live, static or client mode; state is signals, all external data is validated with Valibot, Mermaid is lazy-loaded and SRI-pinned, and tests target data-testid.'
 +++
 
 # Web UI architecture
 
 ## Stack
 
-Preact 11 + `@preact/signals`, Valibot, Tailwind CSS v4 + daisyUI 5 + `@tailwindcss/typography`, `lucide-preact` icons, Mermaid. Built with the Bun bundler. Lint and format with Biome (`bun run check`). Exact versions are in `web/package.json` and `web/bun.lock`, and new UI dependencies need human approval.
+Preact 11 + `@preact/signals`, Valibot, Tailwind CSS v4 + daisyUI 5 + `@tailwindcss/typography`, `lucide-preact` icons, Mermaid. Built with Node v26, pnpm, `esbuild`, and `@tailwindcss/cli`. Lint and format with Biome (`pnpm run check`). Exact versions are in `web/package.json` and `web/pnpm-lock.yaml`, and new UI dependencies need human approval. `npm` is blocked by `web/.npmrc` (`engine-strict=true`), `engines.npm`, and `web/scripts/assert-pnpm.mjs`.
 
 ## One bundle, three modes
 
@@ -42,8 +42,8 @@ flowchart TD
 | `state/` | Signal store and its loaders (`fetchLiveBoard`, `fetchLiveEntities`), bootstrap, SSE client, localStorage persistence, theme |
 | `schemas/models.ts` | Valibot schemas; the UI's types are inferred from them |
 | `utils/` | i18n, dates (Intl), sorting, search, criteria parsing, Mermaid loader, `taskApi.ts` (task create/update with the archived-milestone confirmation) |
-| `types/generated.ts` | Output of `cmd/gentypes` mirroring Go JSON (`make generate`). Not imported by app code |
-| `types/drift.ts` | Type-level check that each Valibot schema has exactly the Go model's field names and accepts what Go sends (`generated.ts` assignable to the schema input). Run by `bun run typecheck`, which `make test` runs first, so schema drift fails the build |
+| `types/generated.ts` | Output of `cmd/gentypes` mirroring Go JSON (`just generate`). Not imported by app code |
+| `types/drift.ts` | Type-level check that each Valibot schema has exactly the Go model's field names and accepts what Go sends (`generated.ts` assignable to the schema input). Run by `pnpm run typecheck`, which `just test` runs first, so schema drift fails the build |
 
 Routes are hash-based deep links: `#board`, `#task/<id>`, `#milestone/<id>`, `#calendar[/YYYY-MM | /YYYY-Www][/task/<id> | /milestone/<id>]`, `#strategies`, `#strategy/<id>`, `#glossary`, `#glossary/<id>`.
 
@@ -56,7 +56,7 @@ Routes are hash-based deep links: `#board`, `#task/<id>`, `#milestone/<id>`, `#c
 5. **`body_html` is the only HTML from data**, inserted with `dangerouslySetInnerHTML` (task modal, strategies, glossary). That is safe only because `internal/parser` renders in goldmark safe mode: raw HTML is escaped and dangerous URLs are dropped. Never render other entity text as HTML.
 6. **User-visible strings go through `t()`.** Dates go through Intl with `uiLocale()`. See *UI translations and project locale*.
 7. The visual design is final. Accessibility fixes are markup-only.
-8. **Schema changes go with Go model changes.** When `internal/model` changes, run `make generate` and update `schemas/models.ts` until `bun run typecheck` passes.
+8. **Schema changes go with Go model changes.** When `internal/model` changes, run `just generate` and update `schemas/models.ts` until `pnpm run typecheck` passes.
 
 ## Build output (`web/dist`, gitignored, embedded)
 
@@ -65,9 +65,8 @@ Routes are hash-based deep links: `#board`, `#task/<id>`, `#milestone/<id>`, `#c
 | `index.html.gz` | The single-file app (gzip level 9), served with `Content-Encoding: gzip` when accepted |
 | `hashes.json`, `script.sha256`, `style.sha256` | Build-time record of the inline script and style hashes |
 | `mermaid.min.js.gz`, `mermaid.json` | Mermaid runtime and `{version, integrity}` |
-| `bundled-packages.json` | Packages in the bundle, read by `cmd/genlicenses` |
 
-`make ui-build` rebuilds only when `web/src`, `web/scripts`, `index.html`, `package.json` or `bun.lock` change. `bun run dev` (port 4321) serves the UI with hot reload and proxies `/api` to a running `jokateko serve` (`BACKEND_URL`).
+`just ui-build` compiles `web/dist` with `pnpm run build`. `pnpm run dev` (port 4321) serves the UI via Node with on-demand rebuilds and proxies `/api` to a running `jokateko serve` (`BACKEND_URL`).
 
 ## Mermaid (lazy, pinned, SRI-verified)
 
@@ -80,11 +79,11 @@ Mermaid is ~95 % of the JavaScript, so it is **not** in the app bundle. `utils/m
 | `build --mermaidjs=bundled` | Inert `<script type="text/plain">` block inside the export, run as an inline script on first use | Embedded bytes | SRI hash (the inline script's text is the same file, so its sha384 matches) |
 | `build --mermaidjs=none` | None; diagrams stay as code blocks | n/a | none |
 
-If loading fails (offline CDN, SRI mismatch), the code block stays visible. Upgrade with `bun update mermaid`: the version, URL and hash all follow from `bun.lock`.
+If loading fails (offline CDN, SRI mismatch), the code block stays visible. Upgrade with `pnpm update mermaid`: the version, URL and hash all follow from `pnpm-lock.yaml`.
 
 ## Testing
 
-- **Types:** `bun run typecheck` (`tsc --noEmit`, includes `types/drift.ts`); `make typecheck`, and the first step of `make test`.
-- **Unit:** `bun test` next to the code (`*.test.ts`).
-- **E2E:** Playwright in `tests/e2e/` against a real `bin/jokateko` and a seeded temporary workspace (`helpers/test-server.ts`), covering live and static modes. `static-export-mermaid.spec.ts` asserts that each Mermaid mode renders with no CSP violations, `static-export-xss.spec.ts` asserts that raw HTML in a body runs no script, and `milestone-reopen.spec.ts` covers the archived-milestone confirmation. Spec files are parsed as plain JS by the Bun-backed runner, so they contain no type annotations or `import type`.
+- **Types:** `pnpm run typecheck` (`tsc --noEmit`, includes `types/drift.ts`); `just typecheck`, and the first step of `just test`.
+- **Unit:** `node:test` (`cd web && pnpm test`) next to the code (`*.test.ts`), using `web/scripts/ts-resolve.mjs` for extensionless relative TypeScript imports.
+- **E2E:** Playwright in `tests/e2e/` against a real `bin/jokateko` and a seeded temporary workspace (`helpers/test-server.ts`), covering live and static modes. `static-export-mermaid.spec.ts` asserts that each Mermaid mode renders with no CSP violations, `static-export-xss.spec.ts` asserts that raw HTML in a body runs no script, and `milestone-reopen.spec.ts` covers the archived-milestone confirmation.
 - **Lighthouse:** `tests/lighthouse/` audits every route (desktop preset, one worker because of the shared CDP port). The minimums are `LH_MIN_PERFORMANCE`/`ACCESSIBILITY`/`BEST_PRACTICES` = 90 and `LH_MIN_SEO` = 80. Reports go to `lighthouse-report/`.

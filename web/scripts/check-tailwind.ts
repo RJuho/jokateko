@@ -1,8 +1,14 @@
+import { execFile } from 'node:child_process'
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
+const MAX_BUFFER = 16 * 1024 * 1024
 
 const isFixMode = process.argv.includes('--fix')
-const webDir = resolve(import.meta.dir, '..')
+const webDir = resolve(import.meta.dirname, '..')
+const tailwindBin = resolve(webDir, 'node_modules/.bin/tailwindcss')
 
 function getSourceFiles(dir: string): string[] {
 	let files: string[] = []
@@ -36,6 +42,28 @@ interface Issue {
 	type: 'conflict' | 'non-canonical'
 }
 
+async function runCanonicalize(batch: string[]): Promise<string> {
+	try {
+		const { stdout } = await execFileAsync(
+			tailwindBin,
+			['canonicalize', '--css', 'src/styles.css', '--format', 'json', ...batch],
+			{
+				cwd: webDir,
+				maxBuffer: MAX_BUFFER,
+			},
+		)
+		return stdout
+	} catch (err) {
+		if (err && typeof err === 'object' && 'stdout' in err) {
+			const stdout = String(err.stdout ?? '')
+			if (stdout.includes('[')) {
+				return stdout
+			}
+		}
+		throw err
+	}
+}
+
 async function main() {
 	const files = getSourceFiles(webDir)
 	const occurrences: ClassOccurrence[] = []
@@ -66,37 +94,7 @@ async function main() {
 	const batchSize = 40
 	for (let i = 0; i < uniqueRawClasses.length; i += batchSize) {
 		const batch = uniqueRawClasses.slice(i, i + batchSize)
-		const hasGlobalTailwind = Bun.which('tailwindcss') !== null
-		const cmd = hasGlobalTailwind
-			? [
-					'tailwindcss',
-					'canonicalize',
-					'--css',
-					'src/styles.css',
-					'--format',
-					'json',
-					...batch,
-				]
-			: [
-					'bun',
-					'x',
-					'@tailwindcss/cli',
-					'canonicalize',
-					'--css',
-					'src/styles.css',
-					'--format',
-					'json',
-					...batch,
-				]
-
-		const proc = Bun.spawn(cmd, {
-			cwd: webDir,
-			stdout: 'pipe',
-			stderr: 'pipe',
-		})
-
-		const text = await new Response(proc.stdout).text()
-		await proc.exited
+		const text = await runCanonicalize(batch)
 
 		const jsonStart = text.indexOf('[')
 		if (jsonStart !== -1) {
@@ -186,7 +184,7 @@ async function main() {
 	}
 
 	console.error(
-		'Run "bun run check:tailwind --fix" to automatically apply fixes.',
+		'Run "pnpm run check:tailwind --fix" to automatically apply fixes.',
 	)
 	process.exit(1)
 }

@@ -1,15 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, describe, it } from 'node:test'
 import { startSSE, stopSSE } from './sse'
 
 type Listener = (e: { data: string }) => void
 
 class FakeEventSource {
 	static last: FakeEventSource | null = null
+	url: string
 	onopen: (() => void) | null = null
 	onerror: (() => void) | null = null
 	listeners = new Map<string, Listener>()
 
-	constructor(public url: string) {
+	constructor(url: string) {
+		this.url = url
 		FakeEventSource.last = this
 	}
 
@@ -46,12 +49,12 @@ afterEach(() => {
 describe('SSE live sync', () => {
 	it('re-syncs board and entities on the first open', () => {
 		startSSE()
-		expect(fetched).toEqual([])
+		assert.equal(fetched.length, 0)
 
 		FakeEventSource.last?.onopen?.()
 
-		expect(fetched).toContain('/api/board')
-		expect(fetched).toContain('/api/milestones')
+		assert.ok(fetched.includes('/api/board'))
+		assert.ok(fetched.includes('/api/milestones'))
 	})
 
 	it('coalesces task events into a single milestone refetch', async () => {
@@ -63,6 +66,6 @@ describe('SSE live sync', () => {
 		es.emit('task.deleted', { id: 'c' })
 		await new Promise((resolve) => setTimeout(resolve, 150))
 
-		expect(fetched.filter((u) => u === '/api/milestones')).toHaveLength(1)
+		assert.equal(fetched.filter((u) => u === '/api/milestones').length, 1)
 	})
 })

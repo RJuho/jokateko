@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
 import * as v from 'valibot'
 import { sampleSnapshot } from '../fixtures/sampleData'
 import { SnapshotSchema } from '../schemas/models'
@@ -24,29 +25,29 @@ import { formatBrowserDateTime } from '../utils/date'
 describe('Sample Data & Component Logic Verification', () => {
 	it('validates that sampleSnapshot conforms strictly to Valibot SnapshotSchema', () => {
 		const result = v.safeParse(SnapshotSchema, sampleSnapshot)
-		expect(result.success).toBe(true)
+		assert.equal(result.success, true)
 		if (result.success) {
-			expect(result.output.tasks.length).toBeGreaterThanOrEqual(200)
-			expect(result.output.milestones.length).toBeGreaterThanOrEqual(6)
-			expect(result.output.strategies.length).toBeGreaterThanOrEqual(10)
-			expect(result.output.glossary.length).toBeGreaterThanOrEqual(14)
+			assert.ok(result.output.tasks.length >= 200)
+			assert.ok(result.output.milestones.length >= 6)
+			assert.ok(result.output.strategies.length >= 10)
+			assert.ok(result.output.glossary.length >= 14)
 		}
 	})
 
 	it('initializes store with sampleSnapshot and partitions tasks into Kanban columns', () => {
 		initFromSnapshot(sampleSnapshot)
 
-		expect(mode.value).toBe('static')
-		expect(config.value.project.name).toBe('Jokateko Kanban')
-		expect(tasks.value.length).toBeGreaterThanOrEqual(200)
-		expect(milestones.value.length).toBeGreaterThanOrEqual(6)
-		expect(strategies.value.length).toBeGreaterThanOrEqual(10)
+		assert.equal(mode.value, 'static')
+		assert.equal(config.value.project.name, 'Jokateko Kanban')
+		assert.ok(tasks.value.length >= 200)
+		assert.ok(milestones.value.length >= 6)
+		assert.ok(strategies.value.length >= 10)
 
 		const cols = columnTasks.value
-		expect(cols.in_progress.length).toBeGreaterThan(0)
-		expect(cols.ready.length).toBeGreaterThan(0)
-		expect(cols.backlog.length).toBeGreaterThan(0)
-		expect(cols.done.length).toBeGreaterThan(0)
+		assert.ok(cols.in_progress.length > 0)
+		assert.ok(cols.ready.length > 0)
+		assert.ok(cols.backlog.length > 0)
+		assert.ok(cols.done.length > 0)
 	})
 
 	it('filters sample data accurately by query, tag, priority, and milestone', () => {
@@ -54,51 +55,55 @@ describe('Sample Data & Component Logic Verification', () => {
 
 		// 1. Text search
 		setSearchQuery('oauth2')
-		expect(filteredTasks.value.length).toBe(1)
-		expect(filteredTasks.value[0].id).toBe('260901-user-auth')
+		assert.equal(filteredTasks.value.length, 1)
+		assert.equal(filteredTasks.value[0].id, '260901-user-auth')
 
 		// Clear search
 		setSearchQuery('')
-		expect(filteredTasks.value.length).toBe(tasks.value.length)
+		assert.equal(filteredTasks.value.length, tasks.value.length)
 
 		// 2. Tag filter
 		toggleTagFilter('security')
-		expect(filteredTasks.value.length).toBe(17)
+		assert.equal(filteredTasks.value.length, 17)
 
 		// 3. Priority filter
 		togglePriorityFilter('critical')
-		expect(filteredTasks.value.length).toBe(5)
+		assert.equal(filteredTasks.value.length, 5)
 
 		// 4. Milestone filter
 		setMilestoneFilter('m1-mvp-release')
-		expect(filteredTasks.value.length).toBe(2)
+		assert.equal(filteredTasks.value.length, 2)
 
 		// 5. State filter
 		toggleStateFilter('in_progress')
-		expect(filteredTasks.value.length).toBe(1)
-		expect(filteredTasks.value[0].id).toBe('260901-user-auth')
+		assert.equal(filteredTasks.value.length, 1)
+		assert.equal(filteredTasks.value[0].id, '260901-user-auth')
 		toggleStateFilter('in_progress') // toggle off
 
 		toggleStateFilter('backlog')
-		expect(filteredTasks.value.length).toBe(0)
+		assert.equal(filteredTasks.value.length, 0)
 
 		resetFilters()
 	})
 
 	it('formats ISO datetime into browser localized format', () => {
 		const formatted = formatBrowserDateTime('2026-09-02T05:30:00Z')
-		expect(formatted.length).toBeGreaterThan(0)
-		expect(formatted).toContain('2026')
-		expect(formatBrowserDateTime('')).toBe('')
-		expect(formatBrowserDateTime(null)).toBe('')
+		assert.ok(formatted.length > 0)
+		assert.ok(formatted.includes('2026'))
+		assert.equal(formatBrowserDateTime(''), '')
+		assert.equal(formatBrowserDateTime(null), '')
 	})
 
 	it('formats ISO datetime in an explicit locale', () => {
-		expect(formatBrowserDateTime('2026-09-02T12:00:00Z', 'fi-FI')).toContain(
-			'2.9.2026',
+		assert.ok(
+			formatBrowserDateTime('2026-09-02T12:00:00Z', 'fi-FI').includes(
+				'2.9.2026',
+			),
 		)
-		expect(formatBrowserDateTime('2026-09-02T12:00:00Z', 'en-US')).toContain(
-			'Sep 2, 2026',
+		assert.ok(
+			formatBrowserDateTime('2026-09-02T12:00:00Z', 'en-US').includes(
+				'Sep 2, 2026',
+			),
 		)
 	})
 
@@ -108,17 +113,18 @@ describe('Sample Data & Component Logic Verification', () => {
 		// Suppose user searched for a milestone name e.g. "Release" which doesn't match task titles
 		setSearchQuery('Release')
 		setMilestoneFilter('m1-mvp-release')
-		expect(filteredTasks.value.length).toBe(0)
+		assert.equal(filteredTasks.value.length, 0)
 
 		// Clearing search query (as done when selecting milestone from search)
 		setSearchQuery('')
 		const expectedCount = sampleSnapshot.tasks.filter(
 			(t) => t.milestone === 'm1-mvp-release',
 		).length
-		expect(filteredTasks.value.length).toBe(expectedCount)
-		expect(
+		assert.equal(filteredTasks.value.length, expectedCount)
+		assert.equal(
 			filteredTasks.value.every((t) => t.milestone === 'm1-mvp-release'),
-		).toBe(true)
+			true,
+		)
 		resetFilters()
 	})
 
@@ -126,8 +132,8 @@ describe('Sample Data & Component Logic Verification', () => {
 		initFromSnapshot(sampleSnapshot)
 		activeStrategyId.value = 'strat-mobile-first-layout'
 		const target = strategies.value.find((s) => s.id === activeStrategyId.value)
-		expect(target).toBeDefined()
-		expect(target?.tier).toBe(2)
-		expect(target?.title).toContain('Mobile-First')
+		assert.notEqual(target, undefined)
+		assert.equal(target?.tier, 2)
+		assert.ok(target?.title.includes('Mobile-First'))
 	})
 })

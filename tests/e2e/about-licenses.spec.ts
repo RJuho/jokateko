@@ -68,12 +68,15 @@ test.describe("About & Licenses Modal E2E", () => {
 			expect(await repoLink.getAttribute("rel")).toContain("noopener");
 		}
 
-		// 7. Test ecosystem filter buttons and verify type declarations and the Bun build plugin are excluded
+		// 7. Test ecosystem filter buttons and verify type declarations and build/dev tools are excluded
 		await searchInput.clear();
 		await searchInput.fill("@types/");
 		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
 		await searchInput.clear();
-		await searchInput.fill("bun-plugin-tailwind");
+		await searchInput.fill("esbuild");
+		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
+		await searchInput.clear();
+		await searchInput.fill("@tailwindcss/cli");
 		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
 		await searchInput.clear();
 

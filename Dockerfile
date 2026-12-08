@@ -18,9 +18,9 @@ RUN echo "jokateko:x:10001:10001:Jokateko User:/workspace:/bin/false" > /etc/pas
     && echo "jokateko:x:10001:" > /etc/group.scratch
 
 # Copy source repository
-COPY --chown=bun:bun . .
+COPY --chown=node:node . .
 
-USER bun
+USER node
 
 # Build self-contained Web UI and compile zero-CGO static executable
 RUN just ui-build && GOOS=$TARGETOS GOARCH=$TARGETARCH just build
