@@ -1,64 +1,68 @@
 {
-  "version": 2,
   "skills": {
     "daisyui": {
-      "source": "saadeghi/daisyui",
-      "sourceType": "github",
+      "commit": "42c76795161d81b723988e5b7848c07697abbce0",
+      "computedHash": "1585d0a690f9507ed11b0e744b56b6fdbccd8e11ae192e0b1f71814cc312c687",
       "skillPath": "skills/daisyui/SKILL.md",
-      "computedHash": "1585d0a690f9507ed11b0e744b56b6fdbccd8e11ae192e0b1f71814cc312c687"
+      "source": "saadeghi/daisyui",
+      "sourceType": "github"
     },
     "differential-review": {
-      "source": "trailofbits/skills",
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
-      "sourceType": "github",
+      "computedHash": "41b93cf300a463adf697abb9467fc281fd0b6cdadee1092db8f11619e9be4362",
       "skillPath": "plugins/differential-review/skills/differential-review/SKILL.md",
-      "computedHash": "41b93cf300a463adf697abb9467fc281fd0b6cdadee1092db8f11619e9be4362"
+      "source": "trailofbits/skills",
+      "sourceType": "github"
     },
     "modern-web-guidance": {
-      "source": "GoogleChrome/modern-web-guidance",
       "commit": "9eb7c2884b645e85d6da1731fcaa96f5146f01a6",
-      "sourceType": "github",
+      "computedHash": "3bbe99737af239ef4acf33763f7cdf2c9695a0f9a46d07597908a264708d7002",
       "skillPath": "skills/modern-web-guidance/SKILL.md",
-      "computedHash": "3bbe99737af239ef4acf33763f7cdf2c9695a0f9a46d07597908a264708d7002"
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
     },
     "playwright-cli": {
-      "source": "microsoft/playwright-cli",
-      "sourceType": "github",
+      "commit": "57a222af808cdabefb76413a8f4f10f8562e4ca2",
+      "computedHash": "54c3f1e47b2566ecc3a2c1515823f77f4609edfe8029351924311dafc0d2ba66",
       "skillPath": "skills/playwright-cli/SKILL.md",
-      "computedHash": "54c3f1e47b2566ecc3a2c1515823f77f4609edfe8029351924311dafc0d2ba66"
+      "source": "microsoft/playwright-cli",
+      "sourceType": "github"
     },
     "property-based-testing": {
-      "source": "trailofbits/skills",
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
-      "sourceType": "github",
+      "computedHash": "1fadba845ba4a8f8916bb58f5b61dda6142780851ffb6a5a5ff82574b7798bfa",
       "skillPath": "plugins/property-based-testing/skills/property-based-testing/SKILL.md",
-      "computedHash": "1fadba845ba4a8f8916bb58f5b61dda6142780851ffb6a5a5ff82574b7798bfa"
+      "source": "trailofbits/skills",
+      "sourceType": "github"
     },
     "sharp-edges": {
-      "source": "trailofbits/skills",
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
-      "sourceType": "github",
+      "computedHash": "fa36c2d4f9fa315eebcf03b4687dc760ff6b5805de69a3d2614a6b0fce695c6d",
       "skillPath": "plugins/sharp-edges/skills/sharp-edges/SKILL.md",
-      "computedHash": "fa36c2d4f9fa315eebcf03b4687dc760ff6b5805de69a3d2614a6b0fce695c6d"
+      "source": "trailofbits/skills",
+      "sourceType": "github"
     },
     "supply-chain-risk-auditor": {
-      "source": "trailofbits/skills",
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
-      "sourceType": "github",
+      "computedHash": "8a15fe1e5cb75e02781bcf4d823a3ea32095c2e16c964c49182312f666aff866",
       "skillPath": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md",
-      "computedHash": "8a15fe1e5cb75e02781bcf4d823a3ea32095c2e16c964c49182312f666aff866"
+      "source": "trailofbits/skills",
+      "sourceType": "github"
     },
     "use-modern-go": {
-      "source": "JetBrains/go-modern-guidelines",
-      "sourceType": "github",
+      "commit": "155dc7ca10da5e1f6c841503086957b1b37f5815",
+      "computedHash": "5e6931a904e875288ded4f015ded45ccbeb854558686a729eb07f904b15e8109",
       "skillPath": "plugin/skills/use-modern-go/SKILL.md",
-      "computedHash": "5e6931a904e875288ded4f015ded45ccbeb854558686a729eb07f904b15e8109"
+      "source": "JetBrains/go-modern-guidelines",
+      "sourceType": "github"
     },
     "valibot": {
-      "source": "open-circle/agent-skills",
-      "sourceType": "github",
+      "commit": "ea150d8fc3a856801256308b3a83ed79cb3ff3a4",
+      "computedHash": "5792dc3f1fe0d09b69be700a75b3ea643ce7ed97fba659082f5da2f7f024ea12",
       "skillPath": "skills/valibot/SKILL.md",
-      "computedHash": "5792dc3f1fe0d09b69be700a75b3ea643ce7ed97fba659082f5da2f7f024ea12"
+      "source": "open-circle/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
