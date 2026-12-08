@@ -1,0 +1,41 @@
+{
+  "mcpServers": {
+    "AntigravityOnly": {
+      "command": "gopls",
+      "args": [
+        "mcp"
+      ]
+    },
+    "DefaultStdio": {
+      "command": "jokateko",
+      "args": [
+        "mcp"
+      ]
+    },
+    "ExplicitStdio": {
+      "command": "pnpm",
+      "args": [
+        "dlx",
+        "--yes",
+        "@example/mcp"
+      ],
+      "env": {
+        "A_KEY": "alpha",
+        "Z_KEY": "zeta"
+      }
+    },
+    "HTTPServer": {
+      "serverUrl": "https://api.example.com/mcp?mode=read&lang=en",
+      "headers": {
+        "Accept": "application/json",
+        "X-Mode": "strict"
+      }
+    },
+    "StreamableHTTP": {
+      "serverUrl": "https://stream.example.com/v1/mcp?a=1&b=2",
+      "headers": {
+        "X-Client": "jokateko"
+      }
+    }
+  }
+}

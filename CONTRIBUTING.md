@@ -4,9 +4,9 @@ Thanks for helping! Jokateko is developed with Jokateko: the plan, the architect
 
 ## Setup
 
-**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Node 26, pnpm, uv, and Playwright Chromium, and runs `just skills claude-plugins` on creation.
+**Devcontainer (recommended).** Open the repository in VS Code (or any devcontainer tool) and choose *Reopen in Container*. The image (`ghcr.io/rjuho/jokateko-devcontainer`) includes Go, Node 26, pnpm, uv, and Playwright Chromium, and runs `just ai-setup` on creation.
 
-**Manual.** You need Go 1.27+, [Node.js](https://nodejs.org) 26+, [pnpm](https://pnpm.io) 12+, and [just](https://just.systems) 1.40+. `just install-tools` installs `sqlc` (only `just generate` needs it) and `gopls`. Run `just skills` once to restore the AI agent skills listed in `skills-lock.json`.
+**Manual.** You need Go 1.27+, [Node.js](https://nodejs.org) 26+, [pnpm](https://pnpm.io) 12+, and [just](https://just.systems) 1.40+. `just install-tools` installs `sqlc` (only `just generate` needs it) and `gopls`. Run `just ai-setup` once to restore the AI agent skills listed in `skills-lock.json`, generate the custom agent and MCP configs, and install the Claude Code plugins.
 
 ## Recipes
 
@@ -24,10 +24,10 @@ The `justfile` holds all build, test and setup recipes. Run `just` to list them.
 | `fuzz-markdown` · `fuzz-api` · `fuzz-mcp` · `fuzz-all` | Go fuzzing (`FUZZTIME=10s` by default) |
 | `chaos-test` | Concurrent REST + MCP + file-edit stress test |
 | `cross-compile` · `docker-build` | Release binaries for all platforms with `checksums.txt`; the `FROM scratch` image |
-| `skills` · `skills-update` · `skill-add` | Restore the shared agent skills; maintainers: update them (`skills-lock.json`) or add one for Claude Code and Antigravity |
-| `claude-plugins` · `claude-plugins-update` · `update-agents` | Install the Claude Code plugins at project scope; update them; update skills, plugins and the Antigravity CLI together |
-| `agents` · `agents-check` · `mcp-sync` · `mcp-check` | Generate the agent files from `.agents/agent-src/`; generate `.agents/mcp_config.json` from `.mcp.json`; check both |
-| `install-claude` · `install-antigravity` | Optional: install the latest Claude Code or Antigravity CLI |
+| `ai-setup` · `skills` · `skills-update` · `skill-add` | Set up local AI harness files (skills, agents, MCP configs, Claude plugins); restore or update shared skills (`skills-lock.json`) or add one |
+| `claude-plugins` · `claude-plugins-update` · `update-agents` | Install the Claude Code plugins from `.claude/settings.json`; update them; update skills, plugins and the Antigravity CLI and regenerate harness files |
+| `agents` · `agents-check` · `mcp-sync` · `mcp-check` | Generate the gitignored agent files from `.agents/agent-src/` and MCP configs from `.agents/mcp-src.json`; validate both |
+| `install-claude` · `install-antigravity` | Optional: install the latest Claude Code or Antigravity CLI and set up its project harness files |
 | `clean` · `clean-cache` | Remove `bin/`; clear Go caches and test reports |
 
 ## Workflow
@@ -49,7 +49,7 @@ The `justfile` holds all build, test and setup recipes. Run `just` to list them.
 
 Welcome, and held to the same review bar as any other change. The agent works through the Jokateko MCP tools and leaves the task In Review. A human reviews the result, makes the commit, and is responsible for it.
 
-The project has six custom agents for Claude Code and Antigravity: `architect`, `go-coder`, `web-coder`, `go-tester`, `e2e-tester` and `security-reviewer`. Change an agent in `.agents/agent-src/<name>.md` and run `just agents`; the files in `.claude/agents/` and `.agents/agents/` are generated. The rules for the main agent are in `AGENTS.md`, and the design is in the strategy `agent-team`. A skill or plugin must come from the vendor of the technology, Anthropic, Google, Microsoft, JetBrains or Trail of Bits; add skills with `just skill-add`.
+The project has six custom agents for Claude Code and Antigravity: `architect`, `go-coder`, `web-coder`, `go-tester`, `e2e-tester` and `security-reviewer`. Change an agent in `.agents/agent-src/<name>.md` and run `just agents`; change MCP servers in `.agents/mcp-src.json` and run `just mcp-sync`. All generated outputs (`.claude/agents/`, `.agents/agents/`, `.mcp.json`, `.agents/mcp_config.json`, `.agents/skills/`, `.claude/skills/`) are gitignored and recreated by `just ai-setup` (or `just install-claude` / `just install-antigravity`). The rules for the main agent are in `AGENTS.md`, and the design is in the strategy `agent-team`. A skill or plugin must come from the vendor of the technology, Anthropic, Google, Microsoft, JetBrains or Trail of Bits; add skills with `just skill-add`.
 
 ## Commits and pull requests
 

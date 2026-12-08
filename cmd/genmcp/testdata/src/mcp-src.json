@@ -1,0 +1,47 @@
+{
+  "mcpServers": {
+    "DefaultStdio": {
+      "command": "jokateko",
+      "args": ["mcp"]
+    },
+    "ExplicitStdio": {
+      "type": "stdio",
+      "command": "pnpm",
+      "args": ["dlx", "--yes", "@example/mcp"],
+      "env": {
+        "Z_KEY": "zeta",
+        "A_KEY": "alpha"
+      }
+    },
+    "HTTPServer": {
+      "type": "http",
+      "url": "https://api.example.com/mcp?mode=read&lang=en",
+      "headers": {
+        "X-Mode": "strict",
+        "Accept": "application/json"
+      },
+      "headersHelper": "/usr/local/bin/headers-helper"
+    },
+    "StreamableHTTP": {
+      "type": "streamable-http",
+      "url": "https://stream.example.com/v1/mcp?a=1&b=2",
+      "headers": {
+        "X-Client": "jokateko"
+      }
+    },
+    "AntigravityOnly": {
+      "command": "gopls",
+      "args": ["mcp"],
+      "targets": ["antigravity"]
+    },
+    "ClaudeOnly": {
+      "type": "http",
+      "url": "https://${API_HOST}/mcp?token=${API_TOKEN}&v=1",
+      "headers": {
+        "Authorization": "Bearer ${API_TOKEN}"
+      },
+      "headersHelper": "/usr/local/bin/claude-auth ${API_USER}",
+      "targets": ["claude"]
+    }
+  }
+}

@@ -11,7 +11,7 @@ More resources:
 - [Valibot documentation](https://valibot.dev/llms.txt)
 - [daisyUI documentation](https://daisyui.com/llms.txt)
 
-Remember to check SKILLS (restore them with `just skills` after cloning; `just claude-plugins` installs the Claude Code plugins) and inspect the active MCP server to see what tools are available and review their schemas.
+Remember to check SKILLS and local AI harness files (run `just ai-setup` after cloning to restore skills, generate custom agent and MCP files, and install Claude Code plugins) and inspect the active MCP server to see what tools are available and review their schemas.
 
 ## Workflow
 *   Follow given task, document key details to Jokateko Tasks, or if suitable Strategies or Glossary. Check Jokateko MCP tools for Tasks, Strategies and Glossary. By default use Medium priority for Tasks, unless otherwise stated.
@@ -19,7 +19,7 @@ Remember to check SKILLS (restore them with `just skills` after cloning; `just c
 *   When you are done, leave the task in the 'In Review' (`in_review`) column to wait for human check. Also build and install Jokateko with `just install` (installs to `INSTALL_DIR`, default `~/.local/bin`), so the MCP server picks up your changes.
 
 ## Main agent
-The main session is the orchestrator. Claude Code and Antigravity use the same six custom agents (strategy `agent-team`). Their sources are in `.agents/agent-src/`; `just agents` generates `.claude/agents/` and `.agents/agents/`. Do not edit the generated files.
+The main session is the orchestrator. Claude Code and Antigravity use the same six custom agents (strategy `agent-team`). Their sources live in `.agents/agent-src/`; `just agents` generates the gitignored `.claude/agents/` and `.agents/agents/` directories. MCP servers live in `.agents/mcp-src.json`; `just mcp-sync` generates the gitignored `.mcp.json` and `.agents/mcp_config.json`. Do not edit generated files.
 
 *   Only the main agent changes git state (commit, push, stash, reset, checkout, branch, tag), and only when the user asks. A hook (`.agents/hooks/git-guard.sh`) blocks these commands in Claude Code subagents; in Antigravity it asks the user.
 *   Delegate:
@@ -54,7 +54,7 @@ Use the `just` recipes for repeated tasks (`just --list`). If a long command rep
 | Go | `cmd/**`, `internal/**`, `tests/chaos/**` | `just lint test` |
 | Web UI | `web/**` | `just typecheck`, `cd web && pnpm test`, `cd web && pnpm run check` |
 | E2E | `tests/e2e/**`, `playwright*.config.ts` | `just e2e-test` |
-| Agents and config | `.agents/**`, `.claude/**`, `.mcp.json`, `justfile` | `just agents-check mcp-check test-hooks` (all in `just lint`) |
+| Agents and config | `.agents/**`, `.claude/**`, `skills-lock.json`, `justfile` | `just agents-check mcp-check test-hooks` (all in `just lint`) |
 
 ## 1. Project Overview
 This project is a local, Markdown-driven Kanban and task management tool designed for both human developers and AI agents. It operates on a "Tasks-as-Code" and "Spec-First" methodology, where the repository files are the absolute source of truth. The architecture relies on a local backend that handles safe file writing and provides structured Model Context Protocol (MCP) interfaces to AI agents.

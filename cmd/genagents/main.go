@@ -13,12 +13,16 @@
 // Thus each agent has one source, .agents/agent-src/<name>.md, with TOML
 // frontmatter between "+++" lines. The [claude] and [antigravity] tables hold the
 // keys for each tool, and the body is shared. The generator writes
-// .claude/agents/<name>.md and .agents/agents/<name>.md. With -check it compares
-// the files on disk with the generated content and changes nothing.
+// .claude/agents/<name>.md and .agents/agents/<name>.md. With -check it
+// validates all sources and compares any existing output directories on disk
+// with the generated content. With -check -strict it also fails if an output
+// directory does not exist.
 package main
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"flag"
 	"fmt"
@@ -89,12 +93,12 @@ type antigravityConfig struct {
 	CommandExecutionPolicy string   `toml:"commandExecutionPolicy"`
 }
 
-// config holds the directories the generator works on.
+// config holds the paths the generator works on.
 type config struct {
 	srcDir         string // .agents/agent-src
 	claudeDir      string // .claude/agents
 	antigravityDir string // .agents/agents
-	skillsDir      string // .claude/skills (entries are checked with Lstat)
+	skillsLock     string // skills-lock.json
 }
 
 func main() {
@@ -102,73 +106,139 @@ func main() {
 	flag.StringVar(&cfg.srcDir, "src", ".agents/agent-src", "Directory with the agent source files")
 	flag.StringVar(&cfg.claudeDir, "claude", ".claude/agents", "Output directory for Claude Code agents")
 	flag.StringVar(&cfg.antigravityDir, "antigravity", ".agents/agents", "Output directory for Antigravity agents")
-	flag.StringVar(&cfg.skillsDir, "skills", ".claude/skills", "Claude Code skills directory (to check the skills of each agent)")
+	flag.StringVar(&cfg.skillsLock, "skills-lock", "skills-lock.json", "Skills lock file (to check the skills of each agent)")
 	check := flag.Bool("check", false, "Do not write; exit 1 if a generated file is missing, different or stale")
+	strict := flag.Bool("strict", false, "With -check, fail if an output directory does not exist")
 	flag.Parse()
 
-	if err := run(cfg, *check, os.Stdout); err != nil {
+	if err := run(cfg, *check, *strict, os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
 // run generates (or checks) all agent files and reports the result on out.
-func run(cfg config, check bool, out io.Writer) error {
+func run(cfg config, check, strict bool, out io.Writer) error {
 	agents, err := loadAgents(cfg)
 	if err != nil {
 		return err
 	}
 
-	want := make(map[string][]byte) // output path -> content
+	claudeWant := make(map[string][]byte, len(agents))
+	antigravityWant := make(map[string][]byte, len(agents))
 	for _, a := range agents {
-		want[filepath.Join(cfg.claudeDir, a.Name+".md")] = renderClaude(a)
-		want[filepath.Join(cfg.antigravityDir, a.Name+".md")] = renderAntigravity(a)
+		claudeWant[filepath.Join(cfg.claudeDir, a.Name+".md")] = renderClaude(a)
+		antigravityWant[filepath.Join(cfg.antigravityDir, a.Name+".md")] = renderAntigravity(a)
 	}
 
-	stale, err := staleFiles(want, cfg.claudeDir, cfg.antigravityDir)
-	if err != nil {
-		return err
+	type target struct {
+		dir  string
+		want map[string][]byte
+	}
+	targets := []target{
+		{dir: cfg.claudeDir, want: claudeWant},
+		{dir: cfg.antigravityDir, want: antigravityWant},
 	}
 
 	if check {
 		var problems []string
-		for _, path := range slices.Sorted(maps.Keys(want)) {
-			got, err := os.ReadFile(path)
+		checkedDirs := 0
+		for _, t := range targets {
+			info, err := os.Stat(t.dir)
 			switch {
 			case errors.Is(err, os.ErrNotExist):
-				problems = append(problems, "missing: "+path)
+				if strict {
+					for _, path := range slices.Sorted(maps.Keys(t.want)) {
+						problems = append(problems, "missing: "+path)
+					}
+				}
+				continue
 			case err != nil:
 				return err
-			case !bytes.Equal(got, want[path]):
-				problems = append(problems, "out of date: "+path)
+			case !info.IsDir():
+				return fmt.Errorf("%s is not a directory", t.dir)
 			}
-		}
-		for _, path := range stale {
-			problems = append(problems, "no source: "+path)
+
+			checkedDirs++
+			for _, path := range slices.Sorted(maps.Keys(t.want)) {
+				got, err := os.ReadFile(path)
+				switch {
+				case errors.Is(err, os.ErrNotExist):
+					problems = append(problems, "missing: "+path)
+				case err != nil:
+					return err
+				case !bytes.Equal(got, t.want[path]):
+					problems = append(problems, "out of date: "+path)
+				}
+			}
+			stale, err := staleFiles(t.want, t.dir)
+			if err != nil {
+				return err
+			}
+			for _, path := range stale {
+				problems = append(problems, "no source: "+path)
+			}
 		}
 		if len(problems) > 0 {
 			return fmt.Errorf("agent files are not up to date (run `just agents`):\n  %s", strings.Join(problems, "\n  "))
 		}
-		fmt.Fprintf(out, "%d agents up to date\n", len(agents))
+		if checkedDirs == 0 {
+			fmt.Fprintf(out, "%d agents valid (no generated directories on disk)\n", len(agents))
+		} else {
+			fmt.Fprintf(out, "%d agents up to date\n", len(agents))
+		}
 		return nil
 	}
 
-	for _, path := range slices.Sorted(maps.Keys(want)) {
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	for _, t := range targets {
+		for _, path := range slices.Sorted(maps.Keys(t.want)) {
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				return err
+			}
+			if err := os.WriteFile(path, t.want[path], 0o644); err != nil {
+				return err
+			}
+		}
+		stale, err := staleFiles(t.want, t.dir)
+		if err != nil {
 			return err
 		}
-		if err := os.WriteFile(path, want[path], 0o644); err != nil {
-			return err
+		for _, path := range stale {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "removed %s (no source)\n", path)
 		}
-	}
-	for _, path := range stale {
-		if err := os.Remove(path); err != nil {
-			return err
-		}
-		fmt.Fprintf(out, "removed %s (no source)\n", path)
 	}
 	fmt.Fprintf(out, "generated %d agents for Claude Code (%s) and Antigravity (%s)\n", len(agents), cfg.claudeDir, cfg.antigravityDir)
 	return nil
+}
+
+// loadSkillsLock reads and validates the skill names in skills-lock.json.
+func loadSkillsLock(path string) (map[string]jsontext.Value, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read skills lock %s: %w", path, err)
+	}
+	var lock struct {
+		Skills map[string]jsontext.Value `json:"skills"`
+	}
+	if err := json.Unmarshal(data, &lock); err != nil {
+		return nil, fmt.Errorf("decode skills lock %s: %w", path, err)
+	}
+	if lock.Skills == nil {
+		return nil, fmt.Errorf("skills lock %s has no \"skills\" object", path)
+	}
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(lock.Skills)) {
+		if !nameRE.MatchString(name) {
+			errs = append(errs, fmt.Errorf("skills lock %s: skill %q must be kebab-case", path, name))
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return nil, err
+	}
+	return lock.Skills, nil
 }
 
 // loadAgents parses and validates all *.md files in cfg.srcDir.
@@ -182,6 +252,11 @@ func loadAgents(cfg config) ([]agent, error) {
 	}
 	slices.Sort(paths)
 
+	skills, err := loadSkillsLock(cfg.skillsLock)
+	if err != nil {
+		return nil, err
+	}
+
 	var agents []agent
 	var errs []error
 	for _, path := range paths {
@@ -191,7 +266,7 @@ func loadAgents(cfg config) ([]agent, error) {
 		}
 		a, err := parseAgent(path, data)
 		if err == nil {
-			err = validate(a, cfg.skillsDir)
+			err = validate(a, skills, cfg.skillsLock)
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", path, err))
@@ -232,7 +307,7 @@ func parseAgent(path string, data []byte) (agent, error) {
 }
 
 // validate checks the values that each tool accepts.
-func validate(a agent, skillsDir string) error {
+func validate(a agent, skills map[string]jsontext.Value, skillsLock string) error {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
@@ -269,8 +344,8 @@ func validate(a agent, skillsDir string) error {
 			add("claude skill %q must be kebab-case", s)
 			continue
 		}
-		if _, err := os.Lstat(filepath.Join(skillsDir, s)); err != nil {
-			add("claude skill %q is not in %s (install it with `just skill-add`)", s, skillsDir)
+		if _, ok := skills[s]; !ok {
+			add("claude skill %q is not in %s (install it with `just skill-add`)", s, skillsLock)
 		}
 	}
 

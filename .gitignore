@@ -55,8 +55,13 @@ lighthouse-report/
 .jokateko/cache/
 .agents/cache/
 
-# SKILLS
+# AI harness generated files and loaded skills (recreated by `just ai-setup`)
+.agents/agents/
+.agents/mcp_config.json
 .agents/skills/
+.claude/agents/
+.claude/skills/
+/.mcp.json
 
 # Claude local
 .claude/*.local.*

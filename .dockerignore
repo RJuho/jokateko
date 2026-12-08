@@ -15,8 +15,13 @@ coverage.out
 web/playwright-report
 web/test-results
 .playwright-cli
+.agents/agents
+.agents/mcp_config.json
 .agents/skills
 .agents/cache
+.claude/agents
+.claude/skills
+.mcp.json
 .jokateko/cache
 dump
 **/.DS_Store

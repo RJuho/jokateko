@@ -22,7 +22,7 @@
 		"ghcr.io/devcontainers/features/github-cli:1": {}
 	},
 	"remoteUser": "node",
-	"postCreateCommand": "just skills claude-plugins",
+	"postCreateCommand": "just ai-setup",
 	"forwardPorts": [
 		8080,
 		4321

@@ -2,7 +2,7 @@
 title = 'Agent team'
 tier = 2
 tags = ['devops', 'security', 'testing']
-summary = 'Six custom agents work for the main agent in Claude Code and Antigravity. One source per agent generates the files for both tools; a git guard hook keeps git state with the main agent; shared skills come from trusted vendors and are always the latest version after a human review.'
+summary = 'Six custom agents work for the main agent in Claude Code and Antigravity. Single committed sources (.agents/agent-src/, .agents/mcp-src.json, skills-lock.json) generate gitignored harness files for both tools; a committed git guard hook keeps git state with the main agent; shared skills come from trusted vendors and stay at the latest version after human review.'
 +++
 
 ## Roster
@@ -21,10 +21,11 @@ summary = 'Six custom agents work for the main agent in Claude Code and Antigrav
 - Antigravity finds the skills in `.agents/skills/` without a preload; each agent body names the skills to use.
 - No agent starts other agents (Claude `Agent` tool is denied). The main agent orchestrates (AGENTS.md, "Main agent").
 
-## One source, two generated files
+## One source, two generated outputs (gitignored)
 
-- Source: `.agents/agent-src/<name>.md`, TOML frontmatter (`name`, `description`, `[claude]`, `[antigravity]`) between `+++` lines, and the shared body (system prompt).
-- `just agents` (`cmd/genagents`) writes `.claude/agents/<name>.md` and `.agents/agents/<name>.md`. `just agents-check` (part of `just lint` and CI) fails on drift, on a generated file without a source, and on invalid values. Never edit the generated files.
+- **Custom agents:** Source is `.agents/agent-src/<name>.md`, TOML frontmatter (`name`, `description`, `[claude]`, `[antigravity]`) between `+++` lines, and the shared body (system prompt).
+- `just agents` (`cmd/genagents`) writes `.claude/agents/<name>.md` and `.agents/agents/<name>.md`. Both output directories are **gitignored**; only `.agents/agent-src/` is tracked in Git.
+- `just agents-check` (`cmd/genagents -check`, part of `just lint` and CI) validates all sources against `skills-lock.json` and renders both targets in memory. If an output directory exists on disk, it also checks for missing, out-of-date, or stale generated files; in a fresh CI clone where generated directories do not exist, source validation passes cleanly. Use `-strict` to require both output directories on disk. Never edit generated files.
 - Reason (tested 2026-12-01, Claude Code 2.1.333, agy 1.5.21): one shared or symlinked file cannot serve both tools.
 
 | Frontmatter item | Claude Code | Antigravity |
@@ -40,20 +41,22 @@ summary = 'Six custom agents work for the main agent in Claude Code and Antigrav
 ## Git guard
 
 - `.agents/hooks/git-guard.sh` (bash + jq) is a PreToolUse hook for both tools. Tests: `just test-hooks`.
-- Claude Code (`.claude/settings.json`, matcher `Bash`): a git write (commit, push, reset, checkout, switch, restore, stash, rebase, merge, tag, branch changes, add, rm, ...) from a subagent (input has `agent_id`) is blocked with exit 2. The main agent is not blocked.
-- Antigravity (`.agents/hooks.json`, matcher `run_command`): the hook input does not tell a subagent from the main agent, so a git write returns `"decision": "force_ask"` (always asks the user, also over allow rules). Other commands return `"decision": "allow"`; Antigravity treats a missing decision as deny. The hook command reads the workspace path from the payload, because Antigravity does not run hooks in the workspace directory.
+- Both hook registrations stay committed so `git-guard` is active immediately after `git clone`:
+  - Claude Code (`.claude/settings.json`, matcher `Bash`): a git write (commit, push, reset, checkout, switch, restore, stash, rebase, merge, tag, branch changes, add, rm, ...) from a subagent (input has `agent_id`) is blocked with exit 2. The main agent is not blocked.
+  - Antigravity (`.agents/hooks.json`, matcher `run_command`): the hook input does not tell a subagent from the main agent, so a git write returns `"decision": "force_ask"` (always asks the user, also over allow rules). Other commands return `"decision": "allow"`; Antigravity treats a missing decision as deny. The hook command reads the workspace path from the payload, because Antigravity does not run hooks in the workspace directory.
 
 ## Skills, plugins and MCP
 
-- Shared skills: `skills-lock.json` (lock v2, commit per skill), installed with the `skills` CLI via `pnpm dlx` into `.agents/skills/` (gitignored) and linked from `.claude/skills/` (committed). `just skills` restores, `just skill-add <repo> <skill>` adds for both tools.
-- Trust rule: a skill or plugin comes from the vendor of the technology, Anthropic, Google, Microsoft, JetBrains or Trail of Bits. Read a new skill before agents use it; skills run with full agent permissions.
-- Claude Code plugin `gopls-lsp` at project scope (`just claude-plugins`). Claude plugins do not load in Antigravity; Antigravity gets gopls through the `Go` MCP server.
-- MCP: `.mcp.json` is the source; `just mcp-sync` generates `.agents/mcp_config.json` (no `type`, `url` becomes `serverUrl`). Do not use `${VAR}`: Antigravity does not expand it. `just mcp-check` is part of `just lint`.
+- **Shared external skills:** `skills-lock.json` (lock v2, commit per skill) is the single source of truth. Loaded external skills are gitignored like dependencies: `just skills` restores `.agents/skills/` via `pnpm dlx skills@latest experimental_install` and creates/prunes the `.claude/skills/<name> -> ../../.agents/skills/<name>` symlinks (both directories are gitignored). `just skill-add <repo> <skill>` adds a skill for both tools. If the project ever authors its own repo-owned skill, commit that skill in Git (symlinked when both tools share the same format, or generated if formats diverge).
+- **Trust rule:** a skill or plugin comes from the vendor of the technology, Anthropic, Google, Microsoft, JetBrains or Trail of Bits. Read a new skill before agents use it; skills run with full agent permissions.
+- **Claude Code plugins:** Declared once in `.claude/settings.json` (`enabledPlugins`, currently `gopls-lsp@claude-plugins-official`). `just claude-plugins` reads the enabled plugins from `.claude/settings.json` and installs them at project scope. Antigravity plugins do not support native LSP; Antigravity gets gopls through the `Go` MCP server (`gopls mcp`).
+- **MCP:** `.agents/mcp-src.json` is the single committed source of truth. `just mcp-sync` (`cmd/genmcp`) generates the gitignored `.mcp.json` (Claude Code) and `.agents/mcp_config.json` (Antigravity: omits `type` and `headersHelper`, maps `url` to `serverUrl`). Optional per-server `"targets": ["claude", "antigravity"]` restricts a server to one tool (for example, `Go` targets `["antigravity"]` because Claude Code uses `gopls-lsp`). Do not use `${VAR}` in servers targeting Antigravity: Antigravity does not expand it. `just mcp-check` (`cmd/genmcp -check`, part of `just lint`) validates `.agents/mcp-src.json` and checks any existing generated files on disk (`-strict` requires both files).
 
-## Update policy (always latest, with review)
+## Setup and update policy (always latest, with review)
 
-- The maintainer runs `just update-agents` (skills, Claude plugins, Antigravity CLI) and reviews the diff of `skills-lock.json`, `.agents/` and `.claude/` before the commit.
-- The devcontainer (`postCreateCommand`) and CI only restore (`just skills claude-plugins`), so that no unreviewed text reaches the agents.
+- `just ai-setup` runs `skills`, `agents`, `mcp-sync`, and `claude-plugins`. The devcontainer `postCreateCommand` runs `just ai-setup`, so no unreviewed text reaches the agents.
+- `just install-claude` runs `skills`, `agents`, `mcp-sync`, and `claude-plugins` after installing Claude Code. `just install-antigravity` runs `skills`, `agents`, and `mcp-sync` after installing `agy`.
+- The maintainer runs `just update-agents` (skills, Claude plugins, Antigravity CLI, then `agents` and `mcp-sync`) and reviews the diff of `skills-lock.json`, `.agents/` and `.claude/` before the commit.
 - The Claude `-y` flag does not work when Claude runs the command, so a human or CI runs the plugin recipes.
 
 ## Known limits
