@@ -52,6 +52,9 @@ fuzztime := env("FUZZTIME", "10s")
 default:
     @just --list
 
+# Show the available recipes and descriptions
+help: default
+
 # Run all tests, then build the binary
 all: test build
 
