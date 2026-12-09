@@ -224,10 +224,9 @@ type npmPackageJSON struct {
 }
 
 // isExcludedNpmPackage reports packages whose code does not ship in the bundle,
-// such as type declarations (@types/*). Build tools stay in devDependencies,
-// which mainNpmPackages ignores. CSS frameworks in dependencies (tailwindcss,
-// daisyui, @tailwindcss/*) are listed because their generated CSS ships in the
-// bundle and needs attribution.
+// such as type declarations (@types/*). Build and test tools stay in
+// devDependencies, which mainNpmPackages ignores, while runtime dependencies
+// are listed because their code ships in the bundle and needs attribution.
 func isExcludedNpmPackage(name string) bool {
 	return strings.HasPrefix(name, "@types/")
 }

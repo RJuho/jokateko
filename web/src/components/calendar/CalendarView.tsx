@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-preact'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { navigateTo, navigateToCalendar } from '../../router'
 import type { Milestone, Task } from '../../schemas/models'
@@ -101,14 +101,11 @@ export function CalendarView() {
 			let isTargeted = false
 
 			if (isDone) {
-				// Done tasks: placed on changed_at date
 				dateKey = extractDateKey(task.changed_at)
 			} else if (task.target_at) {
-				// Active tasks with target: placed on target_at
 				dateKey = extractDateKey(task.target_at)
 				isTargeted = true
 			} else {
-				// Active tasks without target: placed on changed_at
 				dateKey = extractDateKey(task.changed_at)
 				isTargeted = false
 			}
@@ -155,7 +152,6 @@ export function CalendarView() {
 					endKey = tmp
 				}
 
-				// Check overlap with this week
 				if (startKey <= weekEndKey && endKey >= weekStartKey) {
 					let startIndex = 0
 					let endIndex = 6
@@ -226,6 +222,19 @@ export function CalendarView() {
 		return map
 	}, [allMilestones, filters.value.selectedMilestone, isWeekView, weeks])
 
+	function scrollWeekContainerToDay(dateKey: string) {
+		const container = weekScrollRef.current
+		const el = document.getElementById(`calendar-day-col-${dateKey}`)
+		if (container && el) {
+			const targetLeft =
+				el.offsetLeft - (container.clientWidth - el.offsetWidth) / 2
+			container.scrollTo({
+				left: Math.max(0, targetLeft),
+				behavior: 'smooth',
+			})
+		}
+	}
+
 	// Auto-scroll to current day column when week view opens on mobile
 	useEffect(() => {
 		if (isWeekView && weeks[0]) {
@@ -235,24 +244,14 @@ export function CalendarView() {
 			const targetKey = matchingDay ? matchingDay.dateKey : days[0]?.dateKey
 			if (targetKey) {
 				setActiveMobileDay(targetKey)
-				const el = document.getElementById(`calendar-day-col-${targetKey}`)
-				el?.scrollIntoView({
-					behavior: 'smooth',
-					inline: 'center',
-					block: 'nearest',
-				})
+				scrollWeekContainerToDay(targetKey)
 			}
 		}
 	}, [isWeekView, currentDate, weeks])
 
 	function scrollToDay(dateKey: string) {
 		setActiveMobileDay(dateKey)
-		const el = document.getElementById(`calendar-day-col-${dateKey}`)
-		el?.scrollIntoView({
-			behavior: 'smooth',
-			inline: 'center',
-			block: 'nearest',
-		})
+		scrollWeekContainerToDay(dateKey)
 	}
 
 	function handleWeekScroll() {
@@ -320,9 +319,9 @@ export function CalendarView() {
 		}
 	}
 
-	function handleSwitchView(mode: 'month' | 'week') {
-		calendarViewMode.value = mode
-		if (mode === 'week') {
+	function handleSwitchView(nextMode: 'month' | 'week') {
+		calendarViewMode.value = nextMode
+		if (nextMode === 'week') {
 			navigateToCalendar({ period: formatYearWeek(currentDate) })
 		} else {
 			navigateToCalendar({ period: formatYearMonth(currentDate) })
@@ -367,99 +366,82 @@ export function CalendarView() {
 	}
 
 	return (
-		<main
-			class='flex-1 min-h-0 flex flex-col overflow-hidden bg-base-100'
-			data-testid='calendar-view'
-		>
-			{/* Calendar Controls & Month/Week Bar */}
-			<section
-				class='w-full px-3 sm:px-4 md:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-base-200/80 bg-base-100/60 backdrop-blur-xs shrink-0'
-				aria-label={t('arial_calendar_nav')}
-			>
-				{/* Left: Navigation Buttons & Period Title */}
-				<div class='flex items-center gap-2 sm:gap-3'>
-					<div class='join'>
-						<button
-							type='button'
-							onClick={handlePrev}
-							class='join-item btn btn-sm btn-ghost btn-square'
-							aria-label={t('arial_prev_month')}
-							data-testid='calendar-prev-button'
-						>
-							<ChevronLeft class='size-4' />
-						</button>
-						<button
-							type='button'
-							onClick={handleToday}
-							class='join-item btn btn-sm btn-ghost text-xs px-2.5 font-medium'
-							aria-label={t('arial_today_btn')}
-							data-testid='calendar-today-button'
-						>
-							{t('today')}
-						</button>
-						<button
-							type='button'
-							onClick={handleNext}
-							class='join-item btn btn-sm btn-ghost btn-square'
-							aria-label={t('arial_next_month')}
-							data-testid='calendar-next-button'
-						>
-							<ChevronRight class='size-4' />
-						</button>
-					</div>
-
-					<h2
-						class='text-base sm:text-lg font-bold tracking-tight text-base-content select-none'
-						data-testid='calendar-period-title'
+		<main class='jk-calendar' data-testid='calendar-view'>
+			{/* Calendar Controls & Month/Week Bar: flush Swiss Grid */}
+			<section class='jk-calendar-toolbar' aria-label={t('arial_calendar_nav')}>
+				<div class='jk-calendar-nav-group'>
+					<button
+						type='button'
+						onClick={handlePrev}
+						class='jk-calendar-nav-btn jk-glass-cell'
+						data-shape='square'
+						aria-label={t('arial_prev_month')}
+						data-testid='calendar-prev-button'
 					>
+						<ChevronLeft class='jk-icon-md' aria-hidden='true' />
+					</button>
+					<button
+						type='button'
+						onClick={handleToday}
+						class='jk-calendar-nav-btn jk-glass-cell'
+						aria-label={t('arial_today_btn')}
+						data-testid='calendar-today-button'
+					>
+						{t('today')}
+					</button>
+					<button
+						type='button'
+						onClick={handleNext}
+						class='jk-calendar-nav-btn jk-glass-cell'
+						data-shape='square'
+						aria-label={t('arial_next_month')}
+						data-testid='calendar-next-button'
+					>
+						<ChevronRight class='jk-icon-md' aria-hidden='true' />
+					</button>
+				</div>
+
+				<div class='jk-calendar-title-cell'>
+					<h2 class='jk-calendar-title' data-testid='calendar-period-title'>
 						{periodTitle}
 					</h2>
 				</div>
 
-				{/* Right: Month / Week View Mode Selector */}
-				<div class='flex items-center gap-2'>
-					<div class='join p-0.5 bg-base-200/60 rounded-xl'>
-						<button
-							type='button'
-							onClick={() => handleSwitchView('month')}
-							class={`join-item btn btn-xs sm:btn-sm border-none ${
-								viewMode === 'month'
-									? 'btn-primary shadow-xs'
-									: 'btn-ghost text-base-content/70'
-							}`}
-							aria-label={t('arial_month_view')}
-							data-testid='calendar-view-month'
-						>
-							{t('month')}
-						</button>
-						<button
-							type='button'
-							onClick={() => handleSwitchView('week')}
-							class={`join-item btn btn-xs sm:btn-sm border-none ${
-								viewMode === 'week'
-									? 'btn-primary shadow-xs'
-									: 'btn-ghost text-base-content/70'
-							}`}
-							aria-label={t('arial_week_view')}
-							data-testid='calendar-view-week'
-						>
-							{t('week')}
-						</button>
-					</div>
+				<div class='jk-calendar-view-group'>
+					<button
+						type='button'
+						onClick={() => handleSwitchView('month')}
+						class='jk-calendar-nav-btn jk-glass-cell'
+						aria-pressed={viewMode === 'month'}
+						aria-label={t('arial_month_view')}
+						data-testid='calendar-view-month'
+					>
+						{t('month')}
+					</button>
+					<button
+						type='button'
+						onClick={() => handleSwitchView('week')}
+						class='jk-calendar-nav-btn jk-glass-cell'
+						aria-pressed={viewMode === 'week'}
+						aria-label={t('arial_week_view')}
+						data-testid='calendar-view-week'
+					>
+						{t('week')}
+					</button>
 				</div>
 			</section>
 
-			{/* FilterBar Integration (Syncs search, tags, milestone, and priority) */}
-			<div class='shrink-0'>
+			{/* FilterBar Integration */}
+			<div class='jk-shrink-0'>
 				<FilterBar />
 			</div>
 
 			{/* Calendar Grid Container */}
-			<div class='flex-1 min-h-0 flex flex-col p-2 sm:p-3 md:p-4 overflow-y-auto'>
-				{/* Mobile Week Days Quick Navigation Bar */}
+			<div class='jk-calendar-stage'>
+				{/* Mobile Week Days Quick Navigation Bar (< 768px) */}
 				{isWeekView && weeks[0] && (
 					<nav
-						class='flex items-center gap-1.5 px-1 pb-2 shrink-0 overflow-x-auto select-none md:hidden'
+						class='jk-calendar-mobile-nav no-scrollbar'
 						aria-label={t('arial_week_day_nav')}
 						data-testid='week-day-quick-nav'
 					>
@@ -474,11 +456,8 @@ export function CalendarView() {
 									key={day.dateKey}
 									type='button'
 									onClick={() => scrollToDay(day.dateKey)}
-									class={`btn btn-xs rounded-lg gap-1 whitespace-nowrap border-none flex-1 ${
-										isSelected
-											? 'btn-primary btn-soft font-bold shadow-xs'
-											: 'btn-ghost font-medium text-base-content/70'
-									} ${day.isToday ? 'ring-1 ring-primary/50' : ''}`}
+									class='jk-calendar-mobile-nav-btn jk-glass-cell'
+									data-today={day.isToday ? 'true' : undefined}
 									aria-pressed={isSelected}
 									aria-label={tf('arial_calendar_day', {
 										day: dayName,
@@ -488,9 +467,16 @@ export function CalendarView() {
 									data-testid={`quick-nav-day-${day.dateKey}`}
 								>
 									<span>{dayName}</span>
-									<span class='font-mono'>{day.date.getDate()}</span>
+									<span class='jk-mono'>{day.date.getDate()}</span>
 									{count > 0 && (
-										<span class='badge badge-xs badge-neutral'>{count}</span>
+										<span
+											class='jk-badge jk-mono'
+											data-size='xs'
+											data-shape='pill'
+											data-variant='neutral'
+										>
+											{count}
+										</span>
 									)}
 								</button>
 							)
@@ -498,27 +484,15 @@ export function CalendarView() {
 					</nav>
 				)}
 
-				<div class='flex-1 min-h-[500px] flex flex-col border border-base-200 rounded-2xl overflow-hidden bg-base-100 shadow-xs'>
-					{/* Weekday Column Headers (Mon to Sun + Week column on left) */}
-					<div
-						class={`${
-							isWeekView ? 'hidden md:grid' : 'grid'
-						} grid-cols-[38px_repeat(7,1fr)] sm:grid-cols-[46px_repeat(7,1fr)] border-b border-base-200 bg-base-200/50 text-xs font-semibold text-base-content/70 select-none`}
-					>
-						<div
-							class='p-2 text-center text-base-content/40 font-mono border-r border-base-200/60'
-							title={t('week_num', 'Week')}
-						>
-							#
-						</div>
+				<div class='jk-calendar-frame'>
+					{/* Weekday Column Headers (Mon to Sun + empty Week corner on left) */}
+					<div class='jk-calendar-weekdays' data-view={viewMode}>
+						<div class='jk-calendar-weekday' aria-hidden='true' />
 						{weekdayNames.map((dayName, idx) => (
 							<div
 								key={idx}
-								class={`p-2 text-center font-medium ${
-									idx === 5 || idx === 6
-										? 'text-base-content/50'
-										: 'text-base-content/80'
-								} ${idx < 6 ? 'border-r border-base-200/60' : ''}`}
+								class='jk-calendar-weekday'
+								data-weekend={idx === 5 || idx === 6 ? 'true' : undefined}
 							>
 								{dayName}
 							</div>
@@ -526,35 +500,28 @@ export function CalendarView() {
 					</div>
 
 					{/* Calendar Week Rows */}
-					<div class='flex-1 flex flex-col divide-y divide-base-200/70 min-h-0'>
+					<div class='jk-calendar-body'>
 						{weeks.map((week, weekIdx) => {
 							const milestoneSpans = weekMilestoneSpans[weekIdx] || []
 
 							return (
 								<div
 									key={`week-${week.weekNumber}-${week.weekYear}`}
-									class={`flex-1 shrink-0 ${
-										isWeekView
-											? 'flex flex-col min-h-0 md:min-h-[420px] md:grid md:grid-cols-[46px_repeat(7,1fr)]'
-											: `${
-													milestoneSpans.length > 0
-														? 'min-h-[145px] sm:min-h-[160px]'
-														: 'min-h-[95px] sm:min-h-[115px]'
-												} grid grid-cols-[38px_repeat(7,1fr)] sm:grid-cols-[46px_repeat(7,1fr)]`
-									} relative`}
+									class='jk-calendar-week'
+									data-view={viewMode}
+									data-has-milestones={
+										milestoneSpans.length > 0 ? 'true' : undefined
+									}
 									data-testid={`calendar-week-row-${week.weekNumber}`}
 								>
 									{/* Left Edge: Week Number Indicator */}
 									<div
-										class={`p-1.5 items-center justify-start border-r border-base-200/60 bg-base-200/25 select-none ${
-											isWeekView ? 'hidden md:flex flex-col' : 'flex flex-col'
-										}`}
+										class='jk-calendar-week-num'
+										data-view={viewMode}
 										data-testid='calendar-week-number'
 										title={tf('arial_week_title', { week: week.weekNumber })}
 									>
-										<span class='text-[10px] sm:text-xs font-mono font-medium text-base-content/45 mt-1'>
-											{week.weekNumber}
-										</span>
+										<span>{week.weekNumber}</span>
 									</div>
 
 									{/* 7 Days in Week Row */}
@@ -564,21 +531,16 @@ export function CalendarView() {
 										data-testid={
 											isWeekView ? 'calendar-week-scroll-container' : undefined
 										}
-										class={
-											isWeekView
-												? 'flex-1 flex flex-row overflow-x-auto snap-x snap-mandatory scroll-smooth gap-3 p-2.5 sm:p-3 min-h-0 items-stretch md:col-span-7 md:grid md:grid-cols-7 md:relative md:divide-x md:divide-base-200/60 md:p-0 md:gap-0 md:snap-none md:overflow-visible'
-												: 'col-span-7 grid grid-cols-7 relative divide-x divide-base-200/60'
-										}
+										class='jk-calendar-days'
+										data-view={viewMode}
 									>
-										{/* Desktop Milestone Timeline Track Overlay (above day cells) */}
+										{/* Desktop Milestone Timeline Track Overlay */}
 										{milestoneSpans.length > 0 && (
 											<div
-												class={`absolute inset-x-0 top-7 z-10 px-1 pointer-events-none flex flex-col gap-1 ${
-													isWeekView ? 'hidden md:flex' : ''
-												}`}
+												class='jk-calendar-milestones-overlay'
+												data-view={viewMode}
 											>
 												{milestoneSpans.map((span) => {
-													const colStart = span.startIndex + 1
 													const colSpan = span.endIndex - span.startIndex + 1
 													const percent = Math.round(
 														span.milestone.progress_percentage ?? 0,
@@ -591,18 +553,15 @@ export function CalendarView() {
 															onClick={(e) =>
 																handleMilestoneClick(e, span.milestone.id)
 															}
-															class={`pointer-events-auto h-5 sm:h-5.5 text-left text-[10px] sm:text-xs font-medium flex items-center justify-between px-2 text-white shadow-xs transition-transform hover:scale-[1.008] cursor-pointer group truncate ${
-																span.isStart ? 'rounded-l-lg' : 'rounded-l-none'
-															} ${span.isEnd ? 'rounded-r-lg' : 'rounded-r-none'}`}
+															class='jk-calendar-milestone-bar'
+															data-closed={
+																span.milestone.status === 'closed'
+																	? 'true'
+																	: undefined
+															}
 															style={{
-																gridColumnStart: colStart,
-																gridColumnEnd: `span ${colSpan}`,
-																marginLeft: `${(span.startIndex / 7) * 100}%`,
-																width: `${(colSpan / 7) * 100}%`,
-																backgroundColor:
-																	span.milestone.status === 'closed'
-																		? '#64748b'
-																		: '#6366f1',
+																marginInlineStart: `${(span.startIndex / 7) * 100}%`,
+																inlineSize: `${(colSpan / 7) * 100}%`,
 															}}
 															data-testid={`calendar-milestone-${span.milestone.id}`}
 															title={tf('arial_milestone_progress', {
@@ -610,10 +569,10 @@ export function CalendarView() {
 																percent,
 															})}
 														>
-															<span class='truncate font-semibold'>
+															<span class='jk-truncate'>
 																{span.milestone.title}
 															</span>
-															<span class='text-[9px] opacity-90 shrink-0 font-mono ml-1.5'>
+															<span class='jk-mono jk-shrink-0'>
 																{percent}%
 															</span>
 														</button>
@@ -636,36 +595,24 @@ export function CalendarView() {
 												<div
 													key={day.dateKey}
 													id={`calendar-day-col-${day.dateKey}`}
-													class={
-														isWeekView
-															? `w-[calc(100vw-2.5rem)] sm:w-96 shrink-0 snap-center rounded-2xl border border-base-200 bg-base-200/40 p-3 sm:p-3.5 flex flex-col h-full min-h-0 shadow-xs transition-all md:w-auto md:shrink md:snap-none md:rounded-none md:border-0 md:shadow-none md:p-2 md:bg-base-100 md:hover:bg-base-200/30 ${
-																	day.isToday
-																		? 'ring-2 ring-primary/40 bg-primary/5 md:ring-1 md:ring-inset'
-																		: ''
-																}`
-															: `group relative p-1.5 sm:p-2 flex flex-col transition-colors min-h-0 overflow-hidden ${
-																	day.isCurrentMonth
-																		? 'bg-base-100'
-																		: 'bg-base-200/20 opacity-40'
-																} ${
-																	day.isToday
-																		? 'bg-primary/5 ring-1 ring-inset ring-primary/40'
-																		: 'hover:bg-base-200/30'
-																}`
+													class='jk-calendar-day'
+													data-view={viewMode}
+													data-today={day.isToday ? 'true' : undefined}
+													data-outside={
+														!isWeekView && !day.isCurrentMonth
+															? 'true'
+															: undefined
 													}
 													data-testid={`calendar-day-${day.dateKey}`}
 												>
-													{/* Day Cell Header */}
+													{/* Day Cell Header: Swiss grid bar with day box & always-visible Liquid Glass + */}
 													<div
-														class={`flex items-center justify-between select-none shrink-0 ${
-															isWeekView
-																? 'mb-2 pb-1.5 border-b border-base-200/60 md:border-b-0 md:mb-1 md:pb-0'
-																: 'mb-1'
-														}`}
+														class='jk-calendar-day-head'
+														data-view={viewMode}
 													>
-														<div class='flex items-center gap-1.5'>
+														<div class='jk-calendar-day-head-left'>
 															{isWeekView && (
-																<span class='font-bold text-sm text-base-content md:hidden'>
+																<span class='jk-calendar-mobile-day-label'>
 																	{weekdayNames[day.dayOfWeekIndex]
 																		?? weekdayNames[0]}
 																	, {day.date.getDate()}{' '}
@@ -679,13 +626,9 @@ export function CalendarView() {
 															<button
 																type='button'
 																onClick={(e) => handleDayNumberClick(e, day)}
-																class={`text-xs sm:text-sm font-semibold inline-flex items-center justify-center size-5 sm:size-6 rounded-full cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all ${
-																	isWeekView ? 'hidden md:inline-flex' : ''
-																} ${
-																	day.isToday
-																		? 'bg-primary text-primary-content font-bold'
-																		: 'text-base-content/80 hover:bg-base-200'
-																}`}
+																class='jk-calendar-day-num jk-glass-cell'
+																data-view={viewMode}
+																data-today={day.isToday ? 'true' : undefined}
 																title={t('view_week_tasks')}
 																aria-label={tf('arial_view_week_tasks_date', {
 																	date: day.dateKey,
@@ -694,15 +637,19 @@ export function CalendarView() {
 																{day.dayOfMonth}
 															</button>
 															{isWeekView && day.isToday && (
-																<span class='badge badge-primary badge-xs md:hidden font-semibold'>
+																<span
+																	class='jk-badge jk-calendar-mobile-only jk-calendar-mobile-today'
+																	data-size='xs'
+																	data-variant='primary'
+																>
 																	{t('today')}
 																</span>
 															)}
 														</div>
 
-														<div class='flex items-center gap-1'>
+														<div class='jk-calendar-day-head-right'>
 															{isWeekView && scheduled.length > 0 && (
-																<span class='badge badge-neutral badge-xs font-mono md:hidden'>
+																<span class='jk-calendar-mobile-count'>
 																	{scheduled.length}
 																</span>
 															)}
@@ -712,26 +659,23 @@ export function CalendarView() {
 																	onClick={(e) =>
 																		handleAddTaskForDate(e, day.dateKey)
 																	}
-																	class={`btn btn-ghost btn-xs btn-circle size-6 sm:size-5 text-base-content/60 hover:text-primary transition-opacity cursor-pointer ${
-																		isWeekView
-																			? 'opacity-100 md:opacity-0 md:group-hover:opacity-100'
-																			: 'opacity-0 group-hover:opacity-100'
-																	}`}
+																	class='jk-calendar-add-btn jk-glass-cell'
+																	data-view={viewMode}
 																	title={t('add_task_date')}
 																	aria-label={tf('arial_add_task_date', {
 																		date: day.dateKey,
 																	})}
 																	data-testid={`calendar-add-task-${day.dateKey}`}
 																>
-																	+
+																	<Plus class='jk-icon-xs' aria-hidden='true' />
 																</button>
 															)}
 														</div>
 													</div>
 
-													{/* Mobile In-Column Milestone Pills (Week View) */}
+													{/* Mobile In-Column Milestone Bars (Week View) */}
 													{isWeekView && dayMs.length > 0 && (
-														<div class='flex flex-col gap-1 mb-2 md:hidden shrink-0'>
+														<div class='jk-calendar-mobile-milestones'>
 															{dayMs.map((m) => {
 																const percent = Math.round(
 																	m.progress_percentage ?? 0,
@@ -743,20 +687,17 @@ export function CalendarView() {
 																		onClick={(e) =>
 																			handleMilestoneClick(e, m.id)
 																		}
-																		class='h-6 px-2.5 text-xs font-semibold rounded-lg flex items-center justify-between text-white shadow-xs cursor-pointer truncate'
-																		style={{
-																			backgroundColor:
-																				m.status === 'closed'
-																					? '#64748b'
-																					: '#6366f1',
-																		}}
+																		class='jk-calendar-milestone-bar'
+																		data-closed={
+																			m.status === 'closed' ? 'true' : undefined
+																		}
 																		title={tf('arial_milestone_progress', {
 																			title: m.title,
 																			percent,
 																		})}
 																	>
-																		<span class='truncate'>{m.title}</span>
-																		<span class='text-[10px] opacity-90 font-mono ml-2 shrink-0'>
+																		<span class='jk-truncate'>{m.title}</span>
+																		<span class='jk-mono jk-shrink-0'>
 																			{percent}%
 																		</span>
 																	</button>
@@ -768,23 +709,16 @@ export function CalendarView() {
 													{/* Spacer for desktop milestone bar overlay */}
 													{milestoneSpans.length > 0 && (
 														<div
-															class={`shrink-0 ${
-																isWeekView ? 'hidden md:block' : ''
-															}`}
+															class='jk-calendar-milestone-spacer'
+															data-view={viewMode}
 															style={{
-																height: `${milestoneSpans.length * 24}px`,
+																blockSize: `${milestoneSpans.length * 24}px`,
 															}}
 														/>
 													)}
 
 													{/* Task Chips Container */}
-													<div
-														class={`flex-1 flex flex-col ${
-															isWeekView
-																? 'gap-1.5 sm:gap-2 overflow-y-auto min-h-0 pr-0.5'
-																: 'gap-1 overflow-hidden min-h-0'
-														}`}
-													>
+													<div class='jk-calendar-tasks' data-view={viewMode}>
 														{visibleTasks.map(
 															({ task, isTargeted, isDone }) => {
 																const colColor =
@@ -795,17 +729,12 @@ export function CalendarView() {
 																		key={task.id}
 																		type='button'
 																		onClick={(e) => handleTaskClick(e, task.id)}
-																		class={`w-full text-left transition-all group/task cursor-pointer flex items-center ${
-																			isWeekView
-																				? 'rounded-lg px-2.5 py-2 sm:py-2.5 text-xs sm:text-sm font-medium gap-2 shadow-2xs'
-																				: 'rounded-md px-1.5 py-0.5 text-[11px] font-medium gap-1.5 truncate'
-																		} ${
-																			isDone
-																				? 'line-through text-base-content/40 bg-base-200/50'
-																				: isTargeted
-																					? 'bg-base-200/90 hover:bg-base-300/80 text-base-content opacity-100'
-																					: 'bg-base-200/60 hover:bg-base-300/70 text-base-content/85 opacity-75'
-																		}`}
+																		class='jk-calendar-task'
+																		data-view={viewMode}
+																		data-targeted={
+																			isTargeted ? 'true' : 'false'
+																		}
+																		data-done={isDone ? 'true' : undefined}
 																		data-testid={`calendar-task-${task.id}`}
 																		title={tf('arial_task_status_title', {
 																			title: task.title,
@@ -813,19 +742,17 @@ export function CalendarView() {
 																		})}
 																	>
 																		<span
-																			class={`rounded-full shrink-0 ${
-																				isWeekView
-																					? 'size-2 sm:size-2.5'
-																					: 'size-1.5'
-																			}`}
+																			class='jk-dot'
+																			data-size={isWeekView ? undefined : 'sm'}
 																			style={{ backgroundColor: colColor }}
+																			aria-hidden='true'
 																		/>
 																		<span
-																			class={`leading-tight ${
+																			class={
 																				isWeekView
-																					? 'break-words line-clamp-2 sm:line-clamp-3 text-left'
-																					: 'truncate'
-																			}`}
+																					? 'jk-clamp-3'
+																					: 'jk-truncate'
+																			}
 																		>
 																			{task.title}
 																		</span>
@@ -836,16 +763,14 @@ export function CalendarView() {
 
 														{/* Empty State on Mobile Week View */}
 														{isWeekView && scheduled.length === 0 && (
-															<div class='flex-1 flex flex-col items-center justify-center p-6 text-center text-base-content/40 md:hidden'>
-																<span class='text-xs font-medium'>
-																	{t('no_tasks_for_day')}
-																</span>
+															<div class='jk-calendar-empty-mobile'>
+																<span>{t('no_tasks_for_day')}</span>
 															</div>
 														)}
 
-														{/* "+N more" pill: navigates directly to weekly view */}
+														{/* "+N more" button: navigates directly to weekly view */}
 														{hasOverflow && (
-															<div class='mt-auto pt-0.5'>
+															<div class='jk-calendar-more'>
 																<button
 																	type='button'
 																	onClick={(e) => {
@@ -856,7 +781,7 @@ export function CalendarView() {
 																			period: formatYearWeek(day.date),
 																		})
 																	}}
-																	class='btn btn-ghost btn-xs text-[10px] text-primary h-5 min-h-5 px-1 font-semibold hover:bg-primary/10 w-full justify-start cursor-pointer'
+																	class='jk-calendar-more-btn jk-glass-cell'
 																	title={t('view_week_tasks')}
 																	aria-label={tf('arial_more_tasks', {
 																		count: overflowCount,

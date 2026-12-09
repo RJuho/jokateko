@@ -36,13 +36,26 @@ function iconButton(
 ): HTMLButtonElement {
 	const btn = document.createElement('button')
 	btn.type = 'button'
-	btn.className = 'btn btn-xs btn-ghost btn-square'
+	btn.className = 'jk-btn'
+	btn.setAttribute('data-variant', 'ghost')
+	btn.setAttribute('data-size', 'xs')
+	btn.setAttribute('data-shape', 'square')
 	btn.title = label
 	btn.setAttribute('aria-label', label)
 	btn.setAttribute('data-testid', testId)
-	render(h(icon, { class: 'size-3.5' }), btn)
+	render(h(icon, { class: 'jk-icon-sm' }), btn)
 	btn.addEventListener('click', onClick)
 	return btn
+}
+
+function isOutsideRect(e: PointerEvent, el: HTMLElement): boolean {
+	const r = el.getBoundingClientRect()
+	return (
+		e.clientX < r.left
+		|| e.clientX > r.right
+		|| e.clientY < r.top
+		|| e.clientY > r.bottom
+	)
 }
 
 /**
@@ -50,13 +63,15 @@ function iconButton(
  * readout, and an optional trailing action such as fullscreen or close).
  */
 function createZoomableDiagram(
-	svgHtml: string,
+	svgSource: string | HTMLElement,
 	fit: FitMode,
 	viewportClass: string,
 	trailing?: HTMLButtonElement,
 ) {
 	const viewport = document.createElement('div')
-	viewport.className = `mermaid-viewport overflow-auto cursor-grab flex justify-center-safe items-start focus-visible:outline-2 focus-visible:outline-primary ${viewportClass}`
+	viewport.className = viewportClass
+		? `mermaid-viewport ${viewportClass}`
+		: 'mermaid-viewport'
 	viewport.tabIndex = 0
 	viewport.setAttribute('role', 'group')
 	viewport.setAttribute(
@@ -65,13 +80,21 @@ function createZoomableDiagram(
 	)
 
 	const inner = document.createElement('div')
-	inner.className = 'mermaid-inner shrink-0'
-	inner.innerHTML = svgHtml
+	inner.className = 'mermaid-inner'
+	if (typeof svgSource === 'string') {
+		inner.innerHTML = svgSource
+	} else {
+		for (const child of Array.from(svgSource.childNodes)) {
+			inner.appendChild(child.cloneNode(true))
+		}
+	}
 	viewport.appendChild(inner)
 
 	const zoomResetBtn = document.createElement('button')
 	zoomResetBtn.type = 'button'
-	zoomResetBtn.className = 'btn btn-xs btn-ghost px-1.5 text-[11px] font-mono'
+	zoomResetBtn.className = 'jk-btn mermaid-zoom-readout'
+	zoomResetBtn.setAttribute('data-variant', 'ghost')
+	zoomResetBtn.setAttribute('data-size', 'xs')
 	zoomResetBtn.title = 'Reset Zoom'
 	zoomResetBtn.setAttribute('aria-label', 'Reset diagram zoom')
 	zoomResetBtn.setAttribute('data-testid', 'mermaid-zoom-reset')
@@ -83,8 +106,7 @@ function createZoomableDiagram(
 	zoomResetBtn.addEventListener('click', () => zoom.reset())
 
 	const toolbar = document.createElement('div')
-	toolbar.className =
-		'mermaid-toolbar flex items-center gap-1 bg-base-100/90 backdrop-blur-xs border border-base-300/80 rounded-lg p-1 shadow-xs'
+	toolbar.className = 'mermaid-toolbar'
 	toolbar.append(
 		iconButton(ZoomIn, 'Zoom in diagram', 'mermaid-zoom-in', () =>
 			zoom.zoomBy(1.25),
@@ -99,70 +121,81 @@ function createZoomableDiagram(
 	return { viewport, inner, toolbar, zoom }
 }
 
-export function openDiagramLightbox(svgHtml: string) {
+function openDiagramLightbox(source: HTMLElement) {
 	if (typeof document === 'undefined') return
 
+	const opener =
+		document.activeElement instanceof HTMLElement
+			? document.activeElement
+			: null
+
 	const dialog = document.createElement('dialog')
-	dialog.className =
-		'modal modal-open z-60 bg-neutral/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-6'
+	dialog.className = 'jk-dialog jk-dialog-lightbox'
+	dialog.setAttribute('data-size', 'full')
+	dialog.setAttribute('closedby', 'any')
 	dialog.setAttribute('aria-label', 'Mermaid Diagram Fullscreen View')
 	dialog.setAttribute('data-testid', 'mermaid-lightbox-dialog')
 
 	const box = document.createElement('div')
-	box.className =
-		'modal-box w-full max-w-[96vw] h-[92vh] max-h-[92vh] p-4 flex flex-col bg-base-100 rounded-2xl border border-base-300 shadow-2xl relative select-none'
+	box.className = 'jk-dialog-box'
+	box.setAttribute('data-testid', 'mermaid-lightbox-box')
 
 	const closeBtn = iconButton(
 		X,
 		'Close fullscreen view',
 		'mermaid-lightbox-close',
-		() => close(),
+		() => dialog.close(),
 	)
 	const diagram = createZoomableDiagram(
-		svgHtml,
+		source,
 		'contain',
-		'flex-1 min-h-0 p-2 sm:p-4',
+		'mermaid-lightbox-viewport',
 		closeBtn,
 	)
 
 	const header = document.createElement('div')
-	header.className =
-		'flex items-center justify-between gap-2 pb-2 border-b border-base-200'
+	header.className = 'jk-dialog-header'
 	const title = document.createElement('span')
-	title.className = 'text-xs sm:text-sm font-semibold text-base-content/80'
+	title.className = 'jk-dialog-title'
 	title.textContent = 'Architectural Diagram Preview'
 	header.append(title, diagram.toolbar)
 
 	box.append(header, diagram.viewport)
 	dialog.append(box)
 
-	const close = () => {
+	dialog.addEventListener('close', () => {
 		diagram.zoom.destroy()
 		dialog.remove()
-		window.removeEventListener('keydown', onKey, true)
-	}
-
-	// Capture phase + stopPropagation: Escape closes only the lightbox,
-	// not the task modal underneath (which listens on window, bubble phase).
-	const onKey = (e: KeyboardEvent) => {
-		if (e.key === 'Escape') {
-			e.stopPropagation()
-			close()
+		if (opener?.isConnected) {
+			opener.focus()
 		}
+	})
+
+	// Safari fallback for `<dialog closedby="any">`
+	if (
+		typeof HTMLDialogElement !== 'undefined'
+		&& !('closedBy' in HTMLDialogElement.prototype)
+	) {
+		let pressedOutside = false
+		dialog.addEventListener('pointerdown', (e) => {
+			pressedOutside = isOutsideRect(e, dialog)
+		})
+		dialog.addEventListener('pointerup', (e) => {
+			if (pressedOutside && isOutsideRect(e, dialog)) {
+				dialog.close()
+			}
+			pressedOutside = false
+		})
 	}
 
-	dialog.addEventListener('click', (e) => {
-		if (e.target === dialog) close()
-	})
-	window.addEventListener('keydown', onKey, true)
 	document.body.appendChild(dialog)
+	dialog.showModal()
 	diagram.viewport.focus()
 }
 
 function createDiagramElement(svg: string, rawCode: string): HTMLElement {
 	const wrapper = document.createElement('div')
-	wrapper.className =
-		'mermaid-wrapper mermaid-diagram relative group my-4 rounded-xl border border-base-200/80 bg-base-200/30 overflow-hidden select-none'
+	wrapper.className = 'mermaid-wrapper mermaid-diagram'
 	wrapper.setAttribute('data-testid', 'mermaid-diagram')
 	wrapper.setAttribute('data-mermaid-source', rawCode)
 
@@ -171,25 +204,14 @@ function createDiagramElement(svg: string, rawCode: string): HTMLElement {
 		Maximize2,
 		'Expand diagram to fullscreen',
 		'mermaid-expand-btn',
-		() => openDiagramLightbox(inner.el?.innerHTML ?? ''),
+		() => {
+			if (inner.el) {
+				openDiagramLightbox(inner.el)
+			}
+		},
 	)
-	const diagram = createZoomableDiagram(
-		svg,
-		'width',
-		'p-4 min-h-[160px] max-h-[550px]',
-		expandBtn,
-	)
+	const diagram = createZoomableDiagram(svg, 'width', '', expandBtn)
 	inner.el = diagram.inner
-	diagram.toolbar.classList.add(
-		'absolute',
-		'top-2',
-		'right-2',
-		'z-10',
-		'opacity-70',
-		'group-hover:opacity-100',
-		'focus-within:opacity-100',
-		'transition-opacity',
-	)
 
 	wrapper.append(diagram.toolbar, diagram.viewport)
 	return wrapper

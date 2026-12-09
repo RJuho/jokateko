@@ -7,7 +7,7 @@ summary = 'Map of the most important folders, config files and generated artifac
 
 # Project Structure
 
-Jokateko ships as **one pure-Go binary** (CLI, daemon, MCP server) that embeds a **Preact UI** built with Node, pnpm, `esbuild`, and `@tailwindcss/cli`. The repository's `.jokateko/` folder dogfoods the tool itself and holds all project documentation as strategies and glossary terms. Package-level detail: *Go packages and data flow* and *Web UI architecture*. The user-facing `.jokateko/` layout: *Workspace and entity file format*.
+Jokateko ships as **one pure-Go binary** (CLI, daemon, MCP server) that embeds a **Preact UI** with native CSS built with Node, pnpm, and `esbuild`. The repository's `.jokateko/` folder dogfoods the tool itself and holds all project documentation as strategies and glossary terms. Package-level detail: *Go packages and data flow* and *Web UI architecture*. The user-facing `.jokateko/` layout: *Workspace and entity file format*.
 
 ## Directory map
 
@@ -27,8 +27,8 @@ flowchart TB
 
     subgraph WEB ["web/ · Node + pnpm + Preact UI"]
         direction TB
-        src["src/<br/>components · state · schemas · utils · hooks · types"]
-        scripts["scripts/<br/>bundle.ts · dev.ts · check-tailwind.ts · ts-resolve.mjs · assert-pnpm.mjs"]
+        src["src/<br/>components · styles · state · schemas · utils · hooks · types"]
+        scripts["scripts/<br/>bundle.ts · dev.ts · ts-resolve.mjs · assert-pnpm.mjs"]
         dist["dist/ (generated)<br/>index.html.gz · mermaid.min.js.gz"]
         embed["embed.go<br/>go:embed dist"]
     end
@@ -100,6 +100,7 @@ flowchart LR
 1. **Go code** lives in `internal/<package>/` (not importable from outside). Entry points only go in `cmd/`. Tests sit next to the code as `*_test.go`.
 2. **UI code** lives in `web/src/`:
    - components by view (`components/board|calendar|strategies|glossary|modal|common`)
+   - cascade-layered native CSS in `styles/` (`styles.css` entrypoint)
    - signals state in `state/`
    - Valibot schemas in `schemas/`
    - pure helpers in `utils/`

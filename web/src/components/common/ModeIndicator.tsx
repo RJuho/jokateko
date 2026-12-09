@@ -7,27 +7,8 @@ interface ModeIndicatorProps {
 	variant: 'header' | 'menu'
 }
 
-const styles = {
-	header: {
-		wrapper: 'flex flex-col items-end text-right select-none',
-		liveRow:
-			'flex items-center gap-1.5 text-xs font-medium text-base-content/80',
-		liveLabel: 'text-[11px] font-mono leading-none',
-		top: 'text-xs font-medium text-base-content/80',
-		bottom: 'text-[10px] font-mono text-base-content/40 leading-tight mt-0.5',
-	},
-	menu: {
-		wrapper: 'flex flex-col items-start gap-0.5 text-base-content/70',
-		liveRow: 'flex items-center gap-1.5',
-		liveLabel: 'text-xs font-mono font-medium',
-		top: 'text-xs font-medium text-base-content/80',
-		bottom: 'text-[10px] font-mono text-base-content/40',
-	},
-}
-
-/** Shows live daemon connection state, or the client/static snapshot origin. */
+/** Shows live connection state (Aurora Reeded Glass) or static/client build info (plain solid). */
 export function ModeIndicator({ variant }: ModeIndicatorProps) {
-	const s = styles[variant]
 	const build = config.value.build
 	const currentMode = mode.value
 	const isConnected = connectionStatus.value === 'connected'
@@ -42,29 +23,29 @@ export function ModeIndicator({ variant }: ModeIndicatorProps) {
 	if (currentMode === 'live') {
 		return (
 			<div
-				class={s.wrapper}
+				class='jk-mode jk-glass-surface'
+				data-mode='live'
+				data-variant={variant}
+				data-glass-active='true'
+				style={
+					{
+						'--glass-color': isConnected
+							? 'var(--status-live)'
+							: 'var(--status-reconnecting)',
+					} as Record<string, string>
+				}
 				title={
 					isConnected ? t('arial_live_connected') : t('arial_live_reconnecting')
 				}
 				data-testid='mode-indicator-live'
 				data-connection={connectionStatus.value}
 			>
-				<div class={s.liveRow}>
-					<span class='relative flex size-2'>
-						{isConnected && (
-							<span class='absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75' />
-						)}
-						<span
-							class={`relative inline-flex size-2 rounded-full ${
-								isConnected ? 'bg-success' : 'bg-warning'
-							}`}
-						/>
-					</span>
-					<span class={s.liveLabel}>
+				<div class='jk-mode-row'>
+					<span class='jk-mode-label'>
 						{isConnected ? 'live' : 'reconnecting'}
 					</span>
 				</div>
-				<div class={s.bottom}>{branchInfo ?? <span>daemon</span>}</div>
+				{branchInfo && <div class='jk-mode-meta'>{branchInfo}</div>}
 			</div>
 		)
 	}
@@ -73,15 +54,15 @@ export function ModeIndicator({ variant }: ModeIndicatorProps) {
 	const formattedDate = formatBrowserDateTime(build?.time, uiLocale())
 	return (
 		<div
-			class={s.wrapper}
+			class='jk-mode'
+			data-mode={isClient ? 'client' : 'static'}
+			data-variant={variant}
 			data-testid={isClient ? 'mode-indicator-client' : 'mode-indicator-static'}
 		>
-			<div class={s.top}>
-				{isClient ? 'Client' : formattedDate || 'Offline Snapshot'}
+			<div class='jk-mode-row'>
+				{isClient ? 'Client' : formattedDate || 'Static'}
 			</div>
-			<div class={s.bottom}>
-				{branchInfo ?? <span>{isClient ? 'local storage' : 'snapshot'}</span>}
-			</div>
+			{branchInfo && <div class='jk-mode-meta'>{branchInfo}</div>}
 		</div>
 	)
 }

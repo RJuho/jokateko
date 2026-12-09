@@ -1,43 +1,33 @@
-import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import * as esbuild from 'esbuild'
 
-const execFileAsync = promisify(execFile)
-const MAX_BUFFER = 16 * 1024 * 1024
-
 const startTime = performance.now()
 const webDir = resolve(import.meta.dirname, '..')
-const tailwindBin = resolve(webDir, 'node_modules/.bin/tailwindcss')
+const cssEntryPath = resolve(webDir, 'src/styles.css')
 const templatePath = resolve(webDir, 'index.html')
 const distDir = resolve(webDir, 'dist')
 const distHtmlPath = resolve(distDir, 'index.html')
 
 console.log('📦 Starting Jokateko single-file bundle build...')
 
-// 1. Compile Tailwind CSS
+// 1. Bundle and minify native CSS with esbuild
 async function buildCSS(): Promise<string> {
-	try {
-		const { stdout } = await execFileAsync(
-			tailwindBin,
-			['-i', 'src/styles.css', '--minify'],
-			{
-				cwd: webDir,
-				maxBuffer: MAX_BUFFER,
-			},
-		)
-		return stdout
-	} catch (err) {
-		const stderr =
-			err && typeof err === 'object' && 'stderr' in err ? err.stderr : ''
-		throw new Error(
-			`Tailwind CSS compilation failed:\n${stderr || String(err)}`,
-		)
+	const result = await esbuild.build({
+		entryPoints: [cssEntryPath],
+		bundle: true,
+		minify: true,
+		write: false,
+	})
+
+	if (result.outputFiles.length === 0) {
+		throw new Error('esbuild produced no CSS output files')
 	}
+
+	return result.outputFiles[0].text
 }
 
 interface MermaidRuntime {
@@ -117,7 +107,7 @@ async function main() {
 	const styleHash = `sha256-${styleSha256}`
 
 	console.log(
-		`   ✓ Tailwind CSS compiled (${(css.length / 1024).toFixed(1)} KB) -> '${styleHash}'`,
+		`   ✓ Native CSS bundled (${(css.length / 1024).toFixed(1)} KB) -> '${styleHash}'`,
 	)
 	console.log(
 		`   ✓ Preact SPA bundled (${(js.length / 1024).toFixed(1)} KB) -> '${scriptHash}'`,
@@ -130,6 +120,11 @@ async function main() {
 		/<link\s+rel=["']stylesheet["']\s+href=["'][^"']+["']\s*\/?>/i,
 		() => `<style>${css}</style>`,
 	)
+	if (output === template) {
+		throw new Error(
+			`Stylesheet <link rel="stylesheet"> tag not found in template: ${templatePath}`,
+		)
+	}
 
 	// Ensure the payload placeholder is present inside jokateko-data script tag
 	const placeholderScript = `<script id="jokateko-data" type="application/json">\n/* JOKATEKO_PAYLOAD_PLACEHOLDER */\n</script>`
@@ -147,10 +142,16 @@ async function main() {
 	}
 
 	// Replace external script tag with inlined bundled JS
+	const beforeJs = output
 	output = output.replace(
 		/<script\s+type=["']module["']\s+src=["'][^"']+["']\s*><\/script>/i,
 		() => `<script>${js}</script>`,
 	)
+	if (output === beforeJs) {
+		throw new Error(
+			`Module <script type="module"> tag not found in template: ${templatePath}`,
+		)
+	}
 
 	if (!existsSync(distDir)) {
 		mkdirSync(distDir, { recursive: true })

@@ -3,7 +3,6 @@ import { KanbanBoard } from './components/board/KanbanBoard'
 import { MilestoneCards } from './components/board/MilestoneCards'
 import { CalendarView } from './components/calendar/CalendarView'
 import { FilterBar } from './components/common/FilterBar'
-import { Footer } from './components/common/Footer'
 import { Header } from './components/common/Header'
 import { ValidationBanner } from './components/common/ValidationBanner'
 import { GlossaryView } from './components/glossary/GlossaryView'
@@ -24,11 +23,13 @@ import {
 	mode,
 	validationWarnings,
 } from './state/store'
+import { initReededGlassEngine } from './utils/reededGlass'
 
 export function App() {
 	const currentTab = activeTab.value
 
 	useEffect(() => {
+		const cleanupGlass = initReededGlassEngine()
 		const cleanupRouter = initRouter()
 		const res = bootstrap()
 		if (res.mode === 'client') {
@@ -52,55 +53,53 @@ export function App() {
 		}
 
 		return () => {
+			cleanupGlass()
 			cleanupRouter()
 			stopSSE()
 		}
 	}, [])
 
 	return (
-		<div class='h-dvh bg-base-100 flex flex-col font-sans text-base-content overflow-hidden'>
+		<div class='jk-shell'>
 			{/* Application Header */}
 			<Header />
 
 			{/* Main Content Area: Fits fixed screen height without double body scrollbars */}
-			<div class='flex-1 min-h-0 flex flex-col overflow-hidden'>
-				<div class='w-full px-3 sm:px-4 md:px-6 pt-2 shrink-0'>
+			<div class='jk-shell-main'>
+				<div class='jk-banner-slot'>
 					<ValidationBanner />
 				</div>
 
 				{currentTab === 'board' && (
-					<div class='flex-1 min-h-0 flex flex-col overflow-hidden'>
-						<div class='shrink-0'>
+					<div class='jk-shell-main'>
+						<div class='jk-shrink-0'>
 							<MilestoneCards />
 						</div>
-						<div class='shrink-0'>
-							<FilterBar />
+						<div class='jk-shrink-0'>
+							<FilterBar showTaskCount={false} />
 						</div>
 						<KanbanBoard />
 					</div>
 				)}
 
 				{currentTab === 'calendar' && (
-					<div class='flex-1 min-h-0 flex flex-col overflow-hidden'>
+					<div class='jk-shell-main'>
 						<CalendarView />
 					</div>
 				)}
 
 				{currentTab === 'strategies' && (
-					<div class='flex-1 min-h-0 overflow-y-auto'>
+					<div class='jk-shell-scroll'>
 						<StrategiesView />
 					</div>
 				)}
 
 				{currentTab === 'glossary' && (
-					<div class='flex-1 min-h-0 overflow-y-auto'>
+					<div class='jk-shell-scroll'>
 						<GlossaryView />
 					</div>
 				)}
 			</div>
-
-			{/* Minimalistic Footer on all pages (desktop bottom bar, hidden on mobile) */}
-			<Footer />
 
 			{/* Interactive Modals */}
 			<TaskDetailModal />

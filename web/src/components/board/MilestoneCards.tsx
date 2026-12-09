@@ -1,4 +1,4 @@
-import { Calendar } from 'lucide-preact'
+import { Calendar, X } from 'lucide-preact'
 import { useState } from 'preact/hooks'
 import { navigateTo } from '../../router'
 import type { Milestone } from '../../schemas/models'
@@ -36,85 +36,109 @@ export function MilestoneCards() {
 	}
 
 	return (
-		<section
-			class='w-full px-3 sm:px-4 md:px-6 pt-2 pb-0.5'
-			aria-label={t('arial_milestones_roadmap')}
-		>
-			<div class='flex items-center gap-2 overflow-x-auto no-scrollbar py-1'>
-				{visibleMilestones.map((m) => {
-					const isSelected = currentMilestone === m.id
-					const mTasks = allTasks.filter((t) => t.milestone === m.id)
-					const doneTasks = mTasks.filter((t) => isDoneStatus(t.status))
-					const completed = isCompleted(m)
-
-					return (
-						<button
-							key={m.id}
-							type='button'
-							onClick={() => handleMilestoneClick(m.id)}
-							aria-pressed={isSelected}
-							aria-label={tf('arial_filter_by_milestone_card', {
-								title: m.title,
-							})}
-							class={`w-56 sm:w-64 p-2.5 rounded-xl border text-left transition-all shrink-0 select-none ${
-								isSelected
-									? 'border-primary bg-primary/10 ring-1 ring-primary shadow-xs'
-									: 'border-base-300/80 bg-base-100 hover:border-primary/40 hover:bg-base-200/40'
-							}`}
-						>
-							<div class='flex items-center justify-between gap-1.5'>
-								<h3 class='text-xs sm:text-sm font-semibold text-base-content truncate'>
-									{m.title}
-								</h3>
-								<div class='flex items-center gap-1 shrink-0'>
-									{completed && (
-										<span
-											class='badge badge-xs badge-success text-[10px]'
-											title={t('arial_milestone_ready')}
-										>
-											done
-										</span>
-									)}
-									{mTasks.length > 0 && (
-										<span class='text-[10px] font-mono text-base-content/50'>
-											{doneTasks.length}/{mTasks.length}
-										</span>
-									)}
-								</div>
-							</div>
-							{(m.target_timeframe || m.target_date) && (
-								<div
-									class='flex items-center gap-1 mt-1 text-[10px] text-base-content/60 font-medium'
-									data-testid={`milestone-timeframe-${m.id}`}
-								>
-									<Calendar class='size-3 text-primary/70 shrink-0' />
-									<span class='truncate'>
-										{m.target_timeframe || m.target_date}
-									</span>
-								</div>
-							)}
-							{m.summary && (
-								<p class='text-[11px] text-base-content/65 line-clamp-2 mt-1 leading-snug'>
-									{m.summary}
-								</p>
-							)}
-						</button>
-					)
-				})}
-
-				{/* Show/Hide Completed Button */}
-				{completedMilestones.length > 0 && (
+		<section class='jk-milestones' aria-label={t('arial_milestones_roadmap')}>
+			<div class='jk-milestones-scroll no-scrollbar'>
+				{/* Sticky left close button when completed milestones are expanded */}
+				{showCompleted && completedMilestones.length > 0 && (
 					<button
 						type='button'
-						onClick={() => setShowCompleted(!showCompleted)}
-						class='btn btn-ghost btn-xs text-[11px] rounded-lg text-base-content/60 hover:text-base-content whitespace-nowrap shrink-0'
-						aria-expanded={showCompleted}
+						onClick={() => setShowCompleted(false)}
+						class='jk-milestone-close jk-glass-cell'
+						aria-label={t('hide_completed')}
+						title={t('hide_completed')}
+						data-testid='milestones-hide-completed'
 					>
-						{showCompleted
-							? t('hide_completed')
-							: `${t('show_completed')} (${completedMilestones.length})`}
+						<X class='jk-icon-xs' aria-hidden='true' />
 					</button>
 				)}
+
+				<div class='jk-milestones-strip'>
+					{visibleMilestones.map((m) => {
+						const isSelected = currentMilestone === m.id
+						const mTasks = allTasks.filter((t) => t.milestone === m.id)
+						const doneTasks = mTasks.filter((t) => isDoneStatus(t.status))
+						const completed = isCompleted(m)
+						const pct =
+							mTasks.length > 0
+								? Math.round((doneTasks.length / mTasks.length) * 100)
+								: 0
+
+						return (
+							<button
+								key={m.id}
+								type='button'
+								onClick={() => handleMilestoneClick(m.id)}
+								aria-pressed={isSelected}
+								aria-label={tf('arial_filter_by_milestone_card', {
+									title: m.title,
+								})}
+								class='jk-milestone-card jk-glass-cell'
+							>
+								<div class='jk-milestone-head'>
+									<h3 class='jk-milestone-title'>{m.title}</h3>
+									<div class='jk-flex jk-items-center jk-gap-1 jk-shrink-0'>
+										{completed && (
+											<span
+												class='jk-badge'
+												data-size='xs'
+												data-variant='success'
+												title={t('arial_milestone_ready')}
+											>
+												done
+											</span>
+										)}
+										{mTasks.length > 0 && (
+											<span
+												class='jk-mono jk-subtle'
+												style={{ fontSize: 'var(--text-2xs)' }}
+											>
+												{doneTasks.length}/{mTasks.length}
+											</span>
+										)}
+									</div>
+								</div>
+								{(m.target_timeframe || m.target_date) && (
+									<div
+										class='jk-milestone-timeframe'
+										data-testid={`milestone-timeframe-${m.id}`}
+									>
+										<Calendar
+											class='jk-icon-xs'
+											style={{ color: 'var(--accent)' }}
+											aria-hidden='true'
+										/>
+										<span class='jk-truncate'>
+											{m.target_timeframe || m.target_date}
+										</span>
+									</div>
+								)}
+								{m.summary && (
+									<p class='jk-milestone-summary jk-clamp-2'>{m.summary}</p>
+								)}
+								{mTasks.length > 0 && (
+									<div class='jk-milestone-progress' aria-hidden='true'>
+										<div
+											class='jk-milestone-progress-bar'
+											style={{ width: `${pct}%` }}
+										/>
+									</div>
+								)}
+							</button>
+						)
+					})}
+
+					{!showCompleted && completedMilestones.length > 0 && (
+						<button
+							type='button'
+							onClick={() => setShowCompleted(true)}
+							class='jk-milestone-toggle-btn jk-glass-cell'
+							aria-expanded={false}
+							data-testid='milestones-show-completed'
+						>
+							{`${t('show_completed')} (${completedMilestones.length})`}
+						</button>
+					)}
+				</div>
 			</div>
 		</section>
 	)

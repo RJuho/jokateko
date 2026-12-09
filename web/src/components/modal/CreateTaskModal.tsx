@@ -1,5 +1,5 @@
 import { X } from 'lucide-preact'
-import { useLayoutEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { Priority, Task } from '../../schemas/models'
 import {
 	activeTaskDetailId,
@@ -15,16 +15,63 @@ import {
 import { countCriteria } from '../../utils/criteria'
 import { t } from '../../utils/i18n'
 import { saveTask } from '../../utils/taskApi'
+import { Modal } from '../common/Modal'
 
 export function CreateTaskModal() {
-	// The dialog unmounts while closed, so every open starts with a fresh form
-	return isCreateTaskModalOpen.value ? <CreateTaskDialog /> : null
+	const isOpen = isCreateTaskModalOpen.value
+	const [mounted, setMounted] = useState(isOpen)
+	const sessionRef = useRef(0)
+	const prevOpenRef = useRef(false)
+
+	if (isOpen && !prevOpenRef.current) {
+		sessionRef.current += 1
+	}
+	prevOpenRef.current = isOpen
+
+	useEffect(() => {
+		if (isOpen) {
+			setMounted(true)
+		}
+	}, [isOpen])
+
+	if (!isOpen && !mounted) {
+		return null
+	}
+
+	return (
+		<CreateTaskDialog
+			open={isOpen}
+			session={sessionRef.current}
+			onExited={() => {
+				if (!isCreateTaskModalOpen.value) {
+					setMounted(false)
+				}
+			}}
+		/>
+	)
 }
 
-function CreateTaskDialog() {
+function CreateTaskDialog({
+	open,
+	session,
+	onExited,
+}: {
+	open: boolean
+	session: number
+	onExited: () => void
+}) {
 	const cols = config.value.board.columns
 	const milestoneList = milestones.value
 	const priorityList = configuredPriorities.value
+
+	function getDefaultStatus() {
+		return (
+			createTaskInitialColumnId.value
+			|| config.value.board.default_create_state
+			|| cols[0]?.id
+			|| 'backlog'
+		)
+	}
 
 	function closeModal() {
 		createTaskInitialColumnId.value = null
@@ -32,24 +79,9 @@ function CreateTaskDialog() {
 		isCreateTaskModalOpen.value = false
 	}
 
-	useLayoutEffect(() => {
-		function handleKeyDown(e: KeyboardEvent) {
-			if (e.key === 'Escape') {
-				closeModal()
-			}
-		}
-		window.addEventListener('keydown', handleKeyDown)
-		return () => window.removeEventListener('keydown', handleKeyDown)
-	}, [])
-
 	const [title, setTitle] = useState('')
 	const [summary, setSummary] = useState('')
-	const [status, setStatus] = useState(
-		createTaskInitialColumnId.value
-			|| config.value.board.default_create_state
-			|| cols[0]?.id
-			|| 'backlog',
-	)
+	const [status, setStatus] = useState(getDefaultStatus)
 	const [priority, setPriority] = useState<Priority>('medium')
 	const [milestone, setMilestone] = useState('')
 	const [targetAt, setTargetAt] = useState(
@@ -60,6 +92,23 @@ function CreateTaskDialog() {
 	const [body, setBody] = useState('')
 	const [isSaving, setIsSaving] = useState(false)
 	const [error, setError] = useState<string | null>(null)
+
+	// Reset form synchronously whenever a new open session begins
+	useLayoutEffect(() => {
+		setTitle('')
+		setSummary('')
+		setStatus(getDefaultStatus())
+		setPriority('medium')
+		setMilestone('')
+		setTargetAt(createTaskInitialTargetDate.value || '')
+		setTagsStr('')
+		setDepsStr('')
+		setBody('')
+		setIsSaving(false)
+		setError(null)
+	}, [session])
+
+	const priorityColor = priorityList.find((p) => p.id === priority)?.color
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault()
@@ -139,58 +188,40 @@ function CreateTaskDialog() {
 	}
 
 	return (
-		<div
-			class='modal modal-open z-50 bg-neutral/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4'
-			role='dialog'
-			aria-modal='true'
-			aria-label={t('arial_create_task_dialog')}
-			data-testid='create-task-modal'
-			onClick={(e) => {
-				if (e.target === e.currentTarget) {
-					closeModal()
-				}
-			}}
-			onKeyDown={(e) => {
-				if (e.key === 'Escape') {
-					closeModal()
-				}
-			}}
+		<Modal
+			open={open}
+			onClose={closeModal}
+			onExited={onExited}
+			size='md'
+			mobileSheet
+			testId='create-task-modal'
+			ariaLabel={t('arial_create_task_dialog')}
 		>
-			<form
-				onSubmit={handleSubmit}
-				class='modal-box w-full max-w-2xl max-h-[90vh] sm:rounded-2xl rounded-b-none p-5 sm:p-6 overflow-y-auto bg-base-100 shadow-2xl flex flex-col gap-4 border border-base-300'
-			>
-				{/* Top Bar */}
-				<div class='flex items-center justify-between border-b border-base-200 pb-3'>
-					<h2 class='text-lg font-bold text-base-content'>
-						{t('task_create_new')}
-					</h2>
+			<form onSubmit={handleSubmit} class='jk-dialog-form'>
+				<div class='jk-modal-topbar'>
+					<h2 class='jk-modal-topbar-title'>{t('task_create_new')}</h2>
 					<button
 						type='button'
 						onClick={closeModal}
-						class='btn btn-sm btn-ghost btn-circle'
+						class='jk-modal-win-btn jk-glass-cell'
 						aria-label={t('arial_close_create_modal')}
 					>
-						<X class='size-4' />
+						<X class='jk-icon-md' aria-hidden='true' />
 					</button>
 				</div>
 
-				{/* Error Alert */}
-				{error && (
-					<div class='alert alert-error text-xs py-2 shadow-xs' role='alert'>
-						<span>{error}</span>
-					</div>
-				)}
+				<div class='jk-dialog-body jk-modal-grid-body'>
+					{error && (
+						<div class='jk-grid-alert' role='alert'>
+							<span>{error}</span>
+						</div>
+					)}
 
-				{/* Form Fields */}
-				<div class='flex flex-col gap-3 text-xs'>
-					{/* Title */}
-					<div>
-						<label
-							for='task-create-title'
-							class='label py-1 text-xs font-semibold'
-						>
-							{t('task_field_title')} <span class='text-error'>*</span>
+					<div class='jk-grid-field'>
+						<label for='task-create-title' class='jk-grid-field-label'>
+							<span>
+								{t('task_field_title')} <span class='jk-required'>*</span>
+							</span>
 						</label>
 						<input
 							id='task-create-title'
@@ -198,20 +229,18 @@ function CreateTaskDialog() {
 							value={title}
 							onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
 							placeholder={t('task_title_placeholder')}
-							class='input input-sm input-bordered w-full rounded-lg'
+							class='jk-grid-field-control'
 							required
 							aria-label={t('arial_new_task_title')}
 							data-testid='task-create-title-input'
 						/>
 					</div>
 
-					{/* Summary */}
-					<div>
-						<label
-							for='task-create-summary'
-							class='label py-1 text-xs font-semibold'
-						>
-							{t('task_field_summary')} <span class='text-error'>*</span>
+					<div class='jk-grid-field'>
+						<label for='task-create-summary' class='jk-grid-field-label'>
+							<span>
+								{t('task_field_summary')} <span class='jk-required'>*</span>
+							</span>
 						</label>
 						<textarea
 							id='task-create-summary'
@@ -220,7 +249,7 @@ function CreateTaskDialog() {
 								setSummary((e.target as HTMLTextAreaElement).value)
 							}
 							placeholder={t('task_summary_placeholder')}
-							class='textarea textarea-sm textarea-bordered w-full rounded-lg'
+							class='jk-grid-field-control'
 							rows={2}
 							required
 							aria-label={t('arial_new_task_summary')}
@@ -228,13 +257,9 @@ function CreateTaskDialog() {
 						/>
 					</div>
 
-					{/* Column, Priority, Milestone & Target Date Row */}
-					<div class='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5'>
-						<div>
-							<label
-								for='task-create-status'
-								class='label py-1 text-xs font-semibold'
-							>
+					<div class='jk-grid-form-4'>
+						<div class='jk-grid-field'>
+							<label for='task-create-status' class='jk-grid-field-label'>
 								{t('task_field_column')}
 							</label>
 							<select
@@ -243,7 +268,7 @@ function CreateTaskDialog() {
 								onChange={(e) =>
 									setStatus((e.target as HTMLSelectElement).value)
 								}
-								class='select select-sm select-bordered w-full rounded-lg'
+								class='jk-grid-field-control'
 								aria-label={t('arial_select_initial_column')}
 							>
 								{cols.map((c) => (
@@ -254,20 +279,13 @@ function CreateTaskDialog() {
 							</select>
 						</div>
 
-						<div>
-							<label
-								for='task-create-priority'
-								class='label py-1 text-xs font-semibold flex items-center justify-between'
-							>
+						<div class='jk-grid-field'>
+							<label for='task-create-priority' class='jk-grid-field-label'>
 								<span>{t('task_field_priority')}</span>
-								{priorityList.find((p) => p.id === priority)?.color && (
+								{priorityColor && (
 									<span
-										class='inline-block size-2.5 rounded-full shadow-2xs'
-										style={{
-											backgroundColor: priorityList.find(
-												(p) => p.id === priority,
-											)?.color,
-										}}
+										class='jk-priority-swatch'
+										style={{ backgroundColor: priorityColor }}
 										aria-hidden='true'
 									/>
 								)}
@@ -278,17 +296,7 @@ function CreateTaskDialog() {
 								onChange={(e) =>
 									setPriority((e.target as HTMLSelectElement).value as Priority)
 								}
-								class='select select-sm select-bordered w-full rounded-lg'
-								style={
-									priorityList.find((p) => p.id === priority)?.color
-										? {
-												borderLeftColor: priorityList.find(
-													(p) => p.id === priority,
-												)?.color,
-												borderLeftWidth: '3px',
-											}
-										: undefined
-								}
+								class='jk-grid-field-control'
 								aria-label={t('arial_select_initial_priority')}
 							>
 								{priorityList.map((p) => (
@@ -299,11 +307,8 @@ function CreateTaskDialog() {
 							</select>
 						</div>
 
-						<div>
-							<label
-								for='task-create-milestone'
-								class='label py-1 text-xs font-semibold'
-							>
+						<div class='jk-grid-field'>
+							<label for='task-create-milestone' class='jk-grid-field-label'>
 								{t('task_field_milestone')}
 							</label>
 							<select
@@ -313,7 +318,7 @@ function CreateTaskDialog() {
 								onChange={(e) =>
 									setMilestone((e.target as HTMLSelectElement).value)
 								}
-								class='select select-sm select-bordered w-full rounded-lg'
+								class='jk-grid-field-control'
 								aria-label={t('arial_select_milestone')}
 							>
 								<option value=''>{t('none')}</option>
@@ -325,11 +330,8 @@ function CreateTaskDialog() {
 							</select>
 						</div>
 
-						<div>
-							<label
-								for='task-create-target-at'
-								class='label py-1 text-xs font-semibold'
-							>
+						<div class='jk-grid-field'>
+							<label for='task-create-target-at' class='jk-grid-field-label'>
 								{t('task_field_target_at')}
 							</label>
 							<input
@@ -339,20 +341,16 @@ function CreateTaskDialog() {
 								onInput={(e) =>
 									setTargetAt((e.target as HTMLInputElement).value)
 								}
-								class='input input-sm input-bordered w-full rounded-lg'
+								class='jk-grid-field-control'
 								aria-label={t('arial_select_target_at')}
 								data-testid='task-create-target-at-input'
 							/>
 						</div>
 					</div>
 
-					{/* Tags & Dependencies Row */}
-					<div class='grid grid-cols-1 sm:grid-cols-2 gap-2.5'>
-						<div>
-							<label
-								for='task-create-tags'
-								class='label py-1 text-xs font-semibold'
-							>
+					<div class='jk-grid-form-2'>
+						<div class='jk-grid-field'>
+							<label for='task-create-tags' class='jk-grid-field-label'>
 								{t('task_field_tags')}
 							</label>
 							<input
@@ -363,16 +361,13 @@ function CreateTaskDialog() {
 									setTagsStr((e.target as HTMLInputElement).value)
 								}
 								placeholder='frontend, ui/ux, api'
-								class='input input-sm input-bordered w-full rounded-lg'
+								class='jk-grid-field-control'
 								aria-label={t('arial_new_task_tags')}
 							/>
 						</div>
 
-						<div>
-							<label
-								for='task-create-deps'
-								class='label py-1 text-xs font-semibold'
-							>
+						<div class='jk-grid-field'>
+							<label for='task-create-deps' class='jk-grid-field-label'>
 								{t('task_field_dependencies')}
 							</label>
 							<input
@@ -383,18 +378,14 @@ function CreateTaskDialog() {
 									setDepsStr((e.target as HTMLInputElement).value)
 								}
 								placeholder='260901-task-a, 260901-task-b'
-								class='input input-sm input-bordered w-full rounded-lg font-mono text-xs'
+								class='jk-grid-field-control jk-mono'
 								aria-label={t('arial_new_task_dependencies')}
 							/>
 						</div>
 					</div>
 
-					{/* Markdown Body */}
-					<div>
-						<label
-							for='task-create-body'
-							class='label py-1 text-xs font-semibold'
-						>
+					<div class='jk-grid-field jk-grid-field-grow'>
+						<label for='task-create-body' class='jk-grid-field-label'>
 							{t('task_field_body')}
 						</label>
 						<textarea
@@ -402,20 +393,19 @@ function CreateTaskDialog() {
 							value={body}
 							placeholder={t('task_create_body_placeholder')}
 							onInput={(e) => setBody((e.target as HTMLTextAreaElement).value)}
-							class='textarea textarea-sm textarea-bordered w-full rounded-lg font-mono text-xs'
+							class='jk-grid-field-control jk-mono'
 							rows={6}
 							aria-label={t('arial_new_task_body')}
 						/>
 					</div>
 				</div>
 
-				{/* Modal Action Buttons */}
-				<div class='modal-action flex items-center justify-end gap-2 pt-3 border-t border-base-200'>
+				<div class='jk-task-detail-footer'>
 					<button
 						type='button'
 						onClick={closeModal}
 						disabled={isSaving}
-						class='btn btn-ghost btn-sm'
+						class='jk-modal-footer-btn jk-modal-footer-cancel jk-glass-cell'
 						aria-label={t('arial_cancel_create')}
 						data-testid='create-task-cancel-button'
 					>
@@ -424,7 +414,7 @@ function CreateTaskDialog() {
 					<button
 						type='submit'
 						disabled={isSaving}
-						class='btn btn-primary btn-sm'
+						class='jk-modal-footer-btn jk-modal-footer-primary jk-glass-cell'
 						aria-label={t('arial_create_task')}
 						data-testid='create-task-submit-button'
 					>
@@ -432,6 +422,6 @@ function CreateTaskDialog() {
 					</button>
 				</div>
 			</form>
-		</div>
+		</Modal>
 	)
 }

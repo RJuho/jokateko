@@ -1,9 +1,10 @@
-import { Moon, Sun } from 'lucide-preact'
+import { Contrast, Monitor, Moon, Sun } from 'lucide-preact'
 import {
-	DARK_THEME,
-	isDarkTheme,
+	cycleTheme,
 	LIGHT_THEME,
-	setTheme,
+	OLED_THEME,
+	SYSTEM_THEME,
+	themePreference,
 } from '../../state/theme'
 import { t } from '../../utils/i18n'
 
@@ -11,37 +12,38 @@ interface ThemeToggleProps {
 	testId?: string
 }
 
-/** Sun/moon swap toggling between the light and dark daisyUI themes. */
+/** Cycles System -> Light (winter) -> Dark Grey (sunset) -> Black / OLED (black). */
 export function ThemeToggle({ testId }: ThemeToggleProps) {
+	const pref = themePreference.value
+	const currentLabel =
+		pref === SYSTEM_THEME
+			? t('arial_theme_system_label')
+			: pref === LIGHT_THEME
+				? t('arial_theme_light_label')
+				: pref === OLED_THEME
+					? t('arial_theme_oled_label')
+					: t('arial_theme_dark_label')
+
 	return (
-		<label
-			class='swap swap-rotate btn btn-ghost btn-sm btn-square text-base-content/70 hover:text-base-content'
-			aria-label={t('arial_theme_toggle')}
+		<button
+			type='button'
+			class='jk-btn jk-theme-btn jk-glass-cell'
+			data-variant='cell'
+			data-theme-state={pref}
+			data-testid={testId}
+			onClick={cycleTheme}
+			aria-label={currentLabel}
+			title={currentLabel}
 		>
-			<input
-				type='checkbox'
-				name='theme'
-				class='theme-controller'
-				value={DARK_THEME}
-				checked={isDarkTheme.value}
-				onChange={(e) =>
-					setTheme(
-						(e.target as HTMLInputElement).checked ? DARK_THEME : LIGHT_THEME,
-					)
-				}
-				aria-label={t('arial_theme_dark')}
-				data-testid={testId}
-			/>
-
-			{/* sun icon (swap-off: shown when light theme is active) */}
-			<Sun class='size-4 swap-off'>
-				<title>{t('arial_theme_light_label')}</title>
-			</Sun>
-
-			{/* moon icon (swap-on: shown when dark theme is active) */}
-			<Moon class='size-4 swap-on'>
-				<title>{t('arial_theme_dark_label')}</title>
-			</Moon>
-		</label>
+			{pref === SYSTEM_THEME ? (
+				<Monitor class='jk-icon-md' aria-hidden='true' />
+			) : pref === LIGHT_THEME ? (
+				<Sun class='jk-icon-md' aria-hidden='true' />
+			) : pref === OLED_THEME ? (
+				<Contrast class='jk-icon-md' aria-hidden='true' />
+			) : (
+				<Moon class='jk-icon-md' aria-hidden='true' />
+			)}
+		</button>
 	)
 }

@@ -38,8 +38,7 @@ export function GlossaryView() {
 		}
 	}, [activeGlossaryId.value])
 
-	// Term stays open until page is reloaded or search is used; the URL term is kept
-	// open so this mount-time run does not undo a deep link on initial page load
+	// Term stays open until page is reloaded or search is used
 	useEffect(() => {
 		setOpenedTermIds(
 			new Set(activeGlossaryId.value ? [activeGlossaryId.value] : []),
@@ -83,54 +82,62 @@ export function GlossaryView() {
 	}
 
 	return (
-		<main class='flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-5'>
-			{/* Top Bar */}
-			<div class='border-b border-base-200 pb-4'>
-				<h2 class='text-xl sm:text-2xl font-bold tracking-tight text-base-content'>
-					{t('project_glossary')}
-				</h2>
-				<p class='text-xs sm:text-sm text-base-content/60 mt-0.5'>
-					{t('glossary_subtitle')}
-				</p>
-			</div>
+		<main class='jk-docs-page'>
+			<div class='jk-docs-frame'>
+				<div class='jk-docs-header'>
+					<h2 class='jk-docs-title'>{t('project_glossary')}</h2>
+					<p class='jk-docs-subtitle'>{t('glossary_subtitle')}</p>
+				</div>
 
-			{/* Terms Grid */}
-			<div ref={gridRef} class='grid grid-cols-1 md:grid-cols-2 gap-4'>
-				{visibleTerms.map((term) => {
-					const isOpened = openedTermIds.has(term.id)
-					const hasBody =
-						(Boolean(term.body_html) && term.body_html?.trim() !== '')
-						|| (Boolean(term.body)
-							&& term.body.trim() !== ''
-							&& term.body !== term.summary)
+				{/* Flush Gapless 1 -> 2 Column Swiss Grid */}
+				<div ref={gridRef} class='jk-glossary-grid'>
+					{visibleTerms.map((term) => {
+						const isOpened = openedTermIds.has(term.id)
+						const hasBody =
+							(Boolean(term.body_html) && term.body_html?.trim() !== '')
+							|| (Boolean(term.body)
+								&& term.body.trim() !== ''
+								&& term.body !== term.summary)
 
-					return (
-						<div
-							key={term.id}
-							id={`glossary-card-${term.id}`}
-							class={`card bg-base-100 border border-base-200 shadow-xs hover:border-primary/40 transition-all rounded-2xl p-5 flex flex-col gap-2.5 ${
-								isOpened ? 'ring-1 ring-primary/20 bg-base-100/90' : ''
-							}`}
-							data-testid={`glossary-card-${term.id}`}
-						>
-							{/* Term Header: Title + Link button on left, Term ID (no '#', click to copy) on right */}
-							<div class='flex items-start justify-between gap-2'>
-								<div class='flex items-center gap-1.5 min-w-0'>
+						return (
+							<div
+								key={term.id}
+								id={`glossary-card-${term.id}`}
+								class='jk-glossary-card'
+								data-open={isOpened ? 'true' : undefined}
+								data-testid={`glossary-card-${term.id}`}
+							>
+								{/* Row 1: Top Hairline Bar (Left Copy-ID + Right Liquid Glass Copy-Link) */}
+								<div class='jk-glossary-card-head'>
 									<button
 										type='button'
-										onClick={() => handleCardClick(term.id)}
-										class='text-left cursor-pointer group/title focus:outline-hidden'
+										onClick={(e) => handleCopyId(e, term.id)}
+										class='jk-copy-id jk-glossary-copy-id'
+										title={
+											copiedId === term.id
+												? t('arial_id_copied')
+												: t('arial_click_to_copy_id')
+										}
+										aria-label={tf('arial_copy_term_id', { id: term.id })}
 									>
-										<h3 class='text-base/snug font-bold text-base-content group-hover/title:text-primary transition-colors'>
-											{term.title}
-										</h3>
+										<span class='jk-copy-stack'>
+											<span class='jk-copy-stack-ghost' aria-hidden='true'>
+												{term.id}
+											</span>
+											<span
+												class={
+													copiedId === term.id ? 'jk-copy-stack-copied' : ''
+												}
+											>
+												{copiedId === term.id ? t('id_copied') : term.id}
+											</span>
+										</span>
 									</button>
 
-									{/* Link Button next to title */}
 									<button
 										type='button'
 										onClick={(e) => handleCopyLink(e, term.id)}
-										class='p-1 rounded text-base-content/40 hover:text-base-content hover:bg-base-200/60 transition-colors shrink-0'
+										class='jk-doc-link-btn jk-glass-cell'
 										title={
 											copiedLink === term.id
 												? t('arial_link_copied')
@@ -141,79 +148,73 @@ export function GlossaryView() {
 										})}
 									>
 										{copiedLink === term.id ? (
-											<Check class='size-3.5 text-success' />
+											<Check
+												class='jk-icon-sm'
+												style={{ color: 'var(--status-success)' }}
+												aria-hidden='true'
+											/>
 										) : (
-											<Link class='size-3.5' />
+											<Link class='jk-icon-sm' aria-hidden='true' />
 										)}
 									</button>
 								</div>
 
-								{/* Term ID: Click to copy without '#' */}
-								<button
-									type='button'
-									onClick={(e) => handleCopyId(e, term.id)}
-									class='font-mono text-[10px] text-base-content/40 hover:text-base-content hover:bg-base-200/60 px-1.5 py-0.5 rounded transition-colors shrink-0'
-									title={
-										copiedId === term.id
-											? t('arial_id_copied')
-											: t('arial_click_to_copy_id')
-									}
-									aria-label={tf('arial_copy_term_id', { id: term.id })}
-								>
-									{copiedId === term.id ? t('id_copied') : term.id}
-								</button>
-							</div>
+								{/* Row 2: Stretched-link Clickable Title & Summary */}
+								<div class='jk-doc-stretch-area jk-glossary-main'>
+									<button
+										type='button'
+										onClick={() => handleCardClick(term.id)}
+										class='jk-doc-stretch-btn'
+										aria-expanded={isOpened}
+										aria-label={tf('arial_glossary_term', {
+											title: term.title,
+										})}
+									>
+										<h3 class='jk-doc-card-title'>{term.title}</h3>
+									</button>
 
-							{/* Clickable Card Area: Summary */}
-							<button
-								type='button'
-								onClick={() => handleCardClick(term.id)}
-								class='w-full text-left flex flex-col gap-2 cursor-pointer focus:outline-hidden group'
-								aria-expanded={isOpened}
-								aria-label={tf('arial_glossary_term', { title: term.title })}
-							>
-								{/* Term Summary */}
-								{term.summary && (
-									<p class='text-xs/relaxed text-base-content/80 sm:text-sm'>
-										{term.summary}
-									</p>
+									{term.summary && <p class='jk-doc-summary'>{term.summary}</p>}
+								</div>
+
+								{/* Row 3: Expandable Prose Body */}
+								{isOpened && hasBody && (
+									<div class='jk-glossary-card-body'>
+										{term.body_html ? (
+											<div
+												class='prose prose-sm'
+												dangerouslySetInnerHTML={{ __html: term.body_html }}
+											/>
+										) : (
+											<div class='prose prose-sm'>
+												<p style={{ whiteSpace: 'pre-wrap' }}>{term.body}</p>
+											</div>
+										)}
+									</div>
 								)}
-							</button>
 
-							{/* Expandable Body: Opens below summary with line divider */}
-							{isOpened && hasBody && (
-								<div class='pt-0.5'>
-									<hr class='border-base-200 my-1.5' />
-									{term.body_html ? (
-										<div
-											class='prose prose-sm max-w-none text-base-content/90 prose-headings:text-base-content prose-headings:font-bold prose-p:text-base-content/85 prose-strong:text-base-content prose-code:text-primary prose-code:bg-base-200/60 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-pre:bg-base-200 prose-pre:text-base-content'
-											dangerouslySetInnerHTML={{ __html: term.body_html }}
-										/>
-									) : (
-										<div class='prose prose-sm max-w-none text-base-content/90 prose-p:text-base-content/85'>
-											<p class='whitespace-pre-wrap'>{term.body}</p>
-										</div>
-									)}
-								</div>
-							)}
+								{/* Row 4: Flush Lowercase Tags Strip */}
+								{term.tags && term.tags.length > 0 && (
+									<div class='jk-glossary-tags no-scrollbar'>
+										{term.tags.map((tag) => (
+											<TagBadge
+												key={tag}
+												tag={tag}
+												variant='cell'
+												className='jk-doc-tag-cell'
+											/>
+										))}
+									</div>
+								)}
+							</div>
+						)
+					})}
 
-							{/* Tags: Kept where they are (pt-1 mt-auto) */}
-							{term.tags && term.tags.length > 0 && (
-								<div class='flex flex-wrap items-center gap-1 pt-1 mt-auto'>
-									{term.tags.map((tag) => (
-										<TagBadge key={tag} tag={tag} />
-									))}
-								</div>
-							)}
+					{visibleTerms.length === 0 && (
+						<div class='jk-docs-frame-empty jk-docs-empty-full'>
+							{t('no_terms_found')}
 						</div>
-					)
-				})}
-
-				{visibleTerms.length === 0 && (
-					<div class='col-span-full flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-base-300 rounded-2xl text-base-content/40'>
-						<span class='text-sm font-medium'>{t('no_terms_found')}</span>
-					</div>
-				)}
+					)}
+				</div>
 			</div>
 		</main>
 	)

@@ -1,12 +1,5 @@
 {
   "skills": {
-    "daisyui": {
-      "commit": "42c76795161d81b723988e5b7848c07697abbce0",
-      "computedHash": "1585d0a690f9507ed11b0e744b56b6fdbccd8e11ae192e0b1f71814cc312c687",
-      "skillPath": "skills/daisyui/SKILL.md",
-      "source": "saadeghi/daisyui",
-      "sourceType": "github"
-    },
     "differential-review": {
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
       "computedHash": "41b93cf300a463adf697abb9467fc281fd0b6cdadee1092db8f11619e9be4362",

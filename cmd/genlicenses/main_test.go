@@ -44,13 +44,12 @@ func TestIsExcludedNpmPackage(t *testing.T) {
 	}{
 		{"@types/d3", true},
 		{"@types/geojson", true},
-		{"tailwindcss", false},
-		{"daisyui", false},
-		{"@tailwindcss/typography", false},
+		{"@types/node", true},
 		{"preact", false},
 		{"@preact/signals", false},
 		{"valibot", false},
 		{"mermaid", false},
+		{"lucide-preact", false},
 	}
 
 	for _, tt := range tests {

@@ -156,13 +156,21 @@ test.describe("Inlined Mermaid Diagram Rendering E2E", () => {
 		// 7. Verify Task Detail Modal Maximize / Restore button
 		const maximizeBtn = modal.locator('[data-testid="task-modal-maximize-btn"]');
 		await expect(maximizeBtn).toBeVisible();
-		await maximizeBtn.click();
+		const modalBox = modal.locator('[data-testid="task-detail-dialog-box"]');
+		await expect(modalBox).toBeVisible();
+		const initialBox = await modalBox.boundingBox();
 
-		const modalBox = modal.locator(".modal-box");
-		await expect(modalBox).toHaveClass(/max-w-\[96vw\]/);
+		await maximizeBtn.click();
+		await expect(modal).toHaveAttribute("data-maximized", "true");
+		await expect
+			.poll(async () => (await modalBox.boundingBox())?.width ?? 0)
+			.toBeGreaterThan(initialBox.width);
 
 		await maximizeBtn.click();
-		await expect(modalBox).toHaveClass(/max-w-2xl/);
+		await expect(modal).not.toHaveAttribute("data-maximized", "true");
+		await expect
+			.poll(async () => (await modalBox.boundingBox())?.width ?? 0)
+			.toBeLessThanOrEqual(initialBox.width + 1);
 	});
 
 	test("pans by mouse drag and zooms with Ctrl+wheel, keyboard and buttons", async ({

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { startTestServer } from './helpers/test-server'
 
-test.describe('Markdown Rendering & @tailwindcss/typography E2E', () => {
+test.describe('Markdown Rendering & native prose E2E', () => {
 	let server
 
 	test.beforeAll(async () => {
@@ -36,7 +36,7 @@ Engineered dynamic MCP transport router with immediate hot-failover.`,
 		}
 	})
 
-	test('renders task modal markdown with bold text and @tailwindcss/typography prose class', async ({
+	test('renders task modal markdown with bold text and native prose class', async ({
 		page,
 	}) => {
 		await page.goto(server.url)

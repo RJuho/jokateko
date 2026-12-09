@@ -1,17 +1,54 @@
-import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import http from 'node:http'
 import https from 'node:https'
 import { resolve } from 'node:path'
-import { promisify } from 'node:util'
 import * as esbuild from 'esbuild'
 
-const execFileAsync = promisify(execFile)
-const MAX_BUFFER = 16 * 1024 * 1024
-
 const port = Number(process.env.PORT) || 4321
-const host = process.env.HOST || '0.0.0.0'
+const host = process.env.HOST || '127.0.0.1'
 const backendUrlRaw = process.env.BACKEND_URL || 'http://127.0.0.1:8080'
+
+function isAllowedHostHeader(
+	hostHeader: string | undefined,
+	configuredHost: string,
+): boolean {
+	if (!hostHeader) return false
+	let parsed: URL
+	try {
+		parsed = new URL(`http://${hostHeader}`)
+	} catch {
+		return false
+	}
+	if (parsed.username || parsed.password || parsed.pathname !== '/') {
+		return false
+	}
+	const hostname = parsed.hostname.toLowerCase()
+	if (
+		hostname === 'localhost'
+		|| hostname.endsWith('.localhost')
+		|| hostname === '127.0.0.1'
+		|| hostname === '[::1]'
+	) {
+		return true
+	}
+	const normalizedConfigured = configuredHost.trim().toLowerCase()
+	if (
+		normalizedConfigured !== ''
+		&& normalizedConfigured !== '0.0.0.0'
+		&& normalizedConfigured !== '::'
+		&& normalizedConfigured !== '[::]'
+	) {
+		const expected =
+			normalizedConfigured.includes(':')
+			&& !normalizedConfigured.startsWith('[')
+				? `[${normalizedConfigured}]`
+				: normalizedConfigured
+		if (hostname === expected) {
+			return true
+		}
+	}
+	return false
+}
 
 let backendUrl: URL
 try {
@@ -28,9 +65,14 @@ if (backendUrl.protocol !== 'http:' && backendUrl.protocol !== 'https:') {
 }
 
 const webDir = resolve(import.meta.dirname, '..')
-const tailwindBin = resolve(webDir, 'node_modules/.bin/tailwindcss')
 const templatePath = resolve(webDir, 'index.html')
 const mermaidPath = resolve(webDir, 'node_modules/mermaid/dist/mermaid.min.js')
+
+const cssContext = await esbuild.context({
+	entryPoints: [resolve(webDir, 'src/styles.css')],
+	bundle: true,
+	write: false,
+})
 
 const jsContext = await esbuild.context({
 	entryPoints: [resolve(webDir, 'src/main.tsx')],
@@ -47,15 +89,11 @@ const jsContext = await esbuild.context({
 })
 
 async function buildDevCSS(): Promise<string> {
-	const { stdout } = await execFileAsync(
-		tailwindBin,
-		['-i', 'src/styles.css'],
-		{
-			cwd: webDir,
-			maxBuffer: MAX_BUFFER,
-		},
-	)
-	return stdout
+	const result = await cssContext.rebuild()
+	if (result.outputFiles.length === 0) {
+		throw new Error('esbuild produced no CSS output files')
+	}
+	return result.outputFiles[0].text
 }
 
 async function buildDevJS(): Promise<string> {
@@ -126,6 +164,12 @@ function proxyApi(
 }
 
 const server = http.createServer(async (req, res) => {
+	if (!isAllowedHostHeader(req.headers.host, host)) {
+		res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
+		res.end('Forbidden')
+		return
+	}
+
 	let reqUrl: URL
 	try {
 		reqUrl = new URL(
@@ -156,7 +200,7 @@ const server = http.createServer(async (req, res) => {
 			return
 		}
 
-		// On-demand Tailwind CSS compilation
+		// On-demand native CSS bundling
 		if (reqUrl.pathname === '/src/styles.css') {
 			const css = await buildDevCSS()
 			res.writeHead(200, {
@@ -209,7 +253,7 @@ server.listen(port, host, () => {
 
 async function shutdown() {
 	server.close()
-	await jsContext.dispose()
+	await Promise.all([cssContext.dispose(), jsContext.dispose()])
 	process.exit(0)
 }
 

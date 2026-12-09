@@ -28,9 +28,13 @@ export function Column({
 	onDragStart,
 }: ColumnProps) {
 	const [isDragOver, setIsDragOver] = useState(false)
-	const [isSortOpen, setIsSortOpen] = useState(false)
-	const sortContainerRef = useRef<HTMLDivElement>(null)
+	const sortTriggerRef = useRef<HTMLButtonElement>(null)
+	const sortPopoverRef = useRef<HTMLElement>(null)
 	const currentSort = columnSortModes.value[column.id] || 'default'
+
+	const safeColId = column.id.replace(/[^a-zA-Z0-9_-]/g, '-')
+	const sortPopoverId = `column-sort-popover-${safeColId}`
+	const sortAnchorName = `--sort-anchor-${safeColId}`
 
 	const sortOptions: { id: SortMode; label: string }[] = [
 		{ id: 'default', label: t('sort_default') },
@@ -41,28 +45,32 @@ export function Column({
 		{ id: 'title', label: t('sort_title') },
 	]
 
+	// Fallback positioning for browsers without CSS Anchor Positioning (Firefox)
 	useEffect(() => {
-		if (!isSortOpen) return
-		function handleClickOutside(e: MouseEvent) {
+		const popoverEl = sortPopoverRef.current
+		if (!popoverEl) return
+
+		const handleToggle = (e: Event) => {
+			const toggleEvent = e as ToggleEvent
 			if (
-				sortContainerRef.current
-				&& !sortContainerRef.current.contains(e.target as Node)
+				toggleEvent.newState === 'open'
+				&& typeof CSS !== 'undefined'
+				&& !CSS.supports('position-area: block-end')
 			) {
-				setIsSortOpen(false)
+				const trigger = sortTriggerRef.current
+				if (!trigger) return
+				const rect = trigger.getBoundingClientRect()
+				popoverEl.style.position = 'fixed'
+				popoverEl.style.inset = 'auto'
+				popoverEl.style.margin = '0'
+				popoverEl.style.top = `${Math.round(rect.bottom + 4)}px`
+				popoverEl.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`
 			}
 		}
-		function handleKeyDown(e: KeyboardEvent) {
-			if (e.key === 'Escape') {
-				setIsSortOpen(false)
-			}
-		}
-		document.addEventListener('click', handleClickOutside)
-		document.addEventListener('keydown', handleKeyDown)
-		return () => {
-			document.removeEventListener('click', handleClickOutside)
-			document.removeEventListener('keydown', handleKeyDown)
-		}
-	}, [isSortOpen])
+
+		popoverEl.addEventListener('toggle', handleToggle)
+		return () => popoverEl.removeEventListener('toggle', handleToggle)
+	}, [])
 
 	const isLive = mode.value === 'live'
 	const creatableStates = config.value.board.creatable_states ?? ['backlog']
@@ -99,104 +107,88 @@ export function Column({
 	return (
 		<section
 			id={`kanban-col-${column.id}`}
-			class={`flex flex-col bg-base-200/40 rounded-2xl border border-base-200 p-3 w-[calc(100vw-2.5rem)] sm:w-104 shrink-0 snap-center transition-all h-full min-h-0 ${
-				isDragOver ? 'ring-2 ring-primary/40 bg-primary/5' : ''
-			}`}
+			class='jk-column'
+			data-drag-over={isDragOver ? 'true' : undefined}
 			onDragOver={handleDragOver}
 			onDragLeave={handleDragLeave}
 			onDrop={handleDrop}
 			aria-label={tf('arial_kanban_column', { name: column.name })}
 			data-testid={`column-${column.id}`}
 		>
-			{/* Column Header: Pill with solid board color, no border */}
+			{/* Column Header: dappled Liquid Glass flanks framing a full-height canvas pill */}
 			<div
-				class='flex items-center justify-between px-2.5 py-1.5 rounded-full mb-2.5 shadow-xs select-none'
-				style={{ backgroundColor: column.color }}
+				class='jk-column-header jk-glass-surface'
+				data-glass-active='true'
+				style={{ '--glass-color': column.color } as Record<string, string>}
 				data-testid={`column-header-${column.id}`}
 			>
-				{/* Left: Button to open Column Details modal */}
-				<button
-					type='button'
-					class='flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer hover:opacity-85 transition-opacity'
-					onClick={() => {
-						activeColumnDetailId.value = column.id
-					}}
-					aria-label={tf('arial_column_info', { name: column.name })}
-					title={tf('arial_column_info_title', { name: column.name })}
-					data-testid={`column-header-pill-${column.id}`}
-				>
-					<span
-						class={`${
-							tasks.length > 99
-								? 'px-1.5 h-5 rounded-md min-w-5'
-								: 'w-5 h-5 rounded-full'
-						} flex items-center justify-center text-[11px] font-bold bg-base-100 text-base-content shadow-2xs shrink-0`}
-						data-testid='column-task-count'
-						title={tf('arial_column_task_count', {
-							count: tasks.length,
-							name: column.name,
-						})}
+				<div class='jk-column-header-pill'>
+					{/* Left: Button to open Column Details modal */}
+					<button
+						type='button'
+						class='jk-column-trigger'
+						onClick={() => {
+							activeColumnDetailId.value = column.id
+						}}
+						aria-label={tf('arial_column_info', { name: column.name })}
+						title={tf('arial_column_info_title', { name: column.name })}
+						data-testid={`column-header-pill-${column.id}`}
 					>
-						{tasks.length}
-					</span>
-					<h3 class='text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate'>
-						{column.name}
-					</h3>
-					{column.handled_by && (
-						<div
-							class='tooltip tooltip-bottom shrink-0'
-							data-tip={
-								column.instructions
-									? `${column.handled_by}: ${column.instructions}`
-									: `Handled by ${column.handled_by}`
-							}
+						<span
+							class='jk-column-count'
+							data-testid='column-task-count'
+							title={tf('arial_column_task_count', {
+								count: tasks.length,
+								name: column.name,
+							})}
 						>
-							<span
-								class='badge badge-xs bg-black/15 text-slate-900 border-none font-medium px-1.5 py-0.5'
-								data-testid={`column-role-${column.id}`}
+							{tasks.length}
+						</span>
+						<h3 class='jk-column-name'>{column.name}</h3>
+						{column.handled_by && (
+							<div
+								class='jk-tooltip jk-shrink-0'
+								data-tip={
+									column.instructions
+										? `${column.handled_by}: ${column.instructions}`
+										: `Handled by ${column.handled_by}`
+								}
 							>
-								{column.handled_by}
-							</span>
-						</div>
-					)}
-				</button>
+								<span
+									class='jk-column-role'
+									data-testid={`column-role-${column.id}`}
+								>
+									{column.handled_by}
+								</span>
+							</div>
+						)}
+					</button>
 
-				{/* Right: Actions (Plus Button + Sort Dropdown) */}
-				<div class='flex items-center gap-1 shrink-0 ml-1.5'>
-					{/* Plus Button to add a new task to this column */}
-					{isLive && isCreatable && (
-						<button
-							type='button'
-							onClick={() => {
-								createTaskInitialColumnId.value = column.id
-								isCreateTaskModalOpen.value = true
-							}}
-							class='flex size-5 shrink-0 items-center justify-center rounded-full text-slate-900/80 transition-colors hover:bg-black/15 hover:text-slate-900 cursor-pointer'
-							aria-label={tf('arial_add_task_to_column', { name: column.name })}
-							data-testid={`add-task-${column.id}`}
-						>
-							<Plus class='size-3.5' strokeWidth={2.5} />
-						</button>
-					)}
+					{/* Right: Actions (Plus Button + Native Popover Sort Control) */}
+					<div class='jk-column-actions'>
+						{isLive && isCreatable && (
+							<button
+								type='button'
+								onClick={() => {
+									createTaskInitialColumnId.value = column.id
+									isCreateTaskModalOpen.value = true
+								}}
+								class='jk-column-icon-btn'
+								aria-label={tf('arial_add_task_to_column', {
+									name: column.name,
+								})}
+								data-testid={`add-task-${column.id}`}
+							>
+								<Plus class='jk-icon-sm' strokeWidth={2.5} aria-hidden='true' />
+							</button>
+						)}
 
-					{/* Column Sort Dropdown */}
-					<div
-						ref={sortContainerRef}
-						class={`dropdown dropdown-end ${isSortOpen ? 'dropdown-open' : ''}`}
-					>
 						<button
+							ref={sortTriggerRef}
 							type='button'
-							onClick={(e) => {
-								e.stopPropagation()
-								setIsSortOpen(!isSortOpen)
-							}}
-							class={`flex size-5 shrink-0 items-center justify-center rounded-full transition-colors cursor-pointer ${
-								currentSort !== 'default'
-									? 'bg-black/25 text-slate-900 font-bold ring-1 ring-black/30'
-									: 'text-slate-900/80 hover:bg-black/15 hover:text-slate-900'
-							}`}
-							aria-expanded={isSortOpen}
-							aria-haspopup='menu'
+							class='jk-column-icon-btn'
+							data-active={currentSort !== 'default' ? 'true' : undefined}
+							style={{ anchorName: sortAnchorName } as Record<string, string>}
 							aria-label={tf('arial_sort_column', { name: column.name })}
 							title={tf('arial_sort_by_title', {
 								sort:
@@ -204,63 +196,67 @@ export function Column({
 									|| t('sort_by'),
 							})}
 							data-testid={`column-sort-button-${column.id}`}
+							{...({ popovertarget: sortPopoverId } as Record<string, unknown>)}
 						>
-							<ArrowUpDown class='size-3.5' />
+							<ArrowUpDown class='jk-icon-sm' aria-hidden='true' />
 						</button>
 
-						{isSortOpen && (
-							<ul
-								class='dropdown-content menu menu-xs bg-base-100 text-base-content rounded-box z-50 w-52 sm:w-56 p-1.5 shadow-xl border border-base-200 mt-1.5'
-								aria-label={t('arial_sort_options')}
-								data-testid={`column-sort-menu-${column.id}`}
-							>
-								<li class='menu-title px-2 py-1 text-[10px] font-semibold text-base-content/60 uppercase tracking-wider'>
-									{t('sort_by')} ({column.name})
-								</li>
-								{sortOptions.map((opt) => (
-									<li key={opt.id}>
-										<button
-											type='button'
-											class={`flex items-center justify-between py-1.5 px-2 rounded-md ${
-												currentSort === opt.id ? 'active font-semibold' : ''
-											}`}
-											onClick={(e) => {
-												e.stopPropagation()
-												setColumnSortMode(column.id, opt.id)
-												setIsSortOpen(false)
-											}}
-											data-testid={`column-sort-option-${column.id}-${opt.id}`}
-										>
-											<span>{opt.label}</span>
-											{currentSort === opt.id && (
-												<Check
-													class='size-3.5 text-primary'
-													strokeWidth={2.5}
-												/>
-											)}
-										</button>
-									</li>
-								))}
-							</ul>
-						)}
+						<section
+							ref={sortPopoverRef}
+							id={sortPopoverId}
+							class='jk-popover jk-menu'
+							data-align='end'
+							style={
+								{ positionAnchor: sortAnchorName } as Record<string, string>
+							}
+							aria-label={t('arial_sort_options')}
+							data-testid={`column-sort-menu-${column.id}`}
+							{...({ popover: 'auto' } as Record<string, unknown>)}
+						>
+							<div class='jk-menu-title'>
+								{t('sort_by')} ({column.name})
+							</div>
+							{sortOptions.map((opt) => (
+								<button
+									key={opt.id}
+									type='button'
+									class='jk-menu-item'
+									data-active={currentSort === opt.id ? 'true' : undefined}
+									onClick={() => {
+										setColumnSortMode(column.id, opt.id)
+										sortPopoverRef.current?.hidePopover?.()
+									}}
+									data-testid={`column-sort-option-${column.id}-${opt.id}`}
+								>
+									<span>{opt.label}</span>
+									{currentSort === opt.id && (
+										<Check
+											class='jk-icon-sm'
+											strokeWidth={2.5}
+											aria-hidden='true'
+										/>
+									)}
+								</button>
+							))}
+						</section>
 					</div>
 				</div>
 			</div>
 
-			{/* Task Cards List: Responsive column height without double body scrollbar */}
+			{/* Task Cards List */}
 			<ul
-				class='flex flex-col gap-2.5 overflow-y-auto flex-1 min-h-0 pr-0.5'
+				class='jk-column-list'
 				aria-label={tf('arial_column_tasks', { name: column.name })}
 			>
 				{tasks.map((task) => (
-					<li key={task.id} class='list-none'>
+					<li key={task.id}>
 						<TaskCard task={task} onDragStart={onDragStart} />
 					</li>
 				))}
 
 				{tasks.length === 0 && (
-					<li class='list-none flex flex-col items-center justify-center py-10 text-center border-2 border-dashed border-base-300/60 rounded-xl text-base-content/40 flex-1 min-h-[120px]'>
-						<span class='text-xs font-medium'>{t('no_tasks')}</span>
+					<li class='jk-column-empty'>
+						<span>{t('no_tasks')}</span>
 					</li>
 				)}
 			</ul>

@@ -9,7 +9,6 @@ Other documentation:
 
 More resources:
 - [Valibot documentation](https://valibot.dev/llms.txt)
-- [daisyUI documentation](https://daisyui.com/llms.txt)
 
 Remember to check SKILLS and local AI harness files (run `just ai-setup` after cloning to restore skills, generate custom agent and MCP files, and install Claude Code plugins) and inspect the active MCP server to see what tools are available and review their schemas.
 
@@ -66,12 +65,12 @@ Agents MUST NOT introduce any new libraries, frameworks, or dependencies without
 *   **Database & File Watching:** `modernc.org/sqlite` (no CGO) + `sqlc`, and `fsnotify` for unidirectional file tracking.
 *   **Markdown Parsing:** `yuin/goldmark`.
 *   **AI / MCP Integration:** Official Model Context Protocol Go SDK (`modelcontextprotocol/go-sdk`).
-*   **Frontend (JS):** Preact components and Valibot schema validation (`valibot`), bundled into a single self-contained HTML file using Node v26, pnpm, `esbuild`, and `@tailwindcss/cli`. Styling uses Tailwind CSS.
+*   **Frontend (JS):** Preact components and Valibot schema validation (`valibot`), bundled into a single self-contained HTML file using Node v26, pnpm, and `esbuild`. Styling uses native cascade-layered CSS (`web/src/styles/`).
 *   **Communication:** Server-Sent Events (SSE) for Go-to-browser updates, and native `fetch()` in the browser.
 
 ## 3. Build Process and Platform Support
 The software is distributed as an auditable, zero-dependency single executable across macOS, Linux, and Windows. 
-1.  **Web UI (Node + pnpm):** The frontend (HTML + inlined CSS + inlined JS) is compiled into a single self-contained `web/dist/index.html` file using Node, `esbuild`, and `@tailwindcss/cli`.
+1.  **Web UI (Node + pnpm):** The frontend (HTML + inlined CSS + inlined JS) is compiled into a single self-contained `web/dist/index.html` file using Node and `esbuild`.
 2.  **Go Binary:** The Go compiler utilizes the `//go:embed` feature to bake the compiled web UI directly into the final backend executable.
 
 ## 4. Testing and Deterministic Validation

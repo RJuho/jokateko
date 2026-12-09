@@ -10,7 +10,6 @@ import type {
 import {
 	activeTab,
 	config,
-	displayVersion,
 	filters,
 	glossary,
 	milestones,
@@ -21,6 +20,10 @@ import {
 	tasks,
 } from '../../state/store'
 import { t } from '../../utils/i18n'
+import {
+	measureInputCaretX,
+	setGlassSearchCaret,
+} from '../../utils/reededGlass'
 import { matchesQuery, normalizeQuery } from '../../utils/search'
 import { ModeIndicator } from './ModeIndicator'
 import { ThemeToggle } from './ThemeToggle'
@@ -125,12 +128,15 @@ function computeSearchResults(
 export function Header() {
 	const currentTab = activeTab.value
 	const projectName = config.value.project?.name || 'Jokateko'
-	const version = displayVersion(config.value.build)
 	const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 	const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false)
 
 	const searchInputRef = useRef<HTMLInputElement>(null)
 	const searchContainerRef = useRef<HTMLDivElement>(null)
+	const searchGlassRef = useRef<HTMLLabelElement>(null)
+	const mobileToggleRef = useRef<HTMLButtonElement>(null)
+	const isSearchHoveredRef = useRef(false)
+	const isSearchFocusedRef = useRef(false)
 
 	const isMac =
 		typeof navigator !== 'undefined'
@@ -143,7 +149,6 @@ export function Header() {
 		{ id: 'glossary', label: t('glossary'), testId: 'nav-tab-glossary' },
 	]
 
-	// Search results
 	const { currentPageResults, otherPagesResults } = useMemo(() => {
 		return computeSearchResults(
 			filters.value.searchQuery,
@@ -164,6 +169,29 @@ export function Header() {
 
 	const hasAnyResults =
 		currentPageResults.length > 0 || otherPagesResults.length > 0
+
+	function syncSearchCaretGlass() {
+		const container = searchGlassRef.current
+		const input = searchInputRef.current
+		if (!container || !input) return
+		if (isSearchHoveredRef.current) return
+		setGlassSearchCaret(container, measureInputCaretX(input, container))
+	}
+
+	function handleSearchPointerEnter(e: PointerEvent) {
+		if (e.pointerType === 'touch') return
+		isSearchHoveredRef.current = true
+		setGlassSearchCaret(searchGlassRef.current, null)
+	}
+
+	function handleSearchPointerLeave() {
+		isSearchHoveredRef.current = false
+		if (isSearchFocusedRef.current) {
+			syncSearchCaretGlass()
+		} else {
+			setGlassSearchCaret(searchGlassRef.current, null)
+		}
+	}
 
 	// Global shortcut for CMD/CTRL + K and click outside listener
 	useEffect(() => {
@@ -195,6 +223,19 @@ export function Header() {
 		}
 	}, [])
 
+	// Dismiss mobile drawer on Escape and return focus to hamburger button
+	useEffect(() => {
+		if (!isMobileMenuOpen) return
+		function handleEscape(e: KeyboardEvent) {
+			if (e.key === 'Escape') {
+				setIsMobileMenuOpen(false)
+				mobileToggleRef.current?.focus()
+			}
+		}
+		window.addEventListener('keydown', handleEscape)
+		return () => window.removeEventListener('keydown', handleEscape)
+	}, [isMobileMenuOpen])
+
 	function handleTabClick(tabId: Tab) {
 		navigateTo(tabId)
 		setIsMobileMenuOpen(false)
@@ -205,6 +246,7 @@ export function Header() {
 		const val = (e.target as HTMLInputElement).value
 		setSearchQuery(val)
 		setIsSearchDropdownOpen(val.trim().length > 0)
+		syncSearchCaretGlass()
 	}
 
 	function handleSearchKeyDown(e: KeyboardEvent) {
@@ -233,301 +275,263 @@ export function Header() {
 	}
 
 	return (
-		<header class='sticky top-0 z-30 bg-base-100/90 backdrop-blur-md border-b border-base-200/80 shadow-xs'>
-			{/* No container: wide as possible across the entire screen */}
-			<div class='w-full px-3 sm:px-4 md:px-6'>
-				<div class='flex items-center h-12 md:h-13 gap-1.5'>
-					{/* 1. Desktop Brand Name: config.project.name (just text, not button nor link) */}
-					<span
-						class='hidden md:inline-flex font-bold text-sm sm:text-base tracking-tight shrink-0 select-none'
-						data-testid='navbar-brand-name'
-					>
-						{projectName}
-					</span>
+		<header class='jk-header'>
+			<div class='jk-header-bar'>
+				{/* 1. Desktop Brand Name cell */}
+				<span class='jk-header-brand' data-testid='navbar-brand-name'>
+					{projectName}
+				</span>
 
-					{/* 2. Desktop Navigation Buttons: Board, Strategies, Glossary (hidden on mobile) */}
-					<nav
-						class='hidden md:flex items-center gap-1.5 shrink-0'
-						aria-label={t('arial_main_nav')}
-					>
-						{navTabs.map((tab) => {
-							const isSelected = currentTab === tab.id
-							return (
-								<button
-									key={tab.id}
-									type='button'
-									onClick={() => handleTabClick(tab.id)}
-									data-testid={tab.testId}
-									class={`btn btn-sm border-none ${
-										isSelected ? 'btn-soft btn-primary' : 'btn-ghost'
-									}`}
-									aria-current={isSelected ? 'page' : undefined}
-								>
-									{tab.label}
-								</button>
-							)
-						})}
-					</nav>
+				{/* 2. Desktop Navigation Tabs */}
+				<nav class='jk-header-nav' aria-label={t('arial_main_nav')}>
+					{navTabs.map((tab) => {
+						const isSelected = currentTab === tab.id
+						return (
+							<button
+								key={tab.id}
+								type='button'
+								onClick={() => handleTabClick(tab.id)}
+								data-testid={tab.testId}
+								class='jk-btn jk-glass-cell'
+								data-variant='cell'
+								aria-current={isSelected ? 'page' : undefined}
+							>
+								{tab.label}
+							</button>
+						)
+					})}
+				</nav>
 
-					{/* 3. Search Textfield using daisyUI label.input (higher input height, uniform gap with no margin) */}
-					<search
-						ref={searchContainerRef}
-						class='relative flex-1 min-w-0'
-						aria-label={t('arial_search')}
+				{/* 3. Search Cell (icon-to-cursor/caret Reeded Glass range) */}
+				<search
+					ref={searchContainerRef}
+					class='jk-header-search'
+					aria-label={t('arial_search')}
+				>
+					<label
+						ref={searchGlassRef}
+						class='jk-input-cell jk-glass-search'
+						onPointerEnter={handleSearchPointerEnter}
+						onPointerLeave={handleSearchPointerLeave}
+						onPointerCancel={handleSearchPointerLeave}
 					>
-						<label class='input input-sm w-full h-9 sm:h-9 md:h-10 text-xs sm:text-sm flex items-center'>
-							<Search
-								class='h-[1em] w-auto opacity-50 shrink-0'
-								strokeWidth={2.5}
-							/>
-							<input
-								ref={searchInputRef}
-								id='global-search'
-								name='q'
-								type='search'
-								class='grow text-xs focus:outline-hidden bg-transparent'
-								placeholder={t('search')}
-								value={filters.value.searchQuery}
-								onInput={handleSearchInput}
-								onKeyDown={handleSearchKeyDown}
-								onFocus={() => {
-									if (filters.value.searchQuery.trim().length > 0) {
-										setIsSearchDropdownOpen(true)
+						<Search
+							class='jk-icon-sm jk-subtle'
+							strokeWidth={2.25}
+							aria-hidden='true'
+						/>
+						<input
+							ref={searchInputRef}
+							id='global-search'
+							name='q'
+							type='search'
+							placeholder={t('search')}
+							value={filters.value.searchQuery}
+							onInput={handleSearchInput}
+							onKeyDown={handleSearchKeyDown}
+							onKeyUp={syncSearchCaretGlass}
+							onClick={syncSearchCaretGlass}
+							onSelect={syncSearchCaretGlass}
+							onFocus={() => {
+								isSearchFocusedRef.current = true
+								syncSearchCaretGlass()
+								if (filters.value.searchQuery.trim().length > 0) {
+									setIsSearchDropdownOpen(true)
+								}
+							}}
+							onBlur={() => {
+								isSearchFocusedRef.current = false
+								setGlassSearchCaret(searchGlassRef.current, null)
+							}}
+							aria-label={t('arial_search_input')}
+							data-testid='search-input'
+						/>
+						<span class='jk-search-kbd'>
+							<kbd class='jk-kbd'>{isMac ? '⌘' : 'Ctrl'}</kbd>
+							<kbd class='jk-kbd'>K</kbd>
+						</span>
+					</label>
+
+					{/* Quick Search Results Popover */}
+					{isSearchDropdownOpen
+						&& filters.value.searchQuery.trim().length > 0 && (
+							<section
+								class='jk-search-popover'
+								data-testid='search-results-popover'
+								aria-label={t('arial_search_results')}
+								onKeyDown={(e) => {
+									if (e.key === 'Escape') {
+										e.stopPropagation()
+										setIsSearchDropdownOpen(false)
+										searchInputRef.current?.focus()
 									}
 								}}
-								aria-label={t('arial_search_input')}
-								data-testid='search-input'
-							/>
-							{isMac ? (
-								<>
-									<kbd class='hidden sm:inline-flex kbd kbd-xs select-none'>
-										⌘
-									</kbd>
-									<kbd class='hidden sm:inline-flex kbd kbd-xs select-none'>
-										K
-									</kbd>
-								</>
-							) : (
-								<>
-									<kbd class='hidden sm:inline-flex kbd kbd-xs select-none'>
-										Ctrl
-									</kbd>
-									<kbd class='hidden sm:inline-flex kbd kbd-xs select-none'>
-										K
-									</kbd>
-								</>
-							)}
-						</label>
-
-						{/* Quick Search Results Popover */}
-						{isSearchDropdownOpen
-							&& filters.value.searchQuery.trim().length > 0 && (
-								<section
-									class='animate-fadeIn absolute inset-x-0 top-full z-50 mt-1.5 flex flex-col gap-1.5 rounded-2xl border border-base-200 bg-base-100/98 p-2 shadow-2xl backdrop-blur-md'
-									data-testid='search-results-popover'
-									aria-label={t('arial_search_results')}
-									onKeyDown={(e) => {
-										if (e.key === 'Escape') {
-											e.stopPropagation()
-											setIsSearchDropdownOpen(false)
-											searchInputRef.current?.focus()
-										}
-									}}
-								>
-									{/* 1. Max two results from current page */}
-									<div class='flex flex-col gap-0.5'>
-										{currentPageResults.length > 0 ? (
-											currentPageResults.map((item) => (
-												<button
-													key={`${item.type}-${item.id}`}
-													type='button'
-													onClick={() => handleSelectResult(item)}
-													class='w-full text-left p-2 rounded-xl hover:bg-base-200/70 focus:bg-base-200/90 focus:outline-hidden transition-all flex flex-col gap-0.5 group cursor-pointer'
-													tabIndex={0}
-												>
-													<div class='flex items-center justify-between gap-2'>
-														<span class='font-bold text-xs text-base-content group-hover:text-primary transition-colors truncate'>
-															{item.title}
-														</span>
-														<span class='badge badge-xs badge-ghost text-[9px] shrink-0'>
-															{item.badge}
-														</span>
-													</div>
-													{item.snippet && (
-														<p class='text-[11px] text-base-content/65 line-clamp-1 leading-snug'>
-															{item.snippet}
-														</p>
-													)}
-												</button>
-											))
-										) : (
-											<div class='px-2 py-1 text-[11px] text-base-content/40 italic'>
-												{t('no_matches_current_page')}
-											</div>
-										)}
-									</div>
-
-									{/* 2. Under two current page results, max two mini results from other pages */}
-									<div class='border-t border-base-200/70 pt-1 flex flex-col gap-0.5'>
-										{otherPagesResults.length > 0 ? (
-											otherPagesResults.map((item) => (
-												<button
-													key={`${item.type}-${item.id}`}
-													type='button'
-													onClick={() => handleSelectResult(item)}
-													class='w-full text-left px-2 py-1.5 rounded-xl hover:bg-base-200/70 focus:bg-base-200/90 focus:outline-hidden transition-all flex items-center justify-between gap-2 group cursor-pointer'
-													tabIndex={0}
-												>
-													<div class='flex flex-col gap-0.5 min-w-0'>
-														<span class='font-medium text-xs text-base-content group-hover:text-primary transition-colors truncate'>
-															{item.title}
-														</span>
-														{item.snippet && (
-															<p class='text-[10px] text-base-content/50 line-clamp-1'>
-																{item.snippet}
-															</p>
-														)}
-													</div>
-													<span class='badge badge-xs badge-outline text-[9px] shrink-0 uppercase tracking-wider'>
-														{item.tab}
+							>
+								<div class='jk-search-group'>
+									{currentPageResults.length > 0 ? (
+										currentPageResults.map((item) => (
+											<button
+												key={`${item.type}-${item.id}`}
+												type='button'
+												onClick={() => handleSelectResult(item)}
+												class='jk-search-item'
+											>
+												<div class='jk-search-item-head'>
+													<span class='jk-search-item-title'>{item.title}</span>
+													<span
+														class='jk-badge jk-shrink-0'
+														data-size='xs'
+														data-variant='ghost'
+													>
+														{item.badge}
 													</span>
-												</button>
-											))
-										) : (
-											<div class='px-2 py-1 text-[11px] text-base-content/40 italic'>
-												{t('no_matches_other_pages')}
-											</div>
-										)}
-									</div>
-
-									{!hasAnyResults && (
-										<div class='p-2 text-center text-xs text-base-content/50'>
-											{t('no_matching_results')}
+												</div>
+												{item.snippet && (
+													<p class='jk-search-item-snippet jk-clamp-1'>
+														{item.snippet}
+													</p>
+												)}
+											</button>
+										))
+									) : (
+										<div class='jk-search-empty'>
+											{t('no_matches_current_page')}
 										</div>
 									)}
-								</section>
-							)}
-					</search>
+								</div>
 
-					{/* Theme Controller using a swap (sun/moon toggle) for desktop */}
-					<div class='hidden md:flex items-center shrink-0'>
-						<ThemeToggle testId='theme-controller-toggle' />
-					</div>
+								<div class='jk-search-group'>
+									{otherPagesResults.length > 0 ? (
+										otherPagesResults.map((item) => (
+											<button
+												key={`${item.type}-${item.id}`}
+												type='button'
+												onClick={() => handleSelectResult(item)}
+												class='jk-search-item'
+											>
+												<div class='jk-search-item-head'>
+													<span class='jk-search-item-title'>{item.title}</span>
+													<span
+														class='jk-badge jk-uppercase jk-shrink-0'
+														data-size='xs'
+														data-variant='outline'
+													>
+														{item.tab}
+													</span>
+												</div>
+												{item.snippet && (
+													<p class='jk-search-item-snippet jk-clamp-1'>
+														{item.snippet}
+													</p>
+												)}
+											</button>
+										))
+									) : (
+										<div class='jk-search-empty'>
+											{t('no_matches_other_pages')}
+										</div>
+									)}
+								</div>
 
-					{/* About & Licenses Trigger */}
-					<div class='hidden md:flex items-center shrink-0'>
-						<button
-							type='button'
-							onClick={() => openAboutModal('about')}
-							class='btn btn-ghost btn-sm btn-square text-base-content/70 hover:text-base-content'
-							title={t('arial_about_title')}
-							aria-label={t('arial_about_dialog')}
-							data-testid='about-modal-trigger'
-						>
-							<Info class='size-4' />
-						</button>
-					</div>
+								{!hasAnyResults && (
+									<div class='jk-search-empty'>{t('no_matching_results')}</div>
+								)}
+							</section>
+						)}
+				</search>
 
-					{/* 4. Information Box: Datetime / Live status stacked ON TOP of branch & commit */}
-					<div class='hidden md:flex items-center shrink-0'>
-						<ModeIndicator variant='header' />
-					</div>
-
-					{/* 5. Mobile Hamburger Menu Toggle (< md: on the right side of navbar) */}
+				{/* 4. Theme Toggle & About Action Cells */}
+				<div class='jk-header-actions'>
+					<ThemeToggle testId='theme-controller-toggle' />
 					<button
 						type='button'
+						onClick={() => openAboutModal('about')}
+						class='jk-btn jk-theme-btn jk-glass-cell'
+						data-variant='cell'
+						title={t('arial_about_title')}
+						aria-label={t('arial_about_dialog')}
+						data-testid='about-modal-trigger'
+					>
+						<Info class='jk-icon-md' aria-hidden='true' />
+					</button>
+				</div>
+
+				{/* 5. Mode / Build Info Cell */}
+				<div class='jk-header-cell'>
+					<ModeIndicator variant='header' />
+				</div>
+
+				{/* 6. Mobile Hamburger Menu Toggle Cell (< 768px) */}
+				<div class='jk-header-mobile-toggle'>
+					<button
+						ref={mobileToggleRef}
+						type='button'
 						onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-						class='md:hidden btn btn-ghost btn-sm btn-square shrink-0'
+						class='jk-btn jk-theme-btn jk-glass-cell'
+						data-variant='cell'
 						aria-label={
 							isMobileMenuOpen ? t('arial_close_menu') : t('arial_open_menu')
 						}
 						aria-expanded={isMobileMenuOpen}
 						data-testid='mobile-menu-toggle'
 					>
-						{isMobileMenuOpen ? <X class='size-5' /> : <Menu class='size-5' />}
+						{isMobileMenuOpen ? (
+							<X class='jk-icon-lg' aria-hidden='true' />
+						) : (
+							<Menu class='jk-icon-lg' aria-hidden='true' />
+						)}
 					</button>
 				</div>
-
-				{/* Mobile Dropdown Panel (< md) */}
-				{isMobileMenuOpen && (
-					<section
-						class='md:hidden py-3 px-2 border-t border-base-200/80 flex flex-col gap-2.5 bg-base-100/98 shadow-lg animate-fadeIn'
-						aria-label={t('arial_mobile_menu')}
-					>
-						{/* Mobile Brand Name Header & Theme Toggle */}
-						<div class='flex items-center justify-between pb-2 border-b border-base-200/60 px-1'>
-							<span
-								class='font-bold text-base tracking-tight px-1 select-none'
-								data-testid='mobile-menu-brand-name'
-							>
-								{projectName}
-							</span>
-
-							<ThemeToggle />
-						</div>
-
-						{/* Navigation Tabs */}
-						<nav class='flex flex-col gap-1' aria-label={t('arial_mobile_nav')}>
-							{navTabs.map((tab) => {
-								const isSelected = currentTab === tab.id
-								return (
-									<button
-										key={tab.id}
-										type='button'
-										onClick={() => {
-											handleTabClick(tab.id)
-											setIsMobileMenuOpen(false)
-										}}
-										data-testid={tab.testId}
-										class={`btn btn-sm border-none justify-start ${
-											isSelected ? 'btn-soft btn-primary' : 'btn-ghost'
-										}`}
-										aria-current={isSelected ? 'page' : undefined}
-									>
-										{tab.label}
-									</button>
-								)
-							})}
-							<button
-								type='button'
-								onClick={() => {
-									setIsMobileMenuOpen(false)
-									openAboutModal('about')
-								}}
-								data-testid='mobile-about-modal-trigger'
-								class='btn btn-sm btn-ghost justify-start gap-2 text-base-content/80'
-							>
-								<Info class='size-4' />
-								<span>About & Licenses</span>
-							</button>
-						</nav>
-
-						{/* Mobile Information Box: Datetime / Live on top of branch */}
-						<div class='pt-2 border-t border-base-200/60 px-1'>
-							<ModeIndicator variant='menu' />
-						</div>
-
-						{/* Mobile Footer Attribution & Version: inserted under server status / build info with small font */}
-						<div class='pt-2 border-t border-base-200/60 px-1 flex items-center justify-between text-[11px] text-base-content/55 select-none'>
-							<span>{t('footer_text')}</span>
-							<div class='flex items-center gap-1.5'>
-								<a
-									href='https://github.com/RJuho/jokateko'
-									target='_blank'
-									rel='noopener noreferrer'
-									class='link link-hover font-medium text-base-content/75 hover:text-primary'
-									aria-label={t('arial_github_repo')}
-								>
-									Jokateko
-								</a>
-								<span class='badge badge-xs badge-ghost font-mono opacity-80'>
-									{version}
-								</span>
-							</div>
-						</div>
-					</section>
-				)}
 			</div>
+
+			{/* Mobile Dropdown Panel (< 768px) */}
+			{isMobileMenuOpen && (
+				<section class='jk-mobile-drawer' aria-label={t('arial_mobile_menu')}>
+					<div class='jk-mobile-drawer-row'>
+						<strong data-testid='mobile-menu-brand-name'>{projectName}</strong>
+						<ThemeToggle />
+					</div>
+
+					<nav class='jk-mobile-nav' aria-label={t('arial_mobile_nav')}>
+						{navTabs.map((tab) => {
+							const isSelected = currentTab === tab.id
+							return (
+								<button
+									key={tab.id}
+									type='button'
+									onClick={() => {
+										handleTabClick(tab.id)
+										setIsMobileMenuOpen(false)
+									}}
+									data-testid={tab.testId}
+									class='jk-btn jk-glass-cell'
+									data-variant='cell'
+									aria-current={isSelected ? 'page' : undefined}
+								>
+									{tab.label}
+								</button>
+							)
+						})}
+						<button
+							type='button'
+							onClick={() => {
+								setIsMobileMenuOpen(false)
+								openAboutModal('about')
+							}}
+							data-testid='mobile-about-modal-trigger'
+							class='jk-btn jk-glass-cell'
+							data-variant='cell'
+						>
+							<Info class='jk-icon-md' aria-hidden='true' />
+							<span>About &amp; Licenses</span>
+						</button>
+					</nav>
+
+					<div class='jk-mobile-drawer-row'>
+						<ModeIndicator variant='menu' />
+					</div>
+				</section>
+			)}
 		</header>
 	)
 }
