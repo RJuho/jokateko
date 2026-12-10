@@ -69,6 +69,11 @@ var antigravityPolicies = []string{"off", "auto", "eager", "sandbox"}
 
 var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
+// skillNameRE validates skill names in skills-lock.json and claude.skills.
+// Single dots between lowercase alphanumeric segments are allowed for
+// versioned skill names such as "solid-2.0" and "solid-2.0-cheatsheet".
+var skillNameRE = regexp.MustCompile(`^[a-z][a-z0-9]*([.-][a-z0-9]+)*$`)
+
 // agent is one parsed source file.
 type agent struct {
 	Name        string            `toml:"name"`
@@ -231,7 +236,7 @@ func loadSkillsLock(path string) (map[string]jsontext.Value, error) {
 	}
 	var errs []error
 	for _, name := range slices.Sorted(maps.Keys(lock.Skills)) {
-		if !nameRE.MatchString(name) {
+		if !skillNameRE.MatchString(name) {
 			errs = append(errs, fmt.Errorf("skills lock %s: skill %q must be kebab-case", path, name))
 		}
 	}
@@ -340,7 +345,7 @@ func validate(a agent, skills map[string]jsontext.Value, skillsLock string) erro
 		}
 	}
 	for _, s := range a.Claude.Skills {
-		if !nameRE.MatchString(s) {
+		if !skillNameRE.MatchString(s) {
 			add("claude skill %q must be kebab-case", s)
 			continue
 		}

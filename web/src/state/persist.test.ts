@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
+import { flush } from 'solid-js'
 import { sampleSnapshot } from '../fixtures/sampleData'
-import { STORAGE_KEY } from './storage'
-import { initFromSnapshot, persistCurrentState } from './store'
+import { loadStateFromStorage, STORAGE_KEY } from './storage'
+import { initFromSnapshot, persistCurrentState, upsertTask } from './store'
 
 if (typeof globalThis.localStorage === 'undefined') {
 	const store = new Map<string, string>()
@@ -23,10 +24,28 @@ describe('persistCurrentState mode gating', () => {
 		localStorage.clear()
 	})
 
-	it('writes localStorage in client mode', () => {
+	it('writes localStorage in client mode with latest state even before flush', () => {
 		initFromSnapshot(sampleSnapshot, [], 'client')
 		persistCurrentState()
 		assert.notEqual(localStorage.getItem(STORAGE_KEY), null)
+
+		upsertTask({
+			id: 'persisted-before-flush',
+			title: 'Persisted Task',
+			status: 'backlog',
+			priority: 'medium',
+			tags: [],
+			summary: 'Check latest() persistence',
+			dependencies: [],
+			body: '',
+			total_criteria: 0,
+			completed_criteria: 0,
+		})
+		const loaded = loadStateFromStorage()
+		assert.ok(
+			loaded?.snapshot?.tasks.some((t) => t.id === 'persisted-before-flush'),
+		)
+		flush()
 	})
 
 	it('skips localStorage in live and static modes', () => {
@@ -35,5 +54,6 @@ describe('persistCurrentState mode gating', () => {
 			persistCurrentState()
 			assert.equal(localStorage.getItem(STORAGE_KEY), null)
 		}
+		flush()
 	})
 })

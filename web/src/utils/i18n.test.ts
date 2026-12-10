@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { config } from '../state/store'
+import { flush } from 'solid-js'
+import { setConfig } from '../state/store'
 import { defaultTranslations, t, tf, tParts, uiLocale } from './i18n'
 
 function parseTranslationsSection(tomlText: string): Record<string, string> {
@@ -33,10 +34,11 @@ function parseTranslationsSection(tomlText: string): Record<string, string> {
 
 describe('i18n Translations System', () => {
 	it('returns default English translation when translations config is undefined or empty', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			translations: undefined,
-		}
+		}))
+		flush()
 
 		assert.equal(t('board'), 'Board')
 		assert.equal(t('strategies'), 'Strategies')
@@ -59,8 +61,8 @@ describe('i18n Translations System', () => {
 	})
 
 	it('returns configured translation when provided in config.translations', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			translations: {
 				board: 'Taulu',
 				strategies: 'Strategiat',
@@ -70,7 +72,8 @@ describe('i18n Translations System', () => {
 				footer_text: 'Rakennettu rakkaudella',
 				arial_main_nav: 'Päänavigaatio',
 			},
-		}
+		}))
+		flush()
 
 		assert.equal(t('board'), 'Taulu')
 		assert.equal(t('strategies'), 'Strategiat')
@@ -87,10 +90,11 @@ describe('i18n Translations System', () => {
 	})
 
 	it('supports all arial aria keys with English defaults', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			translations: undefined,
-		}
+		}))
+		flush()
 
 		assert.equal(t('arial_main_nav'), 'Main Navigation')
 		assert.equal(t('arial_mobile_nav'), 'Mobile Navigation')
@@ -123,7 +127,8 @@ describe('i18n Translations System', () => {
 	})
 
 	it('provides English defaults for modal strings', () => {
-		config.value = { ...config.value, translations: undefined }
+		setConfig((prev) => ({ ...prev, translations: undefined }))
+		flush()
 
 		assert.equal(t('task_edit'), 'Edit Task')
 		assert.equal(t('task_create_new'), 'Create New Task')
@@ -139,14 +144,15 @@ describe('i18n Translations System', () => {
 	})
 
 	it('lets config.translations override modal strings', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			translations: {
 				task_edit: 'Muokkaa tehtävää',
 				arial_close_modal: 'Sulje',
 				task_dependencies_count: 'Riippuvuudet: {count}',
 			},
-		}
+		}))
+		flush()
 
 		assert.equal(t('task_edit'), 'Muokkaa tehtävää')
 		assert.equal(t('arial_close_modal'), 'Sulje')
@@ -157,7 +163,8 @@ describe('i18n Translations System', () => {
 
 describe('i18n interpolation', () => {
 	it('tf fills {name} placeholders in the default text', () => {
-		config.value = { ...config.value, translations: undefined }
+		setConfig((prev) => ({ ...prev, translations: undefined }))
+		flush()
 
 		assert.equal(
 			tf('arial_task_details', { title: 'Fix login' }),
@@ -170,10 +177,11 @@ describe('i18n interpolation', () => {
 	})
 
 	it('tf follows the word order of a configured translation', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			translations: { task_column_badge: '{column} -sarake' },
-		}
+		}))
+		flush()
 
 		assert.equal(
 			tf('task_column_badge', { column: 'Valmis' }),
@@ -182,13 +190,15 @@ describe('i18n interpolation', () => {
 	})
 
 	it('tf keeps placeholders that have no value', () => {
-		config.value = { ...config.value, translations: undefined }
+		setConfig((prev) => ({ ...prev, translations: undefined }))
+		flush()
 
 		assert.equal(tf('task_criteria_done', { completed: 1 }), '1 / {total} done')
 	})
 
 	it('tParts places non-string values between text segments', () => {
-		config.value = { ...config.value, translations: undefined }
+		setConfig((prev) => ({ ...prev, translations: undefined }))
+		flush()
 		const node = { node: true }
 
 		assert.deepEqual(tParts('column_assigned_text', { handler: node }), [
@@ -201,7 +211,8 @@ describe('i18n interpolation', () => {
 
 describe('screen-reader labels', () => {
 	it('fills placeholders in the English defaults', () => {
-		config.value = { ...config.value, translations: undefined }
+		setConfig((prev) => ({ ...prev, translations: undefined }))
+		flush()
 
 		assert.equal(
 			tf('arial_calendar_day', { day: 'Mon', date: 5, count: 2 }),
@@ -222,10 +233,11 @@ describe('screen-reader labels', () => {
 	})
 
 	it('can be translated with a different word order', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			translations: { arial_scroll_to_column: '{count} tehtävää: {name}' },
-		}
+		}))
+		flush()
 
 		assert.equal(
 			tf('arial_scroll_to_column', { name: 'Valmis', count: 3 }),
@@ -234,31 +246,40 @@ describe('screen-reader labels', () => {
 	})
 
 	it('has no hard-coded English labels left in components', () => {
-		const dir = new URL('../components/', import.meta.url)
-		const files = readdirSync(dir, {
-			recursive: true,
-			encoding: 'utf8',
-		}).filter((f) => f.endsWith('.tsx'))
+		const dirs = [
+			{ label: 'components', url: new URL('../components/', import.meta.url) },
+			{ label: 'ui', url: new URL('../ui/', import.meta.url) },
+		]
 		// aria-label/title/alt given as a non-empty string literal or template literal,
 		// or an SVG <title> with literal text (empty alt='' is valid for decorative images)
 		const literal = /(aria-label|title|alt)=('[^']+|"[^"]+|\{`)|<title>[A-Za-z]/
-		const offenders = files.flatMap((f) =>
-			readFileSync(new URL(f, dir), 'utf8')
-				.split('\n')
-				.map((line, i) => ({ line: line.trim(), at: `${f}:${i + 1}` }))
-				.filter(({ line }) => literal.test(line))
-				.map(({ at, line }) => `${at} ${line}`),
-		)
+		const offenders = dirs.flatMap(({ label, url }) => {
+			const files = readdirSync(url, {
+				recursive: true,
+				encoding: 'utf8',
+			}).filter((f) => f.endsWith('.tsx'))
+			return files.flatMap((f) =>
+				readFileSync(new URL(f, url), 'utf8')
+					.split('\n')
+					.map((line, i) => ({
+						line: line.trim(),
+						at: `${label}/${f}:${i + 1}`,
+					}))
+					.filter(({ line }) => literal.test(line))
+					.map(({ at, line }) => `${at} ${line}`),
+			)
+		})
 		assert.deepEqual(offenders, [])
 	})
 })
 
 describe('uiLocale', () => {
 	const withLocale = (locale?: string) => {
-		config.value = {
-			...config.value,
-			project: { ...config.value.project, locale },
-		}
+		setConfig((prev) => ({
+			...prev,
+			project: { ...prev.project, locale },
+		}))
+		flush()
 	}
 
 	it('is undefined (browser locale) when the project locale is unset or blank', () => {

@@ -1,5 +1,12 @@
-import { Info, Menu, Search, X } from 'lucide-preact'
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { Info, Menu, Search, X } from '@lucide/solid'
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onSettled,
+	Show,
+} from 'solid-js'
 import { navigateTo } from '../../router'
 import type {
 	GlossaryTerm,
@@ -126,91 +133,90 @@ function computeSearchResults(
 }
 
 export function Header() {
-	const currentTab = activeTab.value
-	const projectName = config.value.project?.name || 'Jokateko'
-	const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-	const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false)
+	const [isMobileMenuOpen, setIsMobileMenuOpen] = createSignal(false)
+	const [isSearchDropdownOpen, setIsSearchDropdownOpen] = createSignal(false)
 
-	const searchInputRef = useRef<HTMLInputElement>(null)
-	const searchContainerRef = useRef<HTMLDivElement>(null)
-	const searchGlassRef = useRef<HTMLLabelElement>(null)
-	const mobileToggleRef = useRef<HTMLButtonElement>(null)
-	const isSearchHoveredRef = useRef(false)
-	const isSearchFocusedRef = useRef(false)
+	let searchInputEl: HTMLInputElement | undefined
+	let searchContainerEl: HTMLElement | undefined
+	let searchGlassEl: HTMLLabelElement | undefined
+	let mobileToggleEl: HTMLButtonElement | undefined
+	let isSearchHovered = false
+	let isSearchFocused = false
 
 	const isMac =
 		typeof navigator !== 'undefined'
 		&& /Mac|iPhone|iPod|iPad/i.test(navigator.userAgent)
 
-	const navTabs: { id: Tab; label: string; testId: string }[] = [
-		{ id: 'board', label: t('board'), testId: 'nav-tab-board' },
-		{ id: 'calendar', label: t('calendar'), testId: 'nav-tab-calendar' },
-		{ id: 'strategies', label: t('strategies'), testId: 'nav-tab-strategies' },
-		{ id: 'glossary', label: t('glossary'), testId: 'nav-tab-glossary' },
-	]
+	const projectName = () => config().project?.name || 'Jokateko'
 
-	const { currentPageResults, otherPagesResults } = useMemo(() => {
-		return computeSearchResults(
-			filters.value.searchQuery,
-			currentTab,
-			tasks.value,
-			strategies.value,
-			glossary.value,
-			milestones.value,
-		)
-	}, [
-		filters.value.searchQuery,
-		currentTab,
-		tasks.value,
-		strategies.value,
-		glossary.value,
-		milestones.value,
-	])
+	const navTabs = createMemo<{ id: Tab; label: string; testId: string }[]>(
+		() => [
+			{ id: 'board', label: t('board'), testId: 'nav-tab-board' },
+			{ id: 'calendar', label: t('calendar'), testId: 'nav-tab-calendar' },
+			{
+				id: 'strategies',
+				label: t('strategies'),
+				testId: 'nav-tab-strategies',
+			},
+			{ id: 'glossary', label: t('glossary'), testId: 'nav-tab-glossary' },
+		],
+	)
 
-	const hasAnyResults =
-		currentPageResults.length > 0 || otherPagesResults.length > 0
+	const searchResults = createMemo(() =>
+		computeSearchResults(
+			filters().searchQuery,
+			activeTab(),
+			tasks(),
+			strategies(),
+			glossary(),
+			milestones(),
+		),
+	)
+
+	const hasAnyResults = createMemo(
+		() =>
+			searchResults().currentPageResults.length > 0
+			|| searchResults().otherPagesResults.length > 0,
+	)
 
 	function syncSearchCaretGlass() {
-		const container = searchGlassRef.current
-		const input = searchInputRef.current
+		const container = searchGlassEl
+		const input = searchInputEl
 		if (!container || !input) return
-		if (isSearchHoveredRef.current) return
+		if (isSearchHovered) return
 		setGlassSearchCaret(container, measureInputCaretX(input, container))
 	}
 
 	function handleSearchPointerEnter(e: PointerEvent) {
 		if (e.pointerType === 'touch') return
-		isSearchHoveredRef.current = true
-		setGlassSearchCaret(searchGlassRef.current, null)
+		isSearchHovered = true
+		setGlassSearchCaret(searchGlassEl ?? null, null)
 	}
 
 	function handleSearchPointerLeave() {
-		isSearchHoveredRef.current = false
-		if (isSearchFocusedRef.current) {
+		isSearchHovered = false
+		if (isSearchFocused) {
 			syncSearchCaretGlass()
 		} else {
-			setGlassSearchCaret(searchGlassRef.current, null)
+			setGlassSearchCaret(searchGlassEl ?? null, null)
 		}
 	}
 
 	// Global shortcut for CMD/CTRL + K and click outside listener
-	useEffect(() => {
+	onSettled(() => {
 		function handleGlobalKeyDown(e: KeyboardEvent) {
 			if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
 				e.preventDefault()
-				searchInputRef.current?.focus()
-				searchInputRef.current?.select()
-				if (filters.value.searchQuery.trim().length > 0) {
+				searchInputEl?.focus()
+				searchInputEl?.select()
+				if (filters().searchQuery.trim().length > 0) {
 					setIsSearchDropdownOpen(true)
 				}
 			}
 		}
 
 		function handleClickOutside(e: MouseEvent) {
-			if (
-				searchContainerRef.current
-				&& !searchContainerRef.current.contains(e.target as Node)
-			) {
+			if (searchContainerEl && !searchContainerEl.contains(e.target as Node)) {
 				setIsSearchDropdownOpen(false)
 			}
 		}
@@ -221,20 +227,23 @@ export function Header() {
 			window.removeEventListener('keydown', handleGlobalKeyDown)
 			document.removeEventListener('mousedown', handleClickOutside)
 		}
-	}, [])
+	})
 
 	// Dismiss mobile drawer on Escape and return focus to hamburger button
-	useEffect(() => {
-		if (!isMobileMenuOpen) return
-		function handleEscape(e: KeyboardEvent) {
-			if (e.key === 'Escape') {
-				setIsMobileMenuOpen(false)
-				mobileToggleRef.current?.focus()
+	createEffect(
+		() => isMobileMenuOpen(),
+		(open) => {
+			if (!open) return
+			function handleEscape(e: KeyboardEvent) {
+				if (e.key === 'Escape') {
+					setIsMobileMenuOpen(false)
+					mobileToggleEl?.focus()
+				}
 			}
-		}
-		window.addEventListener('keydown', handleEscape)
-		return () => window.removeEventListener('keydown', handleEscape)
-	}, [isMobileMenuOpen])
+			window.addEventListener('keydown', handleEscape)
+			return () => window.removeEventListener('keydown', handleEscape)
+		},
+	)
 
 	function handleTabClick(tabId: Tab) {
 		navigateTo(tabId)
@@ -242,8 +251,10 @@ export function Header() {
 		setIsSearchDropdownOpen(false)
 	}
 
-	function handleSearchInput(e: Event) {
-		const val = (e.target as HTMLInputElement).value
+	function handleSearchInput(
+		e: InputEvent & { currentTarget: HTMLInputElement },
+	) {
+		const val = e.currentTarget.value
 		setSearchQuery(val)
 		setIsSearchDropdownOpen(val.trim().length > 0)
 		syncSearchCaretGlass()
@@ -265,9 +276,9 @@ export function Header() {
 			navigateTo(`glossary/${item.id}`)
 		} else if (item.type === 'milestone') {
 			setSearchQuery('')
-			if (searchInputRef.current) {
-				searchInputRef.current.value = ''
-				searchInputRef.current.blur()
+			if (searchInputEl) {
+				searchInputEl.value = ''
+				searchInputEl.blur()
 			}
 			navigateTo(`milestone/${item.id}`)
 		}
@@ -279,37 +290,39 @@ export function Header() {
 			<div class='jk-header-bar'>
 				{/* 1. Desktop Brand Name cell */}
 				<span class='jk-header-brand' data-testid='navbar-brand-name'>
-					{projectName}
+					{projectName()}
 				</span>
 
 				{/* 2. Desktop Navigation Tabs */}
 				<nav class='jk-header-nav' aria-label={t('arial_main_nav')}>
-					{navTabs.map((tab) => {
-						const isSelected = currentTab === tab.id
-						return (
+					<For each={navTabs()}>
+						{(tab) => (
 							<button
-								key={tab.id}
 								type='button'
 								onClick={() => handleTabClick(tab.id)}
 								data-testid={tab.testId}
 								class='jk-btn jk-glass-cell'
 								data-variant='cell'
-								aria-current={isSelected ? 'page' : undefined}
+								aria-current={activeTab() === tab.id ? 'page' : undefined}
 							>
 								{tab.label}
 							</button>
-						)
-					})}
+						)}
+					</For>
 				</nav>
 
 				{/* 3. Search Cell (icon-to-cursor/caret Reeded Glass range) */}
 				<search
-					ref={searchContainerRef}
+					ref={(el) => {
+						searchContainerEl = el
+					}}
 					class='jk-header-search'
 					aria-label={t('arial_search')}
 				>
 					<label
-						ref={searchGlassRef}
+						ref={(el) => {
+							searchGlassEl = el
+						}}
 						class='jk-input-cell jk-glass-search'
 						onPointerEnter={handleSearchPointerEnter}
 						onPointerLeave={handleSearchPointerLeave}
@@ -321,27 +334,29 @@ export function Header() {
 							aria-hidden='true'
 						/>
 						<input
-							ref={searchInputRef}
+							ref={(el) => {
+								searchInputEl = el
+							}}
 							id='global-search'
 							name='q'
 							type='search'
 							placeholder={t('search')}
-							value={filters.value.searchQuery}
+							value={filters().searchQuery}
 							onInput={handleSearchInput}
 							onKeyDown={handleSearchKeyDown}
 							onKeyUp={syncSearchCaretGlass}
 							onClick={syncSearchCaretGlass}
 							onSelect={syncSearchCaretGlass}
 							onFocus={() => {
-								isSearchFocusedRef.current = true
+								isSearchFocused = true
 								syncSearchCaretGlass()
-								if (filters.value.searchQuery.trim().length > 0) {
+								if (filters().searchQuery.trim().length > 0) {
 									setIsSearchDropdownOpen(true)
 								}
 							}}
 							onBlur={() => {
-								isSearchFocusedRef.current = false
-								setGlassSearchCaret(searchGlassRef.current, null)
+								isSearchFocused = false
+								setGlassSearchCaret(searchGlassEl ?? null, null)
 							}}
 							aria-label={t('arial_search_input')}
 							data-testid='search-input'
@@ -353,91 +368,102 @@ export function Header() {
 					</label>
 
 					{/* Quick Search Results Popover */}
-					{isSearchDropdownOpen
-						&& filters.value.searchQuery.trim().length > 0 && (
-							<section
-								class='jk-search-popover'
-								data-testid='search-results-popover'
-								aria-label={t('arial_search_results')}
-								onKeyDown={(e) => {
-									if (e.key === 'Escape') {
-										e.stopPropagation()
-										setIsSearchDropdownOpen(false)
-										searchInputRef.current?.focus()
-									}
-								}}
-							>
-								<div class='jk-search-group'>
-									{currentPageResults.length > 0 ? (
-										currentPageResults.map((item) => (
-											<button
-												key={`${item.type}-${item.id}`}
-												type='button'
-												onClick={() => handleSelectResult(item)}
-												class='jk-search-item'
-											>
-												<div class='jk-search-item-head'>
-													<span class='jk-search-item-title'>{item.title}</span>
-													<span
-														class='jk-badge jk-shrink-0'
-														data-size='xs'
-														data-variant='ghost'
-													>
-														{item.badge}
-													</span>
-												</div>
-												{item.snippet && (
-													<p class='jk-search-item-snippet jk-clamp-1'>
-														{item.snippet}
-													</p>
-												)}
-											</button>
-										))
-									) : (
+					<Show
+						when={
+							isSearchDropdownOpen() && filters().searchQuery.trim().length > 0
+						}
+					>
+						<section
+							class='jk-search-popover'
+							data-testid='search-results-popover'
+							aria-label={t('arial_search_results')}
+							onKeyDown={(e) => {
+								if (e.key === 'Escape') {
+									e.stopPropagation()
+									setIsSearchDropdownOpen(false)
+									searchInputEl?.focus()
+								}
+							}}
+						>
+							<div class='jk-search-group'>
+								<For
+									each={searchResults().currentPageResults}
+									fallback={
 										<div class='jk-search-empty'>
 											{t('no_matches_current_page')}
 										</div>
-									)}
-								</div>
-
-								<div class='jk-search-group'>
-									{otherPagesResults.length > 0 ? (
-										otherPagesResults.map((item) => (
-											<button
-												key={`${item.type}-${item.id}`}
-												type='button'
-												onClick={() => handleSelectResult(item)}
-												class='jk-search-item'
-											>
-												<div class='jk-search-item-head'>
-													<span class='jk-search-item-title'>{item.title}</span>
-													<span
-														class='jk-badge jk-uppercase jk-shrink-0'
-														data-size='xs'
-														data-variant='outline'
-													>
-														{item.tab}
-													</span>
-												</div>
-												{item.snippet && (
+									}
+								>
+									{(item) => (
+										<button
+											type='button'
+											onClick={() => handleSelectResult(item)}
+											class='jk-search-item'
+										>
+											<div class='jk-search-item-head'>
+												<span class='jk-search-item-title'>{item.title}</span>
+												<span
+													class='jk-badge jk-shrink-0'
+													data-size='xs'
+													data-variant='ghost'
+												>
+													{item.badge}
+												</span>
+											</div>
+											<Show when={item.snippet}>
+												{(snippet) => (
 													<p class='jk-search-item-snippet jk-clamp-1'>
-														{item.snippet}
+														{snippet()}
 													</p>
 												)}
-											</button>
-										))
-									) : (
+											</Show>
+										</button>
+									)}
+								</For>
+							</div>
+
+							<div class='jk-search-group'>
+								<For
+									each={searchResults().otherPagesResults}
+									fallback={
 										<div class='jk-search-empty'>
 											{t('no_matches_other_pages')}
 										</div>
+									}
+								>
+									{(item) => (
+										<button
+											type='button'
+											onClick={() => handleSelectResult(item)}
+											class='jk-search-item'
+										>
+											<div class='jk-search-item-head'>
+												<span class='jk-search-item-title'>{item.title}</span>
+												<span
+													class='jk-badge jk-uppercase jk-shrink-0'
+													data-size='xs'
+													data-variant='outline'
+												>
+													{item.tab}
+												</span>
+											</div>
+											<Show when={item.snippet}>
+												{(snippet) => (
+													<p class='jk-search-item-snippet jk-clamp-1'>
+														{snippet()}
+													</p>
+												)}
+											</Show>
+										</button>
 									)}
-								</div>
+								</For>
+							</div>
 
-								{!hasAnyResults && (
-									<div class='jk-search-empty'>{t('no_matching_results')}</div>
-								)}
-							</section>
-						)}
+							<Show when={!hasAnyResults()}>
+								<div class='jk-search-empty'>{t('no_matching_results')}</div>
+							</Show>
+						</section>
+					</Show>
 				</search>
 
 				{/* 4. Theme Toggle & About Action Cells */}
@@ -464,40 +490,43 @@ export function Header() {
 				{/* 6. Mobile Hamburger Menu Toggle Cell (< 768px) */}
 				<div class='jk-header-mobile-toggle'>
 					<button
-						ref={mobileToggleRef}
+						ref={(el) => {
+							mobileToggleEl = el
+						}}
 						type='button'
-						onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+						onClick={() => setIsMobileMenuOpen((prev) => !prev)}
 						class='jk-btn jk-theme-btn jk-glass-cell'
 						data-variant='cell'
 						aria-label={
-							isMobileMenuOpen ? t('arial_close_menu') : t('arial_open_menu')
+							isMobileMenuOpen() ? t('arial_close_menu') : t('arial_open_menu')
 						}
-						aria-expanded={isMobileMenuOpen}
+						aria-expanded={isMobileMenuOpen() ? 'true' : 'false'}
 						data-testid='mobile-menu-toggle'
 					>
-						{isMobileMenuOpen ? (
+						<Show
+							when={isMobileMenuOpen()}
+							fallback={<Menu class='jk-icon-lg' aria-hidden='true' />}
+						>
 							<X class='jk-icon-lg' aria-hidden='true' />
-						) : (
-							<Menu class='jk-icon-lg' aria-hidden='true' />
-						)}
+						</Show>
 					</button>
 				</div>
 			</div>
 
 			{/* Mobile Dropdown Panel (< 768px) */}
-			{isMobileMenuOpen && (
+			<Show when={isMobileMenuOpen()}>
 				<section class='jk-mobile-drawer' aria-label={t('arial_mobile_menu')}>
 					<div class='jk-mobile-drawer-row'>
-						<strong data-testid='mobile-menu-brand-name'>{projectName}</strong>
+						<strong data-testid='mobile-menu-brand-name'>
+							{projectName()}
+						</strong>
 						<ThemeToggle />
 					</div>
 
 					<nav class='jk-mobile-nav' aria-label={t('arial_mobile_nav')}>
-						{navTabs.map((tab) => {
-							const isSelected = currentTab === tab.id
-							return (
+						<For each={navTabs()}>
+							{(tab) => (
 								<button
-									key={tab.id}
 									type='button'
 									onClick={() => {
 										handleTabClick(tab.id)
@@ -506,12 +535,12 @@ export function Header() {
 									data-testid={tab.testId}
 									class='jk-btn jk-glass-cell'
 									data-variant='cell'
-									aria-current={isSelected ? 'page' : undefined}
+									aria-current={activeTab() === tab.id ? 'page' : undefined}
 								>
 									{tab.label}
 								</button>
-							)
-						})}
+							)}
+						</For>
 						<button
 							type='button'
 							onClick={() => {
@@ -531,7 +560,7 @@ export function Header() {
 						<ModeIndicator variant='menu' />
 					</div>
 				</section>
-			)}
+			</Show>
 		</header>
 	)
 }

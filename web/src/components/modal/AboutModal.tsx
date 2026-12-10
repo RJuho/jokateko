@@ -1,5 +1,5 @@
-import { ExternalLink, FolderGit2, X } from 'lucide-preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { ExternalLink, FolderGit2, X } from '@lucide/solid'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import staticLicensesData from '../../data/licenses.json'
 import {
 	aboutModalInitialTab,
@@ -7,8 +7,9 @@ import {
 	displayVersion as formatVersion,
 	isAboutModalOpen,
 	mode,
+	setIsAboutModalOpen,
 } from '../../state/store'
-import { copyToClipboard } from '../../utils/clipboard'
+import { CopyButton } from '../../ui/CopyButton'
 import { t, tf } from '../../utils/i18n'
 import { logoSrc } from '../../utils/logo'
 import { Modal } from '../common/Modal'
@@ -85,63 +86,59 @@ interface LicenseReport {
 }
 
 export function AboutModal() {
-	const isOpen = isAboutModalOpen.value
-	const [mounted, setMounted] = useState(isOpen)
-	const isLive = mode.value === 'live'
-	const build = config.value.build
-	const displayVersion = formatVersion(build)
-
-	const [activeTab, setActiveTab] = useState<'about' | 'licenses'>(
-		aboutModalInitialTab.value || 'about',
-	)
-
-	useEffect(() => {
-		if (isOpen) {
-			setMounted(true)
-			setActiveTab(aboutModalInitialTab.value || 'about')
-		}
-	}, [isOpen])
-
-	const [searchQuery, setSearchQuery] = useState('')
-	const [ecosystemFilter, setEcosystemFilter] = useState<'all' | 'go' | 'npm'>(
-		'all',
-	)
-	const [expandedPkg, setExpandedPkg] = useState<string | null>(null)
-	const [copiedText, setCopiedText] = useState(false)
-	const [report, setReport] = useState<LicenseReport>(
+	const [mounted, setMounted] = createSignal(false)
+	const [activeTab, setActiveTab] = createSignal<'about' | 'licenses'>('about')
+	const [searchQuery, setSearchQuery] = createSignal('')
+	const [ecosystemFilter, setEcosystemFilter] = createSignal<
+		'all' | 'go' | 'npm'
+	>('all')
+	const [expandedPkg, setExpandedPkg] = createSignal<string | null>(null)
+	const [report, setReport] = createSignal<LicenseReport>(
 		staticLicensesData as LicenseReport,
 	)
 
+	createEffect(
+		() => [isAboutModalOpen(), aboutModalInitialTab()] as const,
+		([isOpen, initialTab]) => {
+			if (isOpen) {
+				setMounted(true)
+				setActiveTab(initialTab || 'about')
+			}
+		},
+	)
+
 	// In live mode, fetch latest about and licenses data from the daemon
-	useEffect(() => {
-		if (!isLive || !isOpen) return
+	createEffect(
+		() => [mode() === 'live', isAboutModalOpen()] as const,
+		([isLive, isOpen]) => {
+			if (!isLive || !isOpen) return
 
-		let cancelled = false
-		fetch('/api/licenses')
-			.then((res) => (res.ok ? res.json() : null))
-			.then((data: LicenseReport | null) => {
-				if (!cancelled && data && data.packages) {
-					setReport(data)
-				}
-			})
-			.catch(() => {
-				// Fallback to static bundled data
-			})
+			let cancelled = false
+			fetch('/api/licenses')
+				.then((res) => (res.ok ? res.json() : null))
+				.then((data: LicenseReport | null) => {
+					if (!cancelled && data && data.packages) {
+						setReport(data)
+					}
+				})
+				.catch(() => {
+					// Fallback to static bundled data
+				})
 
-		return () => {
-			cancelled = true
-		}
-	}, [isLive, isOpen])
+			return () => {
+				cancelled = true
+			}
+		},
+	)
 
-	function closeModal() {
-		isAboutModalOpen.value = false
-		setExpandedPkg(null)
-	}
+	const build = () => config().build
+	const displayVersion = () => formatVersion(build())
 
-	const filteredPackages = useMemo(() => {
-		const q = searchQuery.trim().toLowerCase()
-		return report.packages.filter((pkg) => {
-			if (ecosystemFilter !== 'all' && pkg.ecosystem !== ecosystemFilter) {
+	const filteredPackages = createMemo(() => {
+		const q = searchQuery().trim().toLowerCase()
+		const eco = ecosystemFilter()
+		return report().packages.filter((pkg) => {
+			if (eco !== 'all' && pkg.ecosystem !== eco) {
 				return false
 			}
 			if (!q) return true
@@ -150,92 +147,259 @@ export function AboutModal() {
 			const inUrl = (pkg.url || '').toLowerCase().includes(q)
 			return inName || inLicense || inUrl
 		})
-	}, [report.packages, searchQuery, ecosystemFilter])
+	})
 
-	const goCount = report.packages.filter((p) => p.ecosystem === 'go').length
-	const npmCount = report.packages.filter((p) => p.ecosystem === 'npm').length
+	const goCount = createMemo(
+		() => report().packages.filter((p) => p.ecosystem === 'go').length,
+	)
+	const npmCount = createMemo(
+		() => report().packages.filter((p) => p.ecosystem === 'npm').length,
+	)
 
-	async function copyLicenseText(text: string) {
-		if (await copyToClipboard(text)) {
-			setCopiedText(true)
-			setTimeout(() => setCopiedText(false), 2000)
-		}
+	function closeModal() {
+		setIsAboutModalOpen(false)
+		setExpandedPkg(null)
 	}
 
-	if (!isOpen && !mounted) return null
-
 	return (
-		<Modal
-			open={isOpen}
-			onClose={closeModal}
-			onExited={() => {
-				if (!isAboutModalOpen.value) {
-					setMounted(false)
-				}
-			}}
-			size='lg'
-			mobileSheet
-			testId='about-modal'
-			ariaLabel={t('arial_about_dialog')}
-		>
-			<div class='jk-modal-topbar'>
-				<div class='jk-task-detail-meta-strip no-scrollbar'>
-					<span class='jk-modal-cell jk-about-brand-cell'>
-						<img
-							src={logoSrc}
-							alt=''
-							aria-hidden='true'
-							class='jk-about-logo'
-							data-testid='about-modal-logo'
-						/>
-						<h2 class='jk-about-brand-title'>Jokateko</h2>
-					</span>
-					<span class='jk-modal-cell jk-mono'>{displayVersion}</span>
-					<span class='jk-modal-cell jk-mono jk-subtle'>MIT</span>
+		<Show when={isAboutModalOpen() || mounted()}>
+			<Modal
+				open={isAboutModalOpen()}
+				onClose={closeModal}
+				onExited={() => {
+					if (!isAboutModalOpen()) {
+						setMounted(false)
+					}
+				}}
+				size='lg'
+				mobileSheet
+				testId='about-modal'
+				ariaLabel={t('arial_about_dialog')}
+			>
+				<div class='jk-modal-topbar'>
+					<div class='jk-task-detail-meta-strip no-scrollbar'>
+						<span class='jk-modal-cell jk-about-brand-cell'>
+							<img
+								src={logoSrc}
+								alt=''
+								aria-hidden='true'
+								class='jk-about-logo'
+								data-testid='about-modal-logo'
+							/>
+							<h2 class='jk-about-brand-title'>Jokateko</h2>
+						</span>
+						<span class='jk-modal-cell jk-mono'>{displayVersion()}</span>
+						<span class='jk-modal-cell jk-mono jk-subtle'>MIT</span>
+					</div>
+
+					<button
+						type='button'
+						onClick={closeModal}
+						class='jk-modal-win-btn jk-glass-cell'
+						aria-label={t('arial_close_modal')}
+						data-testid='about-modal-close'
+					>
+						<X class='jk-icon-md' aria-hidden='true' />
+					</button>
 				</div>
 
-				<button
-					type='button'
-					onClick={closeModal}
-					class='jk-modal-win-btn jk-glass-cell'
-					aria-label={t('arial_close_modal')}
-					data-testid='about-modal-close'
-				>
-					<X class='jk-icon-md' aria-hidden='true' />
-				</button>
-			</div>
+				<div class='jk-about-tabs-bar' role='tablist'>
+					<button
+						type='button'
+						role='tab'
+						aria-selected={activeTab() === 'about' ? 'true' : 'false'}
+						data-glass-active={activeTab() === 'about' ? 'true' : undefined}
+						onClick={() => setActiveTab('about')}
+						data-testid='about-tab-btn'
+						class='jk-about-tab jk-glass-cell'
+					>
+						{t('about_tab_project')}
+					</button>
+					<button
+						type='button'
+						role='tab'
+						aria-selected={activeTab() === 'licenses' ? 'true' : 'false'}
+						data-glass-active={activeTab() === 'licenses' ? 'true' : undefined}
+						onClick={() => setActiveTab('licenses')}
+						data-testid='licenses-tab-btn'
+						class='jk-about-tab jk-glass-cell'
+					>
+						<span>{t('about_tab_licenses')}</span>
+						<span class='jk-mono jk-about-tab-count'>
+							{report().packages.length}
+						</span>
+					</button>
+				</div>
 
-			<div class='jk-about-tabs-bar' role='tablist'>
-				<button
-					type='button'
-					role='tab'
-					aria-selected={activeTab === 'about'}
-					data-glass-active={activeTab === 'about' ? 'true' : undefined}
-					onClick={() => setActiveTab('about')}
-					data-testid='about-tab-btn'
-					class='jk-about-tab jk-glass-cell'
-				>
-					{t('about_tab_project')}
-				</button>
-				<button
-					type='button'
-					role='tab'
-					aria-selected={activeTab === 'licenses'}
-					data-glass-active={activeTab === 'licenses' ? 'true' : undefined}
-					onClick={() => setActiveTab('licenses')}
-					data-testid='licenses-tab-btn'
-					class='jk-about-tab jk-glass-cell'
-				>
-					<span>{t('about_tab_licenses')}</span>
-					<span class='jk-mono jk-about-tab-count'>
-						{report.packages.length}
-					</span>
-				</button>
-			</div>
+				<div class='jk-dialog-body jk-modal-grid-body'>
+					<Show
+						when={activeTab() === 'about'}
+						fallback={
+							<>
+								<div class='jk-about-filter-bar'>
+									<div class='jk-input-cell jk-about-search-wrap'>
+										<input
+											id='license-search'
+											name='license-search'
+											type='search'
+											placeholder={t('about_license_search_placeholder')}
+											value={searchQuery()}
+											onInput={(e) => setSearchQuery(e.currentTarget.value)}
+											data-testid='license-search-input'
+										/>
+									</div>
 
-			<div class='jk-dialog-body jk-modal-grid-body'>
-				{activeTab === 'about' ? (
-					<>
+									<div class='jk-about-eco-group'>
+										<button
+											type='button'
+											onClick={() => setEcosystemFilter('all')}
+											data-testid='filter-all-btn'
+											class='jk-about-eco-btn jk-glass-cell'
+											aria-pressed={
+												ecosystemFilter() === 'all' ? 'true' : 'false'
+											}
+										>
+											{tf('about_filter_all', {
+												count: report().packages.length,
+											})}
+										</button>
+										<button
+											type='button'
+											onClick={() => setEcosystemFilter('go')}
+											data-testid='filter-go-btn'
+											class='jk-about-eco-btn jk-glass-cell'
+											aria-pressed={
+												ecosystemFilter() === 'go' ? 'true' : 'false'
+											}
+										>
+											{tf('about_filter_go', { count: goCount() })}
+										</button>
+										<button
+											type='button'
+											onClick={() => setEcosystemFilter('npm')}
+											data-testid='filter-npm-btn'
+											class='jk-about-eco-btn jk-glass-cell'
+											aria-pressed={
+												ecosystemFilter() === 'npm' ? 'true' : 'false'
+											}
+										>
+											{tf('about_filter_web', { count: npmCount() })}
+										</button>
+									</div>
+								</div>
+
+								<Show
+									when={filteredPackages().length > 0}
+									fallback={
+										<div class='jk-about-empty'>
+											{tf('about_no_dependencies_match', {
+												query: searchQuery(),
+											})}
+										</div>
+									}
+								>
+									<div class='jk-license-list'>
+										<For
+											each={filteredPackages()}
+											keyed={(pkg) => `${pkg.ecosystem}-${pkg.name}`}
+										>
+											{(pkg) => {
+												const isExpanded = () => expandedPkg() === pkg().name
+												const pkgHref = () => normalizeExternalURL(pkg().url)
+												return (
+													<div
+														data-testid='license-package-item'
+														class='jk-license-item'
+													>
+														<div class='jk-license-row'>
+															<div class='jk-license-info'>
+																<strong class='jk-license-name jk-truncate'>
+																	{pkg().name}
+																</strong>
+																<span class='jk-mono jk-license-meta'>
+																	{pkg().version}
+																</span>
+																<span class='jk-mono jk-uppercase jk-license-eco'>
+																	{pkg().ecosystem}
+																</span>
+																<span class='jk-mono jk-license-meta'>
+																	{pkg().license}
+																</span>
+															</div>
+
+															<div class='jk-license-actions'>
+																<Show when={pkgHref()}>
+																	{(href) => (
+																		<a
+																			href={href()}
+																			target='_blank'
+																			rel='noopener noreferrer'
+																			class='jk-license-repo-link jk-glass-cell'
+																			title={t('arial_open_repository')}
+																			aria-label={tf(
+																				'arial_open_repository_for',
+																				{ name: pkg().name },
+																			)}
+																		>
+																			<span class='jk-sr-only'>
+																				{tf('arial_open_repository_for', {
+																					name: pkg().name,
+																				})}
+																			</span>
+																			<ExternalLink
+																				class='jk-icon-sm'
+																				aria-hidden='true'
+																			/>
+																		</a>
+																	)}
+																</Show>
+																<Show when={pkg().text}>
+																	<button
+																		type='button'
+																		onClick={() =>
+																			setExpandedPkg(
+																				isExpanded() ? null : pkg().name,
+																			)
+																		}
+																		data-testid='license-view-text-btn'
+																		class='jk-modal-bar-btn jk-glass-cell'
+																	>
+																		{isExpanded()
+																			? t('about_hide_license')
+																			: t('about_view_license')}
+																	</button>
+																</Show>
+															</div>
+														</div>
+
+														<Show when={isExpanded() && pkg().text}>
+															<div class='jk-license-expand'>
+																<div class='jk-task-detail-bar'>
+																	<span class='jk-section-label jk-task-detail-bar-label'>
+																		{t('about_full_license_text')}
+																	</span>
+																	<CopyButton
+																		text={() => pkg().text || ''}
+																		durationMs={2000}
+																		className='jk-modal-bar-btn jk-glass-cell'
+																		label={t('copy')}
+																		copiedLabel={t('copied')}
+																	/>
+																</div>
+																<pre class='jk-code-block jk-pre-scroll jk-about-license-pre'>
+																	{pkg().text}
+																</pre>
+															</div>
+														</Show>
+													</div>
+												)
+											}}
+										</For>
+									</div>
+								</Show>
+							</>
+						}
+					>
 						<div class='jk-about-overview'>
 							<h3 class='jk-about-section-heading'>
 								{t('about_overview_title')}
@@ -247,7 +411,7 @@ export function AboutModal() {
 						<div class='jk-about-meta-strip'>
 							<a
 								href={
-									normalizeExternalURL(report.project.url)
+									normalizeExternalURL(report().project.url)
 									|| 'https://github.com/RJuho/jokateko'
 								}
 								target='_blank'
@@ -258,11 +422,11 @@ export function AboutModal() {
 								<span>{t('about_github_repo')}</span>
 							</a>
 							<span class='jk-modal-cell jk-mono jk-subtle'>
-								Go: {build?.go_version || '1.27'}
+								Go: {build()?.go_version || '1.27'}
 							</span>
 							<span class='jk-modal-cell jk-mono jk-subtle'>
 								{tf('about_platform', {
-									platform: build?.platform || 'linux/amd64',
+									platform: build()?.platform || 'linux/amd64',
 								})}
 							</span>
 						</div>
@@ -287,165 +451,21 @@ export function AboutModal() {
 							</h3>
 							<div class='jk-about-bar-actions'>
 								<span class='jk-about-osi-cell'>{t('about_osi_approved')}</span>
-								<button
-									type='button'
-									onClick={() => copyLicenseText(report.project.text)}
-									class='jk-modal-bar-btn jk-glass-cell'
-								>
-									{copiedText ? t('copied') : t('about_copy_license')}
-								</button>
+								<CopyButton
+									text={() => report().project.text}
+									durationMs={2000}
+									className='jk-modal-bar-btn jk-glass-cell'
+									label={t('about_copy_license')}
+									copiedLabel={t('copied')}
+								/>
 							</div>
 						</div>
 						<pre class='jk-code-block jk-about-license-pre'>
-							{report.project.text}
+							{report().project.text}
 						</pre>
-					</>
-				) : (
-					<>
-						<div class='jk-about-filter-bar'>
-							<div class='jk-input-cell jk-about-search-wrap'>
-								<input
-									id='license-search'
-									name='license-search'
-									type='search'
-									placeholder={t('about_license_search_placeholder')}
-									value={searchQuery}
-									onInput={(e) =>
-										setSearchQuery((e.target as HTMLInputElement).value)
-									}
-									data-testid='license-search-input'
-								/>
-							</div>
-
-							<div class='jk-about-eco-group'>
-								<button
-									type='button'
-									onClick={() => setEcosystemFilter('all')}
-									data-testid='filter-all-btn'
-									class='jk-about-eco-btn jk-glass-cell'
-									aria-pressed={ecosystemFilter === 'all'}
-								>
-									{tf('about_filter_all', { count: report.packages.length })}
-								</button>
-								<button
-									type='button'
-									onClick={() => setEcosystemFilter('go')}
-									data-testid='filter-go-btn'
-									class='jk-about-eco-btn jk-glass-cell'
-									aria-pressed={ecosystemFilter === 'go'}
-								>
-									{tf('about_filter_go', { count: goCount })}
-								</button>
-								<button
-									type='button'
-									onClick={() => setEcosystemFilter('npm')}
-									data-testid='filter-npm-btn'
-									class='jk-about-eco-btn jk-glass-cell'
-									aria-pressed={ecosystemFilter === 'npm'}
-								>
-									{tf('about_filter_web', { count: npmCount })}
-								</button>
-							</div>
-						</div>
-
-						{filteredPackages.length > 0 ? (
-							<div class='jk-license-list'>
-								{filteredPackages.map((pkg) => {
-									const isExpanded = expandedPkg === pkg.name
-									const pkgHref = normalizeExternalURL(pkg.url)
-									return (
-										<div
-											key={`${pkg.ecosystem}-${pkg.name}`}
-											data-testid='license-package-item'
-											class='jk-license-item'
-										>
-											<div class='jk-license-row'>
-												<div class='jk-license-info'>
-													<strong class='jk-license-name jk-truncate'>
-														{pkg.name}
-													</strong>
-													<span class='jk-mono jk-license-meta'>
-														{pkg.version}
-													</span>
-													<span class='jk-mono jk-uppercase jk-license-eco'>
-														{pkg.ecosystem}
-													</span>
-													<span class='jk-mono jk-license-meta'>
-														{pkg.license}
-													</span>
-												</div>
-
-												<div class='jk-license-actions'>
-													{pkgHref && (
-														<a
-															href={pkgHref}
-															target='_blank'
-															rel='noopener noreferrer'
-															class='jk-license-repo-link jk-glass-cell'
-															title={t('arial_open_repository')}
-															aria-label={tf('arial_open_repository_for', {
-																name: pkg.name,
-															})}
-														>
-															<span class='jk-sr-only'>
-																{tf('arial_open_repository_for', {
-																	name: pkg.name,
-																})}
-															</span>
-															<ExternalLink
-																class='jk-icon-sm'
-																aria-hidden='true'
-															/>
-														</a>
-													)}
-													{pkg.text && (
-														<button
-															type='button'
-															onClick={() =>
-																setExpandedPkg(isExpanded ? null : pkg.name)
-															}
-															data-testid='license-view-text-btn'
-															class='jk-modal-bar-btn jk-glass-cell'
-														>
-															{isExpanded
-																? t('about_hide_license')
-																: t('about_view_license')}
-														</button>
-													)}
-												</div>
-											</div>
-
-											{isExpanded && pkg.text && (
-												<div class='jk-license-expand'>
-													<div class='jk-task-detail-bar'>
-														<span class='jk-section-label jk-task-detail-bar-label'>
-															{t('about_full_license_text')}
-														</span>
-														<button
-															type='button'
-															onClick={() => copyLicenseText(pkg.text || '')}
-															class='jk-modal-bar-btn jk-glass-cell'
-														>
-															{copiedText ? t('copied') : t('copy')}
-														</button>
-													</div>
-													<pre class='jk-code-block jk-pre-scroll jk-about-license-pre'>
-														{pkg.text}
-													</pre>
-												</div>
-											)}
-										</div>
-									)
-								})}
-							</div>
-						) : (
-							<div class='jk-about-empty'>
-								{tf('about_no_dependencies_match', { query: searchQuery })}
-							</div>
-						)}
-					</>
-				)}
-			</div>
-		</Modal>
+					</Show>
+				</div>
+			</Modal>
+		</Show>
 	)
 }

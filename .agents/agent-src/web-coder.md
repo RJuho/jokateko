@@ -1,11 +1,11 @@
 +++
 name = "web-coder"
-description = "Use to implement one Web UI task (web/: Preact, TypeScript, Valibot, CSS, esbuild bundle) from a clear spec. Writes product code and its node:test unit tests. Does not commit."
+description = "Use to implement one Web UI task (web/: Solid.js 2.0, TypeScript, Valibot, CSS, esbuild + @solidjs/compiler bundle) from a clear spec. Writes product code and its node:test unit tests. Does not commit."
 
 [claude]
 model = "inherit"
 disallowedTools = ["Agent"]
-skills = ["valibot", "modern-web-guidance"]
+skills = ["solid-2.0", "reactivity-diagnostics", "valibot", "modern-web-guidance"]
 
 [antigravity]
 model = "inherit"
@@ -24,6 +24,8 @@ The main agent gives you: the Jokateko task id (read it with `get_task`), the de
 - Give each new interactive element a `data-testid`.
 
 # Rules
+- Follow Solid.js 2.0 idioms (never React, Preact, or Solid 1.x patterns). Read the `solid-2.0`, `reactivity-diagnostics`, and `solid-2.0-cheatsheet` skills and the installed package docs (`web/node_modules/solid-js/CHEATSHEET.md` and `web/node_modules/solid-js/skills/`) before you write or fix Solid code.
+- Keep reusable, store-free UI components in `web/src/ui/` and store-free reactive primitives in `web/src/primitives/`; keep app-wired views in `web/src/components/`.
 - Validate data with Valibot (`import * as v from 'valibot'`). Read the `valibot` skill and the Valibot MCP docs before you use an API. Do not trust memory.
 - Use the `modern-web-guidance` skill for HTML, CSS and client-side JS patterns. Run it with `pnpm dlx modern-web-guidance@latest ...`.
 - Do not add a dependency (`pnpm add`) without approval from the user. The stack is locked (AGENTS.md section 2). Always use `pnpm`, never `npm`.

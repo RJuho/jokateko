@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks'
+import { createSignal, For } from 'solid-js'
 import type { Task } from '../../schemas/models'
 import {
 	columnTasks,
@@ -12,13 +12,10 @@ import { t, tf } from '../../utils/i18n'
 import { Column } from './Column'
 
 export function KanbanBoard() {
-	const cols = config.value.board.columns
-	const groupedTasks = columnTasks.value
-	const isLive = mode.value === 'live'
-	const [activeMobileColumn, setActiveMobileColumn] = useState<string>(
-		cols[0]?.id || 'backlog',
+	const [activeMobileColumn, setActiveMobileColumn] = createSignal<string>(
+		() => config().board.columns[0]?.id || 'backlog',
 	)
-	const mainRef = useRef<HTMLElement>(null)
+	let mainEl: HTMLElement | undefined
 
 	function handleDragStart(e: DragEvent, task: Task) {
 		if (e.dataTransfer) {
@@ -28,7 +25,7 @@ export function KanbanBoard() {
 	}
 
 	async function handleTaskDrop(taskId: string, targetStatus: string) {
-		const task = tasks.value.find((t) => t.id === taskId)
+		const task = tasks().find((t) => t.id === taskId)
 		if (!task || task.status === targetStatus) {
 			return
 		}
@@ -37,7 +34,7 @@ export function KanbanBoard() {
 		const prevStatus = task.status
 		upsertTask({ ...task, status: targetStatus })
 
-		if (!isLive) {
+		if (mode() !== 'live') {
 			return
 		}
 
@@ -62,7 +59,7 @@ export function KanbanBoard() {
 
 	function scrollToColumn(colId: string) {
 		setActiveMobileColumn(colId)
-		const container = mainRef.current
+		const container = mainEl
 		const el = document.getElementById(`kanban-col-${colId}`)
 		if (container && el) {
 			const targetLeft =
@@ -75,8 +72,9 @@ export function KanbanBoard() {
 	}
 
 	function handleBoardScroll() {
-		const el = mainRef.current
+		const el = mainEl
 		if (!el) return
+		const cols = config().board.columns
 		const scrollLeft = el.scrollLeft
 		const viewCenter = scrollLeft + el.clientWidth / 2
 
@@ -95,7 +93,7 @@ export function KanbanBoard() {
 			}
 		}
 
-		if (closestColId !== activeMobileColumn) {
+		if (closestColId !== activeMobileColumn()) {
 			setActiveMobileColumn(closestColId)
 		}
 	}
@@ -109,63 +107,62 @@ export function KanbanBoard() {
 				data-testid='column-quick-nav'
 			>
 				<div class='jk-col-quicknav-strip'>
-					{cols.map((c) => {
-						const isSelected = activeMobileColumn === c.id
-						const count = groupedTasks[c.id]?.length || 0
-						return (
+					<For each={config().board.columns} keyed={(c) => c.id}>
+						{(c) => (
 							<button
-								key={c.id}
 								type='button'
-								onClick={() => scrollToColumn(c.id)}
+								onClick={() => scrollToColumn(c().id)}
 								class='jk-filter-btn jk-state-btn jk-glass-cell'
 								data-kind='state'
-								data-glass-color={c.color || undefined}
-								style={
-									c.color
-										? ({ '--glass-color': c.color } as Record<string, string>)
-										: undefined
+								data-glass-color={c().color || undefined}
+								style={c().color ? { '--glass-color': c().color } : undefined}
+								aria-pressed={
+									activeMobileColumn() === c().id ? 'true' : 'false'
 								}
-								aria-pressed={isSelected}
 								aria-label={tf('arial_scroll_to_column', {
-									name: c.name,
-									count,
+									name: c().name,
+									count: columnTasks()[c().id]?.length || 0,
 								})}
-								data-testid={`quick-nav-col-${c.id}`}
+								data-testid={`quick-nav-col-${c().id}`}
 							>
 								<span
 									class='jk-state-orb'
-									style={{ backgroundColor: c.color }}
+									style={{ 'background-color': c().color }}
 									aria-hidden='true'
 								/>
-								<span>{c.name}</span>
+								<span>{c().name}</span>
 							</button>
-						)
-					})}
+						)}
+					</For>
 				</div>
 
 				<div class='jk-task-counter-cell' data-testid='board-task-counter'>
-					{filteredTasks.value.length} / {tasks.value.length}
+					{filteredTasks().length} / {tasks().length}
 					<span class='jk-task-counter-unit'> {t('tasks')}</span>
 				</div>
 			</nav>
 
 			{/* Board Columns: gapless horizontal scroll-snap */}
 			<main
-				ref={mainRef}
+				ref={(el) => {
+					mainEl = el
+				}}
 				onScroll={handleBoardScroll}
 				class='jk-board'
 				aria-label={t('arial_kanban_columns')}
 			>
-				{cols.map((col) => (
-					<div key={col.id} class='jk-board-col-slot'>
-						<Column
-							column={col}
-							tasks={groupedTasks[col.id] || []}
-							onTaskDrop={handleTaskDrop}
-							onDragStart={handleDragStart}
-						/>
-					</div>
-				))}
+				<For each={config().board.columns} keyed={(col) => col.id}>
+					{(col) => (
+						<div class='jk-board-col-slot'>
+							<Column
+								column={col()}
+								tasks={columnTasks()[col().id] || []}
+								onTaskDrop={handleTaskDrop}
+								onDragStart={handleDragStart}
+							/>
+						</div>
+					)}
+				</For>
 			</main>
 		</div>
 	)

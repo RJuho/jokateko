@@ -47,7 +47,7 @@ test.describe("About & Licenses Modal E2E", () => {
 		// 5. Verify dependency list rendered: only main (direct) packages, not their transitive deps
 		const items = modal.locator('[data-testid="license-package-item"]');
 		await expect(items.first()).toBeVisible();
-		for (const name of ["mermaid", "preact", "lucide-preact", "github.com/yuin/goldmark"]) {
+		for (const name of ["mermaid", "solid-js", "@solidjs/web", "@lucide/solid", "github.com/yuin/goldmark"]) {
 			await expect(items.filter({ hasText: name }).first()).toBeVisible();
 		}
 		await expect(items.filter({ hasText: "dompurify" })).toHaveCount(0);
@@ -79,6 +79,9 @@ test.describe("About & Licenses Modal E2E", () => {
 		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
 		await searchInput.clear();
 		await searchInput.fill("typescript");
+		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
+		await searchInput.clear();
+		await searchInput.fill("@solidjs/compiler");
 		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
 		await searchInput.clear();
 

@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'preact/hooks'
+import { createMemo, For, Show } from 'solid-js'
 import { navigateTo } from '../../router'
 import type { Task } from '../../schemas/models'
 import { mode, tasks } from '../../state/store'
-import { copyToClipboard } from '../../utils/clipboard'
+import { CopyIdButton } from '../../ui/CopyButton'
 import { t, tf } from '../../utils/i18n'
 import { isDoneStatus } from '../../utils/status'
 import { PriorityBadge, TagBadge, TargetDateBadge } from '../common/Badge'
@@ -12,157 +12,152 @@ interface TaskCardProps {
 	onDragStart?: (e: DragEvent, task: Task) => void
 }
 
-export function TaskCard({ task, onDragStart }: TaskCardProps) {
-	const isLive = mode.value === 'live'
-	const [idCopied, setIdCopied] = useState(false)
-
-	async function handleCopyId(e: MouseEvent) {
-		e.stopPropagation()
-		if (await copyToClipboard(task.id)) {
-			setIdCopied(true)
-			setTimeout(() => setIdCopied(false), 1500)
-		}
-	}
+export function TaskCard(props: TaskCardProps) {
+	const isLive = () => mode() === 'live'
 
 	// Calculate if task has unfinished dependencies
-	const isBlocked = useMemo(() => {
-		if (!task.dependencies || task.dependencies.length === 0) {
+	const isBlocked = createMemo(() => {
+		const deps = props.task.dependencies
+		if (!deps || deps.length === 0) {
 			return false
 		}
-		return task.dependencies.some((depId) => {
-			const dep = tasks.value.find((t) => t.id === depId)
+		const allTasks = tasks()
+		return deps.some((depId) => {
+			const dep = allTasks.find((t) => t.id === depId)
 			return !isDoneStatus(dep?.status)
 		})
-	}, [task.dependencies, tasks.value])
+	})
 
-	const hasCriteria =
-		task.total_criteria !== undefined && task.total_criteria > 0
-	const criteriaProgress = hasCriteria
-		? `${task.completed_criteria ?? 0}/${task.total_criteria}`
-		: null
+	const criteriaProgress = createMemo(() => {
+		const total = props.task.total_criteria
+		if (total === undefined || total <= 0) return null
+		return `${props.task.completed_criteria ?? 0}/${total}`
+	})
 
-	const hasFooter = Boolean(
-		criteriaProgress
-			|| task.target_at
-			|| task.milestone
-			|| (task.tags && task.tags.length > 0),
+	const hasFooter = createMemo(() =>
+		Boolean(
+			criteriaProgress()
+				|| props.task.target_at
+				|| props.task.milestone
+				|| (props.task.tags && props.task.tags.length > 0),
+		),
 	)
 
 	function handleClick() {
-		navigateTo(`task/${task.id}`)
+		navigateTo(`task/${props.task.id}`)
 	}
 
 	return (
 		<article
 			class='jk-task-card'
-			data-draggable={isLive ? 'true' : undefined}
-			data-blocked={isBlocked ? 'true' : undefined}
-			data-testid={`task-card-${task.id}`}
+			data-draggable={isLive() ? 'true' : undefined}
+			data-blocked={isBlocked() ? 'true' : undefined}
+			data-testid={`task-card-${props.task.id}`}
 			title={
-				isBlocked
+				isBlocked()
 					? tf('arial_blocked_by', {
-							dependencies: task.dependencies.join(', '),
+							dependencies: props.task.dependencies.join(', '),
 						})
 					: undefined
 			}
-			draggable={isLive}
-			onDragStart={(e) => onDragStart?.(e, task)}
+			draggable={isLive() ? 'true' : 'false'}
+			onDragStart={(e) => props.onDragStart?.(e, props.task)}
 		>
 			<div class='jk-task-card-lane'>
 				{/* Card Header: Priority & Clickable Copy ID */}
 				<div class='jk-task-card-head'>
-					<PriorityBadge priority={task.priority} variant='cell' />
+					<PriorityBadge priority={props.task.priority} variant='cell' />
 					<div class='jk-task-card-head-right'>
-						<button
-							type='button'
-							onClick={handleCopyId}
-							class='jk-copy-id'
-							title={idCopied ? t('copied') : t('arial_click_to_copy_id')}
-							aria-label={tf('arial_copy_task_id', { id: task.id })}
-						>
-							<span class='jk-copy-stack'>
-								<span class='jk-copy-stack-ghost' aria-hidden='true'>
-									{task.id}
-								</span>
-								<span class={idCopied ? 'jk-copy-stack-copied' : ''}>
-									{idCopied ? t('id_copied') : task.id}
-								</span>
-							</span>
-						</button>
+						<CopyIdButton
+							value={props.task.id}
+							copiedText={t('id_copied')}
+							title={t('arial_click_to_copy_id')}
+							copiedTitle={t('copied')}
+							ariaLabel={tf('arial_copy_task_id', { id: props.task.id })}
+							stopPropagation
+						/>
 					</div>
 				</div>
 
 				{/* Clickable Card Body & Flush Hairline Footer */}
 				<button
 					type='button'
-					draggable={isLive}
-					onDragStart={(e) => onDragStart?.(e, task)}
+					draggable={isLive() ? 'true' : 'false'}
+					onDragStart={(e) => props.onDragStart?.(e, props.task)}
 					onClick={handleClick}
 					class='jk-task-card-body'
 					aria-label={tf('arial_open_task', {
-						title: task.title,
-						priority: task.priority,
+						title: props.task.title,
+						priority: props.task.priority,
 					})}
 				>
 					<div class='jk-task-card-main'>
-						<h4 class='jk-task-card-title jk-clamp-2'>{task.title}</h4>
+						<h4 class='jk-task-card-title jk-clamp-2'>{props.task.title}</h4>
 
-						{task.summary && (
-							<p class='jk-task-card-summary jk-clamp-2'>{task.summary}</p>
-						)}
+						<Show when={props.task.summary}>
+							{(summary) => (
+								<p class='jk-task-card-summary jk-clamp-2'>{summary()}</p>
+							)}
+						</Show>
 					</div>
 
-					{hasFooter && (
+					<Show when={hasFooter()}>
 						<div class='jk-task-card-footer'>
 							<div class='jk-task-card-meta'>
-								{criteriaProgress && (
-									<span
-										class='jk-task-card-cell jk-task-card-criteria'
-										title={t('arial_checklist_progress')}
-									>
-										<span class='jk-sr-only'>
-											{t('arial_checklist_progress')}:{' '}
-										</span>
-										<span>{criteriaProgress}</span>
-									</span>
-								)}
-
-								{task.target_at && (
-									<TargetDateBadge
-										targetAt={task.target_at}
-										status={task.status}
-										variant='cell'
-									/>
-								)}
-
-								{task.milestone && (
-									<span
-										class='jk-task-card-cell jk-task-card-milestone'
-										title={tf('arial_milestone_badge', {
-											milestone: task.milestone,
-										})}
-									>
-										<span class='jk-task-card-milestone-text'>
-											{task.milestone}
-										</span>
-									</span>
-								)}
-							</div>
-
-							{task.tags && task.tags.length > 0 && (
-								<div class='jk-task-card-tags'>
-									{task.tags.slice(0, 2).map((tag) => (
-										<TagBadge key={tag} tag={tag} variant='cell' />
-									))}
-									{task.tags.length > 2 && (
-										<span class='jk-task-card-cell jk-task-card-tag-more'>
-											+{task.tags.length - 2}
+								<Show when={criteriaProgress()}>
+									{(progress) => (
+										<span
+											class='jk-task-card-cell jk-task-card-criteria'
+											title={t('arial_checklist_progress')}
+										>
+											<span class='jk-sr-only'>
+												{t('arial_checklist_progress')}:{' '}
+											</span>
+											<span>{progress()}</span>
 										</span>
 									)}
+								</Show>
+
+								<Show when={props.task.target_at}>
+									{(targetAt) => (
+										<TargetDateBadge
+											targetAt={targetAt()}
+											status={props.task.status}
+											variant='cell'
+										/>
+									)}
+								</Show>
+
+								<Show when={props.task.milestone}>
+									{(milestone) => (
+										<span
+											class='jk-task-card-cell jk-task-card-milestone'
+											title={tf('arial_milestone_badge', {
+												milestone: milestone(),
+											})}
+										>
+											<span class='jk-task-card-milestone-text'>
+												{milestone()}
+											</span>
+										</span>
+									)}
+								</Show>
+							</div>
+
+							<Show when={props.task.tags && props.task.tags.length > 0}>
+								<div class='jk-task-card-tags'>
+									<For each={props.task.tags.slice(0, 2)}>
+										{(tag) => <TagBadge tag={tag} variant='cell' />}
+									</For>
+									<Show when={props.task.tags.length > 2}>
+										<span class='jk-task-card-cell jk-task-card-tag-more'>
+											+{props.task.tags.length - 2}
+										</span>
+									</Show>
 								</div>
-							)}
+							</Show>
 						</div>
-					)}
+					</Show>
 				</button>
 			</div>
 		</article>

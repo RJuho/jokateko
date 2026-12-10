@@ -1,92 +1,102 @@
-import { ChevronDown, User, X } from 'lucide-preact'
-import { useEffect, useState } from 'preact/hooks'
+import { ChevronDown, User, X } from '@lucide/solid'
+import { createEffect, createMemo, createSignal, Show } from 'solid-js'
 import type { Column } from '../../schemas/models'
-import { activeColumnDetailId, config } from '../../state/store'
+import {
+	activeColumnDetailId,
+	config,
+	setActiveColumnDetailId,
+} from '../../state/store'
 import { t, tf, tParts } from '../../utils/i18n'
 import { Modal } from '../common/Modal'
 
 export function ColumnDetailModal() {
-	const columnId = activeColumnDetailId.value
-	const liveColumn = columnId
-		? config.value.board.columns.find((c) => c.id === columnId)
-		: undefined
-	const [exitingColumn, setExitingColumn] = useState<Column | null>(null)
+	const liveColumn = createMemo(() => {
+		const id = activeColumnDetailId()
+		return id ? config().board.columns.find((c) => c.id === id) : undefined
+	})
+	const [exitingColumn, setExitingColumn] = createSignal<Column | null>(null)
 
-	useEffect(() => {
-		if (liveColumn) {
-			setExitingColumn(liveColumn)
-		}
-	}, [liveColumn])
+	createEffect(
+		() => liveColumn(),
+		(col) => {
+			if (col) {
+				setExitingColumn(col)
+			}
+		},
+	)
 
-	const displayColumn = liveColumn ?? exitingColumn
-	if (!displayColumn) {
-		return null
-	}
+	const displayColumn = createMemo(() => liveColumn() ?? exitingColumn())
 
 	return (
-		<ColumnDetailDialog
-			column={displayColumn}
-			open={Boolean(liveColumn)}
-			onExited={() => {
-				if (!activeColumnDetailId.value) {
-					setExitingColumn(null)
-				}
-			}}
-		/>
+		<Show when={displayColumn()}>
+			{(col) => (
+				<ColumnDetailDialog
+					column={col()}
+					open={Boolean(liveColumn())}
+					onExited={() => {
+						if (!activeColumnDetailId()) {
+							setExitingColumn(null)
+						}
+					}}
+				/>
+			)}
+		</Show>
 	)
 }
 
-function ColumnDetailDialog({
-	column,
-	open,
-	onExited,
-}: {
+function ColumnDetailDialog(props: {
 	column: Column
 	open: boolean
 	onExited: () => void
 }) {
-	const boardCfg = config.value.board
-	const mcpInstructions = config.value.mcp?.instructions
+	const mcpInstructions = () => config().mcp?.instructions
+
+	const isCreatable = createMemo(() => {
+		const creatableStates = config().board.creatable_states ?? ['backlog']
+		return (
+			creatableStates.length === 0 || creatableStates.includes(props.column.id)
+		)
+	})
+	const isDefaultCreate = createMemo(() => {
+		const defaultCreateState = config().board.default_create_state || 'backlog'
+		return props.column.id === defaultCreateState
+	})
+	const isEditable = createMemo(() => {
+		const editableStates = config().board.editable_states ?? ['backlog']
+		return (
+			editableStates.length === 0 || editableStates.includes(props.column.id)
+		)
+	})
 
 	function closeModal() {
-		activeColumnDetailId.value = null
+		setActiveColumnDetailId(null)
 	}
-
-	const creatableStates = boardCfg.creatable_states ?? ['backlog']
-	const isCreatable =
-		creatableStates.length === 0 || creatableStates.includes(column.id)
-	const defaultCreateState = boardCfg.default_create_state || 'backlog'
-	const isDefaultCreate = column.id === defaultCreateState
-
-	const editableStates = boardCfg.editable_states ?? ['backlog']
-	const isEditable =
-		editableStates.length === 0 || editableStates.includes(column.id)
 
 	return (
 		<Modal
-			open={open}
+			open={props.open}
 			onClose={closeModal}
-			onExited={onExited}
+			onExited={() => props.onExited()}
 			size='sm'
 			mobileSheet
 			testId='column-detail-modal'
-			ariaLabel={tf('arial_column_details', { name: column.name })}
+			ariaLabel={tf('arial_column_details', { name: props.column.name })}
 		>
 			<div class='jk-modal-topbar'>
 				<div class='jk-task-detail-meta-strip no-scrollbar'>
 					<span class='jk-modal-cell' data-testid='column-modal-badge'>
 						<span
 							class='jk-modal-status-dot'
-							style={{ backgroundColor: column.color }}
+							style={{ 'background-color': props.column.color }}
 							aria-hidden='true'
 						/>
-						<span>{column.name}</span>
+						<span>{props.column.name}</span>
 					</span>
 					<span
 						class='jk-modal-cell jk-mono jk-subtle'
 						data-testid='column-modal-id'
 					>
-						{tf('column_status_id', { id: column.id })}
+						{tf('column_status_id', { id: props.column.id })}
 					</span>
 				</div>
 				<button
@@ -106,76 +116,86 @@ function ColumnDetailDialog({
 						{t('column_handled_by')}
 					</h4>
 				</div>
-				{column.handled_by ? (
-					<div
-						class='jk-modal-band jk-modal-handler-band'
-						data-testid='column-modal-handled-by'
-					>
-						<div class='jk-modal-handler-row'>
-							<User
-								class='jk-icon-md jk-muted jk-shrink-0'
-								aria-hidden='true'
-							/>
-							<strong>{column.handled_by}</strong>
-							<span
-								class='jk-badge jk-mono'
-								data-size='xs'
-								data-variant='outline'
-							>
-								{t('column_assigned')}
-							</span>
+				<Show
+					when={props.column.handled_by}
+					fallback={
+						<div
+							class='jk-modal-band jk-modal-handler-band'
+							data-testid='column-modal-handled-by'
+						>
+							<div class='jk-modal-handler-row'>
+								<span
+									class='jk-badge jk-mono'
+									data-size='xs'
+									data-variant='ghost'
+								>
+									{t('column_unassigned')}
+								</span>
+								<span class='jk-muted'>{t('column_unassigned_text')}</span>
+							</div>
 						</div>
-						<p class='jk-muted'>
-							{tParts('column_assigned_text', {
-								handler: <strong>{column.handled_by}</strong>,
-							})}
-						</p>
-					</div>
-				) : (
-					<div
-						class='jk-modal-band jk-modal-handler-band'
-						data-testid='column-modal-handled-by'
-					>
-						<div class='jk-modal-handler-row'>
-							<span
-								class='jk-badge jk-mono'
-								data-size='xs'
-								data-variant='ghost'
-							>
-								{t('column_unassigned')}
-							</span>
-							<span class='jk-muted'>{t('column_unassigned_text')}</span>
+					}
+				>
+					{(handledBy) => (
+						<div
+							class='jk-modal-band jk-modal-handler-band'
+							data-testid='column-modal-handled-by'
+						>
+							<div class='jk-modal-handler-row'>
+								<User
+									class='jk-icon-md jk-muted jk-shrink-0'
+									aria-hidden='true'
+								/>
+								<strong>{handledBy()}</strong>
+								<span
+									class='jk-badge jk-mono'
+									data-size='xs'
+									data-variant='outline'
+								>
+									{t('column_assigned')}
+								</span>
+							</div>
+							<p class='jk-muted'>
+								{tParts('column_assigned_text', {
+									handler: <strong>{handledBy()}</strong>,
+								})}
+							</p>
 						</div>
-					</div>
-				)}
+					)}
+				</Show>
 
 				<div class='jk-task-detail-bar'>
 					<h4 class='jk-section-label jk-task-detail-bar-label'>
 						{t('column_instructions')}
 					</h4>
 				</div>
-				{column.instructions ? (
-					<div
-						class='jk-modal-band'
-						style={{ whiteSpace: 'pre-wrap' }}
-						data-testid='column-modal-instructions'
-					>
-						{column.instructions}
-					</div>
-				) : (
-					<div
-						class='jk-modal-band jk-subtle'
-						style={{ fontStyle: 'italic' }}
-						data-testid='column-modal-instructions'
-					>
-						{tParts('column_no_instructions', {
-							instructions: (
-								<code class='jk-code-inline'>instructions = "..."</code>
-							),
-							section: <code class='jk-code-inline'>[[board.columns]]</code>,
-						})}
-					</div>
-				)}
+				<Show
+					when={props.column.instructions}
+					fallback={
+						<div
+							class='jk-modal-band jk-subtle'
+							style={{ 'font-style': 'italic' }}
+							data-testid='column-modal-instructions'
+						>
+							{tParts('column_no_instructions', {
+								instructions: (
+									<code class='jk-code-inline'>instructions = "..."</code>
+								),
+								section: <code class='jk-code-inline'>[[board.columns]]</code>,
+							})}
+						</div>
+					}
+				>
+					{(instructions) => (
+						<div
+							class='jk-modal-band'
+							style={{ 'white-space': 'pre-wrap' }}
+							data-testid='column-modal-instructions'
+						>
+							{instructions()}
+						</div>
+					)}
+				</Show>
 
 				<div class='jk-task-detail-bar'>
 					<h4 class='jk-section-label jk-task-detail-bar-label'>
@@ -188,15 +208,15 @@ function ColumnDetailDialog({
 						<div class='jk-modal-policy-status'>
 							<span
 								class='jk-dot'
-								data-status={isCreatable ? 'success' : undefined}
+								data-status={isCreatable() ? 'success' : undefined}
 								aria-hidden='true'
 							/>
 							<span class='jk-mono jk-uppercase'>
-								{isCreatable
+								{isCreatable()
 									? t('column_creation_allowed')
 									: t('column_creation_restricted')}
 							</span>
-							{isDefaultCreate && (
+							<Show when={isDefaultCreate()}>
 								<span
 									class='jk-badge jk-mono'
 									data-size='xs'
@@ -204,11 +224,11 @@ function ColumnDetailDialog({
 								>
 									{t('column_creation_default')}
 								</span>
-							)}
+							</Show>
 						</div>
 						<p class='jk-field-hint'>
-							{isCreatable
-								? isDefaultCreate
+							{isCreatable()
+								? isDefaultCreate()
 									? t('column_creation_default_text')
 									: t('column_creation_allowed_text')
 								: t('column_creation_restricted_text')}
@@ -220,31 +240,35 @@ function ColumnDetailDialog({
 						<div class='jk-modal-policy-status'>
 							<span
 								class='jk-dot'
-								data-status={isEditable ? 'info' : 'warning'}
+								data-status={isEditable() ? 'info' : 'warning'}
 								aria-hidden='true'
 							/>
 							<span class='jk-mono jk-uppercase'>
-								{isEditable ? t('column_editable') : t('column_locked')}
+								{isEditable() ? t('column_editable') : t('column_locked')}
 							</span>
 						</div>
 						<p class='jk-field-hint'>
-							{isEditable ? t('column_editable_text') : t('column_locked_text')}
+							{isEditable()
+								? t('column_editable_text')
+								: t('column_locked_text')}
 						</p>
 					</div>
 				</div>
 
-				{mcpInstructions && (
-					<details class='jk-modal-details'>
-						<summary class='jk-modal-details-summary jk-glass-cell jk-section-label'>
-							<span>{t('column_mcp_prompt')}</span>
-							<ChevronDown
-								class='jk-icon-xs jk-modal-details-chevron'
-								aria-hidden='true'
-							/>
-						</summary>
-						<div class='jk-modal-details-content'>{mcpInstructions}</div>
-					</details>
-				)}
+				<Show when={mcpInstructions()}>
+					{(instructions) => (
+						<details class='jk-modal-details'>
+							<summary class='jk-modal-details-summary jk-glass-cell jk-section-label'>
+								<span>{t('column_mcp_prompt')}</span>
+								<ChevronDown
+									class='jk-icon-xs jk-modal-details-chevron'
+									aria-hidden='true'
+								/>
+							</summary>
+							<div class='jk-modal-details-content'>{instructions()}</div>
+						</details>
+					)}
+				</Show>
 			</div>
 
 			<div class='jk-task-detail-footer' data-justify='end'>

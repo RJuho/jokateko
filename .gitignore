@@ -62,6 +62,7 @@ lighthouse-report/
 .claude/agents/
 .claude/skills/
 /.mcp.json
+web/.agents/
 
 # Claude local
 .claude/*.local.*

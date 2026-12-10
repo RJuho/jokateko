@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks'
+import { Match, onSettled, Switch } from 'solid-js'
 import { KanbanBoard } from './components/board/KanbanBoard'
 import { MilestoneCards } from './components/board/MilestoneCards'
 import { CalendarView } from './components/calendar/CalendarView'
@@ -20,15 +20,13 @@ import {
 	fetchLiveBoard,
 	fetchLiveEntities,
 	initFromSnapshot,
-	mode,
-	validationWarnings,
+	setMode,
+	setValidationWarnings,
 } from './state/store'
 import { initReededGlassEngine } from './utils/reededGlass'
 
 export function App() {
-	const currentTab = activeTab.value
-
-	useEffect(() => {
+	onSettled(() => {
 		const cleanupGlass = initReededGlassEngine()
 		const cleanupRouter = initRouter()
 		const res = bootstrap()
@@ -36,17 +34,17 @@ export function App() {
 			if (res.snapshot) {
 				initFromSnapshot(res.snapshot, res.warnings, 'client')
 			} else if (res.warnings.length > 0) {
-				validationWarnings.value = res.warnings
+				setValidationWarnings(res.warnings)
 			}
 		} else if (res.mode === 'static') {
 			if (res.snapshot) {
 				initFromSnapshot(res.snapshot, res.warnings, 'static')
 			} else {
-				mode.value = 'static'
-				validationWarnings.value = res.warnings
+				setMode('static')
+				setValidationWarnings(res.warnings)
 			}
 		} else if (res.mode === 'live') {
-			mode.value = 'live'
+			setMode('live')
 			fetchLiveBoard()
 			fetchLiveEntities()
 			startSSE()
@@ -57,7 +55,7 @@ export function App() {
 			cleanupRouter()
 			stopSSE()
 		}
-	}, [])
+	})
 
 	return (
 		<div class='jk-shell'>
@@ -70,35 +68,37 @@ export function App() {
 					<ValidationBanner />
 				</div>
 
-				{currentTab === 'board' && (
-					<div class='jk-shell-main'>
-						<div class='jk-shrink-0'>
-							<MilestoneCards />
+				<Switch>
+					<Match when={activeTab() === 'board'}>
+						<div class='jk-shell-main'>
+							<div class='jk-shrink-0'>
+								<MilestoneCards />
+							</div>
+							<div class='jk-shrink-0'>
+								<FilterBar showTaskCount={false} />
+							</div>
+							<KanbanBoard />
 						</div>
-						<div class='jk-shrink-0'>
-							<FilterBar showTaskCount={false} />
+					</Match>
+
+					<Match when={activeTab() === 'calendar'}>
+						<div class='jk-shell-main'>
+							<CalendarView />
 						</div>
-						<KanbanBoard />
-					</div>
-				)}
+					</Match>
 
-				{currentTab === 'calendar' && (
-					<div class='jk-shell-main'>
-						<CalendarView />
-					</div>
-				)}
+					<Match when={activeTab() === 'strategies'}>
+						<div class='jk-shell-scroll'>
+							<StrategiesView />
+						</div>
+					</Match>
 
-				{currentTab === 'strategies' && (
-					<div class='jk-shell-scroll'>
-						<StrategiesView />
-					</div>
-				)}
-
-				{currentTab === 'glossary' && (
-					<div class='jk-shell-scroll'>
-						<GlossaryView />
-					</div>
-				)}
+					<Match when={activeTab() === 'glossary'}>
+						<div class='jk-shell-scroll'>
+							<GlossaryView />
+						</div>
+					</Match>
+				</Switch>
 			</div>
 
 			{/* Interactive Modals */}

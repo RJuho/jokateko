@@ -1,20 +1,22 @@
-import { Maximize2, Minimize2, X } from 'lucide-preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { useMermaidDiagrams } from '../../hooks/useMermaidDiagrams'
+import { Maximize2, Minimize2, X } from '@lucide/solid'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { navigateTo, navigateToCalendar } from '../../router'
 import type { Task } from '../../schemas/models'
 import {
 	activeTab,
 	activeTaskDetailId,
-	activeTaskEditId,
 	config,
 	filters,
 	mode,
 	removeTask,
+	setActiveTaskDetailId,
+	setActiveTaskEditId,
 	tasks,
 	upsertTask,
 } from '../../state/store'
-import { copyToClipboard } from '../../utils/clipboard'
+import { isDarkTheme } from '../../state/theme'
+import { CopyIdButton } from '../../ui/CopyButton'
+import { MarkdownContent } from '../../ui/MarkdownContent'
 import { countCriteria, setCriterionChecked } from '../../utils/criteria'
 import { formatBrowserDateTime } from '../../utils/date'
 import { t, tf, uiLocale } from '../../utils/i18n'
@@ -31,57 +33,91 @@ function withLocalBody(task: Task, body: string): Task {
 }
 
 export function TaskDetailModal() {
-	const taskId = activeTaskDetailId.value
-	const liveTask = taskId ? tasks.value.find((t) => t.id === taskId) : undefined
-	const [exitingTask, setExitingTask] = useState<Task | null>(null)
+	const liveTask = createMemo(() => {
+		const id = activeTaskDetailId()
+		return id ? tasks().find((item) => item.id === id) : undefined
+	})
+	const [exitingTask, setExitingTask] = createSignal<Task | null>(null)
 
-	useEffect(() => {
-		if (liveTask) {
-			setExitingTask(liveTask)
-		}
-	}, [liveTask])
+	createEffect(
+		() => liveTask(),
+		(task) => {
+			if (task) {
+				setExitingTask(task)
+			}
+		},
+	)
 
-	const displayTask = liveTask ?? exitingTask
-	if (!displayTask) {
-		return null
-	}
+	const displayTask = createMemo(() => liveTask() ?? exitingTask())
 
 	return (
-		<TaskDetailDialog
-			task={displayTask}
-			open={Boolean(liveTask)}
-			onExited={() => {
-				if (!activeTaskDetailId.value) {
-					setExitingTask(null)
-				}
-			}}
-		/>
+		<Show when={displayTask()}>
+			{(task) => (
+				<TaskDetailDialog
+					task={task()}
+					open={Boolean(liveTask())}
+					onExited={() => {
+						if (!activeTaskDetailId()) {
+							setExitingTask(null)
+						}
+					}}
+				/>
+			)}
+		</Show>
 	)
 }
 
-function TaskDetailDialog({
-	task,
-	open,
-	onExited,
-}: {
+function TaskDetailDialog(props: {
 	task: Task
 	open: boolean
 	onExited: () => void
 }) {
-	const isLive = mode.value === 'live'
-	const cols = config.value.board.columns
-	const locale = uiLocale()
-	const [isDeleting, setIsDeleting] = useState(false)
-	const [idCopied, setIdCopied] = useState(false)
-	const bodyRef = useRef<HTMLDivElement>(null)
+	const isLive = () => mode() === 'live'
+	const locale = createMemo(() => uiLocale())
+
+	const currentColumn = createMemo(() =>
+		config().board.columns.find((c) => c.id === props.task.status),
+	)
+	const columnColor = () => currentColumn()?.color || '#94a3b8'
+	const isEditable = createMemo(() => {
+		const editableStates = config().board?.editable_states || ['backlog']
+		return editableStates.includes(props.task.status)
+	})
+
+	const [isDeleting, setIsDeleting] = createSignal(false)
+	const [isEditingBody, setIsEditingBody] = createSignal(false)
+	const [editedBody, setEditedBody] = createSignal('')
+	const [isSavingBody, setIsSavingBody] = createSignal(false)
+	const [saveBodyError, setSaveBodyError] = createSignal<string | null>(null)
+
+	const [noteInput, setNoteInput] = createSignal('')
+	const [isAddingNote, setIsAddingNote] = createSignal(false)
+	const [addNoteError, setAddNoteError] = createSignal<string | null>(null)
+	const [isMaximized, setIsMaximized] = createSignal(false)
+
+	let lastTaskKey = ''
+	createEffect(
+		() => [props.task.id, props.task.status, props.task.body || ''] as const,
+		([id, status, body]) => {
+			const key = `${id}\0${status}`
+			if (key === lastTaskKey) return
+			lastTaskKey = key
+			setEditedBody(body)
+			setIsEditingBody(false)
+			setSaveBodyError(null)
+			setNoteInput('')
+			setAddNoteError(null)
+			setIsDeleting(false)
+		},
+	)
 
 	function closeModal() {
-		activeTaskDetailId.value = null
-		if (activeTab.value === 'calendar') {
+		setActiveTaskDetailId(null)
+		if (activeTab() === 'calendar') {
 			navigateToCalendar()
 			return
 		}
-		const activeMilestone = filters.value.selectedMilestone
+		const activeMilestone = filters().selectedMilestone
 		if (activeMilestone) {
 			navigateTo(`milestone/${activeMilestone}`)
 		} else {
@@ -89,44 +125,21 @@ function TaskDetailDialog({
 		}
 	}
 
-	const currentColumn = cols.find((c) => c.id === task.status)
-	const columnColor = currentColumn?.color || '#94a3b8'
-	const editableStates = config.value.board?.editable_states || ['backlog']
-	const isEditable = editableStates.includes(task.status)
-
-	const [isEditingBody, setIsEditingBody] = useState(false)
-	const [editedBody, setEditedBody] = useState(task.body || '')
-	const [isSavingBody, setIsSavingBody] = useState(false)
-	const [saveBodyError, setSaveBodyError] = useState<string | null>(null)
-
-	const [noteInput, setNoteInput] = useState('')
-	const [isAddingNote, setIsAddingNote] = useState(false)
-	const [addNoteError, setAddNoteError] = useState<string | null>(null)
-	const [isMaximized, setIsMaximized] = useState(false)
-
-	useEffect(() => {
-		setEditedBody(task.body || '')
-		setIsEditingBody(false)
-		setSaveBodyError(null)
-		setNoteInput('')
-		setAddNoteError(null)
-		setIdCopied(false)
-		setIsDeleting(false)
-	}, [task.id, task.status])
-
 	async function handleSaveBody() {
 		setIsSavingBody(true)
 		setSaveBodyError(null)
 
+		const task = props.task
+		const draft = editedBody()
 		const previousTask = task
-		upsertTask(withLocalBody(task, editedBody))
+		upsertTask(withLocalBody(task, draft))
 
-		if (isLive) {
+		if (isLive()) {
 			try {
 				const res = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
 					method: 'PUT',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ body: editedBody }),
+					body: JSON.stringify({ body: draft }),
 				})
 				if (!res.ok) {
 					const data = await res.json().catch(() => ({}))
@@ -148,18 +161,20 @@ function TaskDetailDialog({
 	}
 
 	async function handleAddNote() {
-		if (!noteInput.trim()) return
+		const trimmed = noteInput().trim()
+		if (!trimmed) return
 		setIsAddingNote(true)
 		setAddNoteError(null)
 
-		if (isLive) {
+		const task = props.task
+		if (isLive()) {
 			try {
 				const res = await fetch(
 					`/api/tasks/${encodeURIComponent(task.id)}/notes`,
 					{
 						method: 'POST',
 						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify({ note: noteInput.trim() }),
+						body: JSON.stringify({ note: trimmed }),
 					},
 				)
 				if (!res.ok) {
@@ -179,7 +194,7 @@ function TaskDetailDialog({
 				.toISOString()
 				.replace('T', ' ')
 				.substring(0, 16)} UTC`
-			const noteBlock = `### [${now}]\n\n${noteInput.trim()}\n`
+			const noteBlock = `### [${now}]\n\n${trimmed}\n`
 			let newBody = task.body || ''
 			if (newBody.toLowerCase().includes('## notes')) {
 				newBody = `${newBody.trimEnd()}\n\n${noteBlock}`
@@ -193,23 +208,17 @@ function TaskDetailDialog({
 	}
 
 	function openEditModal() {
-		activeTaskEditId.value = task.id
-		activeTaskDetailId.value = null
-	}
-
-	async function handleCopyId() {
-		if (await copyToClipboard(task.id)) {
-			setIdCopied(true)
-			setTimeout(() => setIdCopied(false), 1500)
-		}
+		setActiveTaskEditId(props.task.id)
+		setActiveTaskDetailId(null)
 	}
 
 	async function handleDelete() {
+		const task = props.task
 		if (!confirm(tf('task_confirm_delete', { title: task.title }))) {
 			return
 		}
 		setIsDeleting(true)
-		if (!isLive) {
+		if (!isLive()) {
 			removeTask(task.id)
 			closeModal()
 			setIsDeleting(false)
@@ -238,6 +247,7 @@ function TaskDetailDialog({
 	}
 
 	async function toggleCheckbox(checkboxIndex: number, newChecked: boolean) {
+		const task = props.task
 		const newBody = setCriterionChecked(
 			task.body || '',
 			checkboxIndex,
@@ -249,7 +259,7 @@ function TaskDetailDialog({
 		const previousTask = task
 		upsertTask({ ...task, body: newBody, ...countCriteria(newBody) })
 
-		if (isLive) {
+		if (isLive()) {
 			try {
 				const res = await fetch(`/api/tasks/${encodeURIComponent(task.id)}`, {
 					method: 'PUT',
@@ -268,49 +278,44 @@ function TaskDetailDialog({
 		}
 	}
 
-	useEffect(() => {
-		const el = bodyRef.current
-		if (!el) return
+	function handleProseClick(e: MouseEvent) {
+		const target = e.target as HTMLElement | null
+		if (!target) return
+		const cb = target.closest(
+			'input[type="checkbox"]',
+		) as HTMLInputElement | null
+		if (!cb) return
 
-		const handleClick = (e: MouseEvent) => {
-			const target = e.target as HTMLElement | null
-			if (!target) return
-			const cb = target.closest(
-				'input[type="checkbox"]',
-			) as HTMLInputElement | null
-			if (!cb) return
+		const idxStr = cb.getAttribute('data-checkbox-index')
+		if (!idxStr) return
 
-			const idxStr = cb.getAttribute('data-checkbox-index')
-			if (!idxStr) return
-
-			const idx = parseInt(idxStr, 10)
-			if (idx > 0) {
-				if (!isLive) {
-					e.preventDefault()
-					return
-				}
-				toggleCheckbox(idx, cb.checked)
+		const idx = parseInt(idxStr, 10)
+		if (idx > 0) {
+			if (!isLive()) {
+				e.preventDefault()
+				return
 			}
+			void toggleCheckbox(idx, cb.checked)
 		}
+	}
 
-		el.addEventListener('click', handleClick)
-		return () => el.removeEventListener('click', handleClick)
-	}, [isLive, task.id, task.body])
-
-	// Render Mermaid diagrams within task body and re-render on theme change
-	useMermaidDiagrams(bodyRef, [task.id, task.body_html, isEditingBody])
+	const hasBodyContent = createMemo(
+		() =>
+			Boolean(props.task.body_html)
+			|| Boolean(props.task.body && props.task.body.trim() !== ''),
+	)
 
 	return (
 		<Modal
-			open={open}
+			open={props.open}
 			onClose={closeModal}
-			onExited={onExited}
+			onExited={() => props.onExited()}
 			size='md'
-			maximized={isMaximized}
+			maximized={isMaximized()}
 			mobileSheet
 			testId='task-detail-modal'
 			boxTestId='task-detail-dialog-box'
-			ariaLabel={tf('arial_task_details', { title: task.title })}
+			ariaLabel={tf('arial_task_details', { title: props.task.title })}
 		>
 			{/* Row 1: Flush Swiss metadata grid strip & window controls */}
 			<div class='jk-task-detail-topbar'>
@@ -318,97 +323,102 @@ function TaskDetailDialog({
 					<span
 						class='jk-modal-cell jk-modal-status-cell'
 						title={tf('task_column_badge', {
-							column: currentColumn?.name || task.status,
+							column: currentColumn()?.name || props.task.status,
 						})}
 					>
 						<span
 							class='jk-modal-status-dot'
-							style={{ backgroundColor: columnColor }}
+							style={{ 'background-color': columnColor() }}
 							aria-hidden='true'
 						/>
-						<span>{currentColumn?.name || task.status}</span>
+						<span>{currentColumn()?.name || props.task.status}</span>
 					</span>
 
 					<PriorityBadge
-						priority={task.priority}
+						priority={props.task.priority}
 						variant='cell'
 						className='jk-modal-cell'
 					/>
 
-					{task.total_criteria !== undefined && task.total_criteria > 0 && (
+					<Show
+						when={
+							props.task.total_criteria !== undefined
+							&& props.task.total_criteria > 0
+						}
+					>
 						<span
 							class='jk-modal-cell jk-mono'
 							title={t('arial_criteria_progress')}
 						>
 							{tf('task_criteria_done', {
-								completed: task.completed_criteria ?? 0,
-								total: task.total_criteria,
+								completed: props.task.completed_criteria ?? 0,
+								total: props.task.total_criteria ?? 0,
 							})}
 						</span>
-					)}
+					</Show>
 
-					{task.milestone && (
-						<button
-							type='button'
-							onClick={() => navigateTo(`milestone/${task.milestone}`)}
-							class='jk-modal-cell jk-modal-cell-btn jk-glass-cell'
-							title={tf('arial_filter_by_milestone', {
-								milestone: task.milestone,
-							})}
-							aria-label={tf('arial_go_to_milestone', {
-								milestone: task.milestone,
-							})}
-							data-testid='task-modal-milestone-badge'
-						>
-							{task.milestone}
-						</button>
-					)}
+					<Show when={props.task.milestone}>
+						{(milestone) => (
+							<button
+								type='button'
+								onClick={() => navigateTo(`milestone/${milestone()}`)}
+								class='jk-modal-cell jk-modal-cell-btn jk-glass-cell'
+								title={tf('arial_filter_by_milestone', {
+									milestone: milestone(),
+								})}
+								aria-label={tf('arial_go_to_milestone', {
+									milestone: milestone(),
+								})}
+								data-testid='task-modal-milestone-badge'
+							>
+								{milestone()}
+							</button>
+						)}
+					</Show>
 
-					{task.target_at && (
-						<TargetDateBadge
-							targetAt={task.target_at}
-							status={task.status}
-							variant='cell'
-							className='jk-modal-cell'
-						/>
-					)}
+					<Show when={props.task.target_at}>
+						{(targetAt) => (
+							<TargetDateBadge
+								targetAt={targetAt()}
+								status={props.task.status}
+								variant='cell'
+								className='jk-modal-cell'
+							/>
+						)}
+					</Show>
 				</div>
 
-				<button
-					type='button'
-					onClick={handleCopyId}
-					class='jk-copy-id jk-task-detail-copy'
-					title={idCopied ? t('arial_id_copied') : t('arial_click_to_copy_id')}
-					aria-label={tf('arial_copy_task_id', { id: task.id })}
-				>
-					<span class='jk-copy-stack'>
-						<span class='jk-copy-stack-ghost' aria-hidden='true'>
-							{task.id}
-						</span>
-						<span class={idCopied ? 'jk-copy-stack-copied' : ''}>
-							{idCopied ? t('id_copied') : task.id}
-						</span>
-					</span>
-				</button>
+				<CopyIdButton
+					value={props.task.id}
+					copiedText={t('id_copied')}
+					title={t('arial_click_to_copy_id')}
+					copiedTitle={t('arial_id_copied')}
+					ariaLabel={tf('arial_copy_task_id', { id: props.task.id })}
+					className='jk-task-detail-copy'
+					resetKey={`${props.task.id}\0${props.task.status}`}
+				/>
 
 				<div class='jk-task-detail-controls'>
 					<button
 						type='button'
-						onClick={() => setIsMaximized(!isMaximized)}
+						onClick={() => setIsMaximized((prev) => !prev)}
 						class='jk-modal-win-btn jk-modal-maximize-btn jk-glass-cell'
 						title={
-							isMaximized ? t('arial_restore_size') : t('arial_expand_modal')
+							isMaximized() ? t('arial_restore_size') : t('arial_expand_modal')
 						}
 						aria-label={
-							isMaximized ? t('arial_restore_size') : t('arial_maximize_modal')
+							isMaximized()
+								? t('arial_restore_size')
+								: t('arial_maximize_modal')
 						}
 						data-testid='task-modal-maximize-btn'
 					>
-						{isMaximized ? (
+						<Show
+							when={isMaximized()}
+							fallback={<Maximize2 class='jk-icon-md' aria-hidden='true' />}
+						>
 							<Minimize2 class='jk-icon-md' aria-hidden='true' />
-						) : (
-							<Maximize2 class='jk-icon-md' aria-hidden='true' />
-						)}
+						</Show>
 					</button>
 
 					<button
@@ -425,101 +435,133 @@ function TaskDetailDialog({
 
 			{/* Row 2: Clean canvas title band */}
 			<div class='jk-task-detail-titlebar'>
-				<h2 class='jk-dialog-title'>{task.title}</h2>
+				<h2 class='jk-dialog-title'>{props.task.title}</h2>
 			</div>
 
 			{/* Row 3: Flush lowercase tags strip */}
-			{task.tags && task.tags.length > 0 && (
+			<Show when={props.task.tags && props.task.tags.length > 0}>
 				<div class='jk-task-detail-tags no-scrollbar'>
-					{task.tags.map((tag) => (
-						<TagBadge
-							key={tag}
-							tag={tag}
-							variant='cell'
-							className='jk-modal-tag-cell'
-						/>
-					))}
+					<For each={props.task.tags}>
+						{(tag) => (
+							<TagBadge
+								tag={tag}
+								variant='cell'
+								className='jk-modal-tag-cell'
+							/>
+						)}
+					</For>
 				</div>
-			)}
+			</Show>
 
 			{/* Scrollable Body with edge-to-edge horizontal dividers */}
 			<div class='jk-dialog-body jk-task-detail-body'>
-				{task.summary && (
-					<div class='jk-task-detail-section'>
-						<p class='jk-muted'>{task.summary}</p>
-					</div>
-				)}
+				<Show when={props.task.summary}>
+					{(summary) => (
+						<div class='jk-task-detail-section'>
+							<p class='jk-muted'>{summary()}</p>
+						</div>
+					)}
+				</Show>
 
-				{(task.created_at || task.changed_at || task.target_at) && (
+				<Show
+					when={
+						props.task.created_at
+						|| props.task.changed_at
+						|| props.task.target_at
+					}
+				>
 					<div class='jk-task-detail-timestamps' data-testid='task-timestamps'>
-						{task.created_at && (
-							<span class='jk-modal-ts-cell' data-testid='task-created-at'>
-								{t('task_created_label')}{' '}
-								<span class='jk-mono jk-muted'>
-									{formatBrowserDateTime(task.created_at, locale)}
+						<Show when={props.task.created_at}>
+							{(createdAt) => (
+								<span class='jk-modal-ts-cell' data-testid='task-created-at'>
+									{t('task_created_label')}{' '}
+									<span class='jk-mono jk-muted'>
+										{formatBrowserDateTime(createdAt(), locale())}
+									</span>
 								</span>
-							</span>
-						)}
-						{task.changed_at && (
-							<span class='jk-modal-ts-cell' data-testid='task-changed-at'>
-								{t('task_updated_label')}{' '}
-								<span class='jk-mono jk-muted'>
-									{formatBrowserDateTime(task.changed_at, locale)}
+							)}
+						</Show>
+						<Show when={props.task.changed_at}>
+							{(changedAt) => (
+								<span class='jk-modal-ts-cell' data-testid='task-changed-at'>
+									{t('task_updated_label')}{' '}
+									<span class='jk-mono jk-muted'>
+										{formatBrowserDateTime(changedAt(), locale())}
+									</span>
 								</span>
-							</span>
-						)}
-						{task.target_at && (
-							<span class='jk-modal-ts-cell' data-testid='task-target-at'>
-								{t('task_target_label')}{' '}
-								<span class='jk-mono jk-muted'>
-									{formatBrowserDateTime(task.target_at, locale)}
+							)}
+						</Show>
+						<Show when={props.task.target_at}>
+							{(targetAt) => (
+								<span class='jk-modal-ts-cell' data-testid='task-target-at'>
+									{t('task_target_label')}{' '}
+									<span class='jk-mono jk-muted'>
+										{formatBrowserDateTime(targetAt(), locale())}
+									</span>
 								</span>
-							</span>
-						)}
+							)}
+						</Show>
 					</div>
-				)}
+				</Show>
 
 				<div class='jk-task-detail-bar'>
 					<span class='jk-section-label jk-task-detail-bar-label'>
 						{t('task_specification')}
 					</span>
-					{isEditable && (
+					<Show when={isEditable()}>
 						<button
 							type='button'
 							onClick={() => {
-								if (isEditingBody) {
-									setEditedBody(task.body || '')
-								}
-								setIsEditingBody(!isEditingBody)
+								setEditedBody(props.task.body || '')
+								setIsEditingBody((prev) => !prev)
 								setSaveBodyError(null)
 							}}
 							class='jk-modal-bar-btn jk-glass-cell'
 							aria-label={
-								isEditingBody
+								isEditingBody()
 									? t('arial_cancel_edit_spec')
 									: t('arial_edit_spec')
 							}
 						>
-							{isEditingBody ? t('cancel') : t('task_edit_spec')}
+							{isEditingBody() ? t('cancel') : t('task_edit_spec')}
 						</button>
-					)}
+					</Show>
 				</div>
 
 				<div class='jk-task-detail-prose-wrap'>
-					{isEditable && isEditingBody ? (
+					<Show
+						when={isEditable() && isEditingBody()}
+						fallback={
+							<Show
+								when={hasBodyContent()}
+								fallback={
+									<p class='jk-subtle' style={{ 'font-style': 'italic' }}>
+										{t('task_no_body')}
+									</p>
+								}
+							>
+								<MarkdownContent
+									html={props.task.body_html}
+									fallbackText={props.task.body}
+									isDark={isDarkTheme()}
+									onClick={handleProseClick}
+								/>
+							</Show>
+						}
+					>
 						<div class='jk-flex-col jk-gap-2'>
-							{saveBodyError && (
-								<div class='jk-alert' data-variant='danger' role='alert'>
-									<span>{saveBodyError}</span>
-								</div>
-							)}
+							<Show when={saveBodyError()}>
+								{(err) => (
+									<div class='jk-alert' data-variant='danger' role='alert'>
+										<span>{err()}</span>
+									</div>
+								)}
+							</Show>
 							<textarea
 								id='task-body-editor'
 								name='body'
-								value={editedBody}
-								onInput={(e) =>
-									setEditedBody((e.target as HTMLTextAreaElement).value)
-								}
+								value={editedBody()}
+								onInput={(e) => setEditedBody(e.currentTarget.value)}
 								rows={8}
 								class='jk-textarea jk-mono'
 								placeholder={t('task_spec_placeholder')}
@@ -528,12 +570,12 @@ function TaskDetailDialog({
 							/>
 							<div
 								class='jk-flex jk-gap-2'
-								style={{ justifyContent: 'flex-end' }}
+								style={{ 'justify-content': 'flex-end' }}
 							>
 								<button
 									type='button'
 									onClick={() => {
-										setEditedBody(task.body || '')
+										setEditedBody(props.task.body || '')
 										setIsEditingBody(false)
 										setSaveBodyError(null)
 									}}
@@ -546,134 +588,122 @@ function TaskDetailDialog({
 								<button
 									type='button'
 									onClick={handleSaveBody}
-									disabled={isSavingBody}
+									disabled={isSavingBody()}
 									class='jk-btn'
 									data-variant='primary'
 									data-size='xs'
 									data-testid='save-body-button'
 								>
-									{isSavingBody ? t('saving') : t('task_save_spec')}
+									{isSavingBody() ? t('saving') : t('task_save_spec')}
 								</button>
 							</div>
 						</div>
-					) : task.body_html ? (
-						<div
-							ref={bodyRef}
-							class='prose prose-sm'
-							dangerouslySetInnerHTML={{ __html: task.body_html }}
-						/>
-					) : task.body && task.body.trim() !== '' ? (
-						<div ref={bodyRef} class='prose prose-sm'>
-							<p style={{ whiteSpace: 'pre-wrap' }}>{task.body}</p>
-						</div>
-					) : (
-						<p class='jk-subtle' style={{ fontStyle: 'italic' }}>
-							{t('task_no_body')}
-						</p>
-					)}
+					</Show>
 				</div>
 
-				{!isEditable && (
+				<Show when={!isEditable()}>
 					<div class='jk-task-detail-note' data-testid='add-note-section'>
 						<div class='jk-flex jk-items-center jk-justify-between jk-gap-2 jk-wrap'>
 							<span class='jk-section-label'>{t('task_add_note')}</span>
 							<span class='jk-field-hint'>{t('task_note_hint')}</span>
 						</div>
-						{addNoteError && (
-							<div class='jk-alert' data-variant='danger' role='alert'>
-								<span>{addNoteError}</span>
-							</div>
-						)}
+						<Show when={addNoteError()}>
+							{(err) => (
+								<div class='jk-alert' data-variant='danger' role='alert'>
+									<span>{err()}</span>
+								</div>
+							)}
+						</Show>
 						<textarea
 							id='task-note-input'
 							name='note'
-							value={noteInput}
-							onInput={(e) =>
-								setNoteInput((e.target as HTMLTextAreaElement).value)
-							}
+							value={noteInput()}
+							onInput={(e) => setNoteInput(e.currentTarget.value)}
 							rows={3}
 							class='jk-textarea jk-mono'
 							placeholder={t('task_note_placeholder')}
 							data-testid='add-note-input'
 							aria-label={t('arial_add_note_input')}
 						/>
-						<div class='jk-flex' style={{ justifyContent: 'flex-end' }}>
+						<div class='jk-flex' style={{ 'justify-content': 'flex-end' }}>
 							<button
 								type='button'
 								onClick={handleAddNote}
-								disabled={isAddingNote || !noteInput.trim()}
+								disabled={isAddingNote() || !noteInput().trim()}
 								class='jk-btn'
 								data-variant='primary'
 								data-size='xs'
 								data-testid='add-note-button'
 							>
-								{isAddingNote ? t('task_adding_note') : t('task_add_note')}
+								{isAddingNote() ? t('task_adding_note') : t('task_add_note')}
 							</button>
 						</div>
 					</div>
-				)}
+				</Show>
 
-				{task.dependencies && task.dependencies.length > 0 && (
+				<Show
+					when={props.task.dependencies && props.task.dependencies.length > 0}
+				>
 					<div class='jk-task-detail-deps'>
 						<div class='jk-task-detail-bar jk-task-detail-bar-top'>
 							<h3 class='jk-section-label jk-task-detail-bar-label'>
 								{tf('task_dependencies_count', {
-									count: task.dependencies.length,
+									count: props.task.dependencies.length,
 								})}
 							</h3>
 						</div>
 						<ul class='jk-dep-list'>
-							{task.dependencies.map((depId) => {
-								const dep = tasks.value.find((t) => t.id === depId)
-								const isDone = isDoneStatus(dep?.status)
-								return (
-									<li key={depId} class='jk-dep-item'>
-										<div class='jk-dep-dot-cell'>
-											<span
-												class='jk-dot'
-												data-status={isDone ? 'success' : 'warning'}
-												aria-hidden='true'
-											/>
-										</div>
-										<button
-											type='button'
-											onClick={() => {
-												activeTaskDetailId.value = depId
-											}}
-											class='jk-dep-title-btn jk-glass-cell'
-											aria-label={tf('arial_open_dependency', {
-												title: dep?.title || depId,
-											})}
-										>
-											<span class='jk-truncate'>{dep ? dep.title : depId}</span>
-										</button>
-										<span class='jk-dep-status-cell'>
-											{dep ? dep.status : t('task_dependency_missing')}
-										</span>
-									</li>
-								)
-							})}
+							<For each={props.task.dependencies}>
+								{(depId) => {
+									const dep = createMemo(() =>
+										tasks().find((item) => item.id === depId),
+									)
+									const isDone = () => isDoneStatus(dep()?.status)
+									return (
+										<li class='jk-dep-item'>
+											<div class='jk-dep-dot-cell'>
+												<span
+													class='jk-dot'
+													data-status={isDone() ? 'success' : 'warning'}
+													aria-hidden='true'
+												/>
+											</div>
+											<button
+												type='button'
+												onClick={() => setActiveTaskDetailId(depId)}
+												class='jk-dep-title-btn jk-glass-cell'
+												aria-label={tf('arial_open_dependency', {
+													title: dep()?.title || depId,
+												})}
+											>
+												<span class='jk-truncate'>
+													{dep() ? dep()?.title : depId}
+												</span>
+											</button>
+											<span class='jk-dep-status-cell'>
+												{dep() ? dep()?.status : t('task_dependency_missing')}
+											</span>
+										</li>
+									)
+								}}
+							</For>
 						</ul>
 					</div>
-				)}
+				</Show>
 			</div>
 
-			{isLive && (
+			<Show when={isLive()}>
 				<div class='jk-task-detail-footer'>
 					<button
 						type='button'
 						onClick={handleDelete}
-						disabled={isDeleting}
+						disabled={isDeleting()}
 						class='jk-modal-footer-btn jk-modal-footer-danger jk-glass-cell'
 						data-glass-color='var(--status-danger)'
-						style={
-							{
-								'--glass-color': 'var(--status-danger)',
-							} as Record<string, string>
-						}
+						style={{ '--glass-color': 'var(--status-danger)' }}
 						aria-label={t('arial_delete_task')}
 					>
-						{isDeleting ? t('task_deleting') : t('task_delete')}
+						{isDeleting() ? t('task_deleting') : t('task_delete')}
 					</button>
 
 					<button
@@ -686,7 +716,7 @@ function TaskDetailDialog({
 						{t('task_edit')}
 					</button>
 				</div>
-			)}
+			</Show>
 		</Modal>
 	)
 }

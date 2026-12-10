@@ -6,7 +6,6 @@ import {
 	TaskSchema,
 } from '../schemas/models'
 import {
-	connectionStatus,
 	fetchLiveBoard,
 	fetchLiveEntities,
 	fetchLiveMilestones,
@@ -14,6 +13,7 @@ import {
 	removeMilestone,
 	removeStrategy,
 	removeTask,
+	setConnectionStatus,
 	upsertGlossaryTerm,
 	upsertMilestone,
 	upsertStrategy,
@@ -41,7 +41,7 @@ export function startSSE(endpoint = '/api/events'): void {
 	}
 
 	isExplicitlyClosed = false
-	connectionStatus.value = 'connecting'
+	setConnectionStatus('connecting')
 
 	try {
 		eventSource = new EventSource(endpoint)
@@ -52,7 +52,7 @@ export function startSSE(endpoint = '/api/events'): void {
 	}
 
 	eventSource.onopen = () => {
-		connectionStatus.value = 'connected'
+		setConnectionStatus('connected')
 		reconnectDelay = 1000
 		// Re-sync on every open, including the first: the server registers the
 		// subscriber before the stream opens, so this snapshot plus the events
@@ -65,7 +65,7 @@ export function startSSE(endpoint = '/api/events'): void {
 		if (isExplicitlyClosed) {
 			return
 		}
-		connectionStatus.value = 'disconnected'
+		setConnectionStatus('disconnected')
 		stopSSE(false)
 		scheduleReconnect(endpoint)
 	}
@@ -165,7 +165,7 @@ export function startSSE(endpoint = '/api/events'): void {
 
 	// Heartbeat
 	eventSource.addEventListener('ping', () => {
-		connectionStatus.value = 'connected'
+		setConnectionStatus('connected')
 	})
 }
 
@@ -180,7 +180,7 @@ export function stopSSE(explicit = true): void {
 			clearTimeout(milestoneRefreshTimer)
 			milestoneRefreshTimer = null
 		}
-		connectionStatus.value = 'disconnected'
+		setConnectionStatus('disconnected')
 	}
 
 	if (eventSource) {

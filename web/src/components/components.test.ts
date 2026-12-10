@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { flush } from 'solid-js'
 import * as v from 'valibot'
 import { sampleSnapshot } from '../fixtures/sampleData'
 import { SnapshotSchema } from '../schemas/models'
@@ -12,6 +13,7 @@ import {
 	milestones,
 	mode,
 	resetFilters,
+	setActiveStrategyId,
 	setMilestoneFilter,
 	setSearchQuery,
 	strategies,
@@ -36,14 +38,15 @@ describe('Sample Data & Component Logic Verification', () => {
 
 	it('initializes store with sampleSnapshot and partitions tasks into Kanban columns', () => {
 		initFromSnapshot(sampleSnapshot)
+		flush()
 
-		assert.equal(mode.value, 'static')
-		assert.equal(config.value.project.name, 'Jokateko Kanban')
-		assert.ok(tasks.value.length >= 200)
-		assert.ok(milestones.value.length >= 6)
-		assert.ok(strategies.value.length >= 10)
+		assert.equal(mode(), 'static')
+		assert.equal(config().project.name, 'Jokateko Kanban')
+		assert.ok(tasks().length >= 200)
+		assert.ok(milestones().length >= 6)
+		assert.ok(strategies().length >= 10)
 
-		const cols = columnTasks.value
+		const cols = columnTasks()
 		assert.ok(cols.in_progress.length > 0)
 		assert.ok(cols.ready.length > 0)
 		assert.ok(cols.backlog.length > 0)
@@ -52,38 +55,47 @@ describe('Sample Data & Component Logic Verification', () => {
 
 	it('filters sample data accurately by query, tag, priority, and milestone', () => {
 		initFromSnapshot(sampleSnapshot)
+		flush()
 
 		// 1. Text search
 		setSearchQuery('oauth2')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, '260901-user-auth')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, '260901-user-auth')
 
 		// Clear search
 		setSearchQuery('')
-		assert.equal(filteredTasks.value.length, tasks.value.length)
+		flush()
+		assert.equal(filteredTasks().length, tasks().length)
 
 		// 2. Tag filter
 		toggleTagFilter('security')
-		assert.equal(filteredTasks.value.length, 17)
+		flush()
+		assert.equal(filteredTasks().length, 17)
 
 		// 3. Priority filter
 		togglePriorityFilter('critical')
-		assert.equal(filteredTasks.value.length, 5)
+		flush()
+		assert.equal(filteredTasks().length, 5)
 
 		// 4. Milestone filter
 		setMilestoneFilter('m1-mvp-release')
-		assert.equal(filteredTasks.value.length, 2)
+		flush()
+		assert.equal(filteredTasks().length, 2)
 
 		// 5. State filter
 		toggleStateFilter('in_progress')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, '260901-user-auth')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, '260901-user-auth')
 		toggleStateFilter('in_progress') // toggle off
 
 		toggleStateFilter('backlog')
-		assert.equal(filteredTasks.value.length, 0)
+		flush()
+		assert.equal(filteredTasks().length, 0)
 
 		resetFilters()
+		flush()
 	})
 
 	it('formats ISO datetime into browser localized format', () => {
@@ -113,25 +125,29 @@ describe('Sample Data & Component Logic Verification', () => {
 		// Suppose user searched for a milestone name e.g. "Release" which doesn't match task titles
 		setSearchQuery('Release')
 		setMilestoneFilter('m1-mvp-release')
-		assert.equal(filteredTasks.value.length, 0)
+		flush()
+		assert.equal(filteredTasks().length, 0)
 
 		// Clearing search query (as done when selecting milestone from search)
 		setSearchQuery('')
+		flush()
 		const expectedCount = sampleSnapshot.tasks.filter(
 			(t) => t.milestone === 'm1-mvp-release',
 		).length
-		assert.equal(filteredTasks.value.length, expectedCount)
+		assert.equal(filteredTasks().length, expectedCount)
 		assert.equal(
-			filteredTasks.value.every((t) => t.milestone === 'm1-mvp-release'),
+			filteredTasks().every((t) => t.milestone === 'm1-mvp-release'),
 			true,
 		)
 		resetFilters()
+		flush()
 	})
 
 	it('locates URL targeted strategy accurately in sample data', () => {
 		initFromSnapshot(sampleSnapshot)
-		activeStrategyId.value = 'strat-mobile-first-layout'
-		const target = strategies.value.find((s) => s.id === activeStrategyId.value)
+		setActiveStrategyId('strat-mobile-first-layout')
+		flush()
+		const target = strategies().find((s) => s.id === activeStrategyId())
 		assert.notEqual(target, undefined)
 		assert.equal(target?.tier, 2)
 		assert.ok(target?.title.includes('Mobile-First'))

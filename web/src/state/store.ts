@@ -1,4 +1,10 @@
-import { computed, signal } from '@preact/signals'
+import {
+	type Accessor,
+	createMemo,
+	createRoot,
+	createSignal,
+	type Setter,
+} from 'solid-js'
 import * as v from 'valibot'
 import {
 	BoardStateSchema,
@@ -103,200 +109,384 @@ const initialConfig: SnapshotConfig = {
 	},
 }
 
-// Signals
-export const mode = signal<AppMode>('client')
-export const activeTab = signal<Tab>('board')
-export const config = signal<SnapshotConfig>(initialConfig)
-export const configuredPriorities = computed<PriorityConfig[]>(() => {
-	const p = config.value.priorities
-	if (p && p.length > 0) {
-		return p
-	}
-	return defaultPriorities
-})
-export const configuredTiers = computed<TierConfig[]>(() => {
-	const t = config.value.tiers
-	if (t && t.length > 0) {
-		return t
-	}
-	return defaultTiers
-})
-export const tasks = signal<Task[]>([])
-export const milestones = signal<Snapshot['milestones']>([])
-export const strategies = signal<Snapshot['strategies']>([])
-export const glossary = signal<Snapshot['glossary']>([])
-export const validationWarnings = signal<string[]>([])
-export const connectionStatus = signal<
-	'connected' | 'connecting' | 'disconnected'
->('connecting')
+/**
+ * Wraps a Solid 2.0 signal with a synchronous `peek()` that reflects queued
+ * writes before the microtask flush, without breaking batching or triggering
+ * reactive reads.
+ */
+function createStoreSignal<T>(
+	initial: Exclude<T, (...args: never[]) => unknown>,
+): readonly [Accessor<T>, Setter<T>, () => T] {
+	const [get, rawSet] = createSignal<T>(initial as never)
+	let current: T = initial
+	const set: Setter<T> = ((value: T | ((prev: T) => T)) => {
+		const next = rawSet(value as never)
+		current = next
+		return next
+	}) as Setter<T>
+	const peek = (): T => current
+	return [get, set, peek] as const
+}
 
-export const filters = signal<FilterState>({
-	searchQuery: '',
-	selectedTags: [],
-	selectedMilestone: null,
-	selectedPriorities: [],
-	selectedStates: [],
+// Signals (created inside a module-level root so derived memos have an owner)
+const storeState = createRoot(() => {
+	const [mode, setMode, peekMode] = createStoreSignal<AppMode>('client')
+	const [activeTab, setActiveTab] = createSignal<Tab>('board')
+	const [config, setConfig, peekConfig] =
+		createStoreSignal<SnapshotConfig>(initialConfig)
+
+	const configuredPriorities = createMemo<PriorityConfig[]>(() => {
+		const p = config().priorities
+		if (p && p.length > 0) {
+			return p
+		}
+		return defaultPriorities
+	})
+
+	const configuredTiers = createMemo<TierConfig[]>(() => {
+		const t = config().tiers
+		if (t && t.length > 0) {
+			return t
+		}
+		return defaultTiers
+	})
+
+	const [tasks, setTasks, peekTasks] = createStoreSignal<Task[]>([])
+	const [milestones, setMilestones, peekMilestones] = createStoreSignal<
+		Snapshot['milestones']
+	>([])
+	const [strategies, setStrategies, peekStrategies] = createStoreSignal<
+		Snapshot['strategies']
+	>([])
+	const [glossary, setGlossary, peekGlossary] = createStoreSignal<
+		Snapshot['glossary']
+	>([])
+	const [validationWarnings, setValidationWarnings] = createSignal<string[]>([])
+	const [connectionStatus, setConnectionStatus] = createSignal<
+		'connected' | 'connecting' | 'disconnected'
+	>('connecting')
+
+	const [filters, setFilters] = createSignal<FilterState>({
+		searchQuery: '',
+		selectedTags: [],
+		selectedMilestone: null,
+		selectedPriorities: [],
+		selectedStates: [],
+	})
+
+	const [activeSortMode, setActiveSortMode] = createSignal<SortMode>('default')
+	const [columnSortModes, setColumnSortModes] = createSignal<
+		Record<string, SortMode>
+	>({})
+
+	const [activeTaskDetailId, setActiveTaskDetailId, peekActiveTaskDetailId] =
+		createStoreSignal<string | null>(null)
+	const [activeTaskEditId, setActiveTaskEditId, peekActiveTaskEditId] =
+		createStoreSignal<string | null>(null)
+	const [isCreateTaskModalOpen, setIsCreateTaskModalOpen] =
+		createSignal<boolean>(false)
+	const [isAboutModalOpen, setIsAboutModalOpen] = createSignal<boolean>(false)
+	const [aboutModalInitialTab, setAboutModalInitialTab] = createSignal<
+		'about' | 'licenses'
+	>('about')
+
+	const [createTaskInitialColumnId, setCreateTaskInitialColumnId] =
+		createSignal<string | null>(null)
+	const [createTaskInitialTargetDate, setCreateTaskInitialTargetDate] =
+		createSignal<string | null>(null)
+	const [activeColumnDetailId, setActiveColumnDetailId] = createSignal<
+		string | null
+	>(null)
+	const [activeStrategyId, setActiveStrategyId] = createSignal<string | null>(
+		null,
+	)
+	const [activeGlossaryId, setActiveGlossaryId] = createSignal<string | null>(
+		null,
+	)
+	const [calendarViewMode, setCalendarViewMode, peekCalendarViewMode] =
+		createStoreSignal<'month' | 'week'>('month')
+	const [calendarCurrentDate, setCalendarCurrentDate, peekCalendarCurrentDate] =
+		createStoreSignal<Date>(new Date())
+
+	// Derived memos
+	const filteredTasks = createMemo(() => {
+		const currentTasks = tasks()
+		const {
+			searchQuery,
+			selectedTags,
+			selectedMilestone,
+			selectedPriorities,
+			selectedStates,
+		} = filters()
+
+		const normalizedQuery = normalizeQuery(searchQuery)
+
+		return currentTasks.filter((task) => {
+			// 1. Text search across title, id, summary, body, and tags
+			if (!matchesQuery(task, normalizedQuery)) {
+				return false
+			}
+
+			// 2. Tag filter
+			if (selectedTags.length > 0) {
+				const taskTags = task.tags || []
+				const hasAllTags = selectedTags.every((t) => taskTags.includes(t))
+				if (!hasAllTags) {
+					return false
+				}
+			}
+
+			// 3. Milestone filter
+			if (selectedMilestone !== null) {
+				if (task.milestone !== selectedMilestone) {
+					return false
+				}
+			}
+
+			// 4. Priority filter
+			if (selectedPriorities.length > 0) {
+				if (!selectedPriorities.includes(task.priority)) {
+					return false
+				}
+			}
+
+			// 5. State / Status filter
+			if (selectedStates.length > 0) {
+				if (!selectedStates.includes(task.status)) {
+					return false
+				}
+			}
+
+			return true
+		})
+	})
+
+	const columnTasks = createMemo(() => {
+		const cols = config().board.columns
+		const taskList = filteredTasks()
+		const colSorts = columnSortModes()
+		const globalSort = activeSortMode()
+		const map: Record<string, Task[]> = {}
+
+		for (const col of cols) {
+			map[col.id] = []
+		}
+
+		for (const task of taskList) {
+			if (map[task.status]) {
+				map[task.status].push(task)
+			} else {
+				// If status doesn't match a defined column, default to first column or backlog
+				const fallbackId = cols[0]?.id || 'backlog'
+				if (!map[fallbackId]) {
+					map[fallbackId] = []
+				}
+				map[fallbackId].push(task)
+			}
+		}
+
+		for (const col of cols) {
+			const tasksInCol = map[col.id]
+			if (tasksInCol && tasksInCol.length > 1) {
+				const sortMode = colSorts[col.id] || globalSort || 'default'
+				tasksInCol.sort((a, b) => compareTasks(a, b, col, sortMode))
+			}
+		}
+
+		return map
+	})
+
+	const allTags = createMemo(() => {
+		const tagSet = new Set<string>()
+
+		for (const t of tasks()) {
+			for (const tag of t.tags || []) {
+				tagSet.add(tag)
+			}
+		}
+		for (const m of milestones()) {
+			for (const tag of m.tags || []) {
+				tagSet.add(tag)
+			}
+		}
+		for (const s of strategies()) {
+			for (const tag of s.tags || []) {
+				tagSet.add(tag)
+			}
+		}
+		for (const g of glossary()) {
+			for (const tag of g.tags || []) {
+				tagSet.add(tag)
+			}
+		}
+
+		return Array.from(tagSet).sort()
+	})
+
+	return {
+		mode,
+		setMode,
+		peekMode,
+		activeTab,
+		setActiveTab,
+		config,
+		setConfig,
+		peekConfig,
+		configuredPriorities,
+		configuredTiers,
+		tasks,
+		setTasks,
+		peekTasks,
+		milestones,
+		setMilestones,
+		peekMilestones,
+		strategies,
+		setStrategies,
+		peekStrategies,
+		glossary,
+		setGlossary,
+		peekGlossary,
+		validationWarnings,
+		setValidationWarnings,
+		connectionStatus,
+		setConnectionStatus,
+		filters,
+		setFilters,
+		activeSortMode,
+		setActiveSortMode,
+		columnSortModes,
+		setColumnSortModes,
+		activeTaskDetailId,
+		setActiveTaskDetailId,
+		peekActiveTaskDetailId,
+		activeTaskEditId,
+		setActiveTaskEditId,
+		peekActiveTaskEditId,
+		isCreateTaskModalOpen,
+		setIsCreateTaskModalOpen,
+		isAboutModalOpen,
+		setIsAboutModalOpen,
+		aboutModalInitialTab,
+		setAboutModalInitialTab,
+		createTaskInitialColumnId,
+		setCreateTaskInitialColumnId,
+		createTaskInitialTargetDate,
+		setCreateTaskInitialTargetDate,
+		activeColumnDetailId,
+		setActiveColumnDetailId,
+		activeStrategyId,
+		setActiveStrategyId,
+		activeGlossaryId,
+		setActiveGlossaryId,
+		calendarViewMode,
+		setCalendarViewMode,
+		peekCalendarViewMode,
+		calendarCurrentDate,
+		setCalendarCurrentDate,
+		peekCalendarCurrentDate,
+		filteredTasks,
+		columnTasks,
+		allTags,
+	}
 })
 
-export const activeSortMode = signal<SortMode>('default')
-export const columnSortModes = signal<Record<string, SortMode>>({})
+const {
+	peekMode,
+	peekConfig,
+	peekTasks,
+	peekMilestones,
+	peekStrategies,
+	peekGlossary,
+	peekActiveTaskDetailId,
+	peekActiveTaskEditId,
+} = storeState
+
+export const {
+	mode,
+	setMode,
+	activeTab,
+	setActiveTab,
+	config,
+	setConfig,
+	configuredPriorities,
+	configuredTiers,
+	tasks,
+	setTasks,
+	milestones,
+	setMilestones,
+	strategies,
+	setStrategies,
+	glossary,
+	setGlossary,
+	validationWarnings,
+	setValidationWarnings,
+	connectionStatus,
+	setConnectionStatus,
+	filters,
+	setFilters,
+	activeSortMode,
+	setActiveSortMode,
+	columnSortModes,
+	setColumnSortModes,
+	activeTaskDetailId,
+	setActiveTaskDetailId,
+	activeTaskEditId,
+	setActiveTaskEditId,
+	isCreateTaskModalOpen,
+	setIsCreateTaskModalOpen,
+	isAboutModalOpen,
+	setIsAboutModalOpen,
+	aboutModalInitialTab,
+	setAboutModalInitialTab,
+	createTaskInitialColumnId,
+	setCreateTaskInitialColumnId,
+	createTaskInitialTargetDate,
+	setCreateTaskInitialTargetDate,
+	activeColumnDetailId,
+	setActiveColumnDetailId,
+	activeStrategyId,
+	setActiveStrategyId,
+	activeGlossaryId,
+	setActiveGlossaryId,
+	calendarViewMode,
+	setCalendarViewMode,
+	peekCalendarViewMode,
+	calendarCurrentDate,
+	setCalendarCurrentDate,
+	peekCalendarCurrentDate,
+	filteredTasks,
+	columnTasks,
+	allTags,
+} = storeState
 
 export function setSortMode(m: SortMode): void {
-	activeSortMode.value = m
+	setActiveSortMode(m)
 }
 
 export function setColumnSortMode(columnId: string, m: SortMode): void {
-	columnSortModes.value = {
-		...columnSortModes.value,
+	setColumnSortModes((prev) => ({
+		...prev,
 		[columnId]: m,
-	}
+	}))
 }
 
 export function getColumnSortMode(columnId: string): SortMode {
-	return columnSortModes.value[columnId] || activeSortMode.value || 'default'
+	return columnSortModes()[columnId] || activeSortMode() || 'default'
 }
 
-export const activeTaskDetailId = signal<string | null>(null)
-export const activeTaskEditId = signal<string | null>(null)
-export const isCreateTaskModalOpen = signal<boolean>(false)
-export const isAboutModalOpen = signal<boolean>(false)
-export const aboutModalInitialTab = signal<'about' | 'licenses'>('about')
-
-export function openAboutModal(tab: 'about' | 'licenses' = 'about') {
-	aboutModalInitialTab.value = tab
-	isAboutModalOpen.value = true
+export function openAboutModal(tab: 'about' | 'licenses' = 'about'): void {
+	setAboutModalInitialTab(tab)
+	setIsAboutModalOpen(true)
 }
-
-export const createTaskInitialColumnId = signal<string | null>(null)
-export const createTaskInitialTargetDate = signal<string | null>(null)
-export const activeColumnDetailId = signal<string | null>(null)
-export const activeStrategyId = signal<string | null>(null)
-export const activeGlossaryId = signal<string | null>(null)
-export const calendarViewMode = signal<'month' | 'week'>('month')
-export const calendarCurrentDate = signal<Date>(new Date())
-
-// Computed
-export const filteredTasks = computed(() => {
-	const currentTasks = tasks.value
-	const {
-		searchQuery,
-		selectedTags,
-		selectedMilestone,
-		selectedPriorities,
-		selectedStates,
-	} = filters.value
-
-	const normalizedQuery = normalizeQuery(searchQuery)
-
-	return currentTasks.filter((task) => {
-		// 1. Text search across title, id, summary, body, and tags
-		if (!matchesQuery(task, normalizedQuery)) {
-			return false
-		}
-
-		// 2. Tag filter
-		if (selectedTags.length > 0) {
-			const taskTags = task.tags || []
-			const hasAllTags = selectedTags.every((t) => taskTags.includes(t))
-			if (!hasAllTags) {
-				return false
-			}
-		}
-
-		// 3. Milestone filter
-		if (selectedMilestone !== null) {
-			if (task.milestone !== selectedMilestone) {
-				return false
-			}
-		}
-
-		// 4. Priority filter
-		if (selectedPriorities.length > 0) {
-			if (!selectedPriorities.includes(task.priority)) {
-				return false
-			}
-		}
-
-		// 5. State / Status filter
-		if (selectedStates.length > 0) {
-			if (!selectedStates.includes(task.status)) {
-				return false
-			}
-		}
-
-		return true
-	})
-})
-
-export const columnTasks = computed(() => {
-	const cols = config.value.board.columns
-	const taskList = filteredTasks.value
-	const map: Record<string, Task[]> = {}
-
-	for (const col of cols) {
-		map[col.id] = []
-	}
-
-	for (const task of taskList) {
-		if (map[task.status]) {
-			map[task.status].push(task)
-		} else {
-			// If status doesn't match a defined column, default to first column or backlog
-			const fallbackId = cols[0]?.id || 'backlog'
-			if (!map[fallbackId]) {
-				map[fallbackId] = []
-			}
-			map[fallbackId].push(task)
-		}
-	}
-
-	for (const col of cols) {
-		const tasksInCol = map[col.id]
-		if (tasksInCol && tasksInCol.length > 1) {
-			const sortMode =
-				columnSortModes.value[col.id] || activeSortMode.value || 'default'
-			tasksInCol.sort((a, b) => compareTasks(a, b, col, sortMode))
-		}
-	}
-
-	return map
-})
-
-export const allTags = computed(() => {
-	const tagSet = new Set<string>()
-
-	for (const t of tasks.value) {
-		for (const tag of t.tags || []) {
-			tagSet.add(tag)
-		}
-	}
-	for (const m of milestones.value) {
-		for (const tag of m.tags || []) {
-			tagSet.add(tag)
-		}
-	}
-	for (const s of strategies.value) {
-		for (const tag of s.tags || []) {
-			tagSet.add(tag)
-		}
-	}
-	for (const g of glossary.value) {
-		for (const tag of g.tags || []) {
-			tagSet.add(tag)
-		}
-	}
-
-	return Array.from(tagSet).sort()
-})
 
 // Actions
 export function getCurrentSnapshot(): Snapshot {
 	return {
-		config: config.value,
-		tasks: tasks.value,
-		milestones: milestones.value,
-		strategies: strategies.value,
-		glossary: glossary.value,
+		config: peekConfig(),
+		tasks: peekTasks(),
+		milestones: peekMilestones(),
+		strategies: peekStrategies(),
+		glossary: peekGlossary(),
 	}
 }
 
@@ -305,7 +495,7 @@ export function getCurrentSnapshot(): Snapshot {
  * live mode is server-backed and static mode is a read-only snapshot.
  */
 export function persistCurrentState(): void {
-	if (mode.peek() !== 'client') {
+	if (peekMode() !== 'client') {
 		return
 	}
 	try {
@@ -320,35 +510,36 @@ export function initFromSnapshot(
 	warnings: string[] = [],
 	targetMode: AppMode = 'static',
 ): void {
-	mode.value = targetMode
-	config.value = snapshot.config
-	tasks.value = snapshot.tasks
-	milestones.value = snapshot.milestones
-	strategies.value = snapshot.strategies
-	glossary.value = snapshot.glossary
-	validationWarnings.value = warnings
-	connectionStatus.value = 'connected'
+	setMode(targetMode)
+	setConfig(snapshot.config)
+	setTasks(snapshot.tasks)
+	setMilestones(snapshot.milestones)
+	setStrategies(snapshot.strategies)
+	setGlossary(snapshot.glossary)
+	setValidationWarnings(warnings)
+	setConnectionStatus('connected')
 }
 
 export function upsertTask(task: Task): void {
-	const idx = tasks.value.findIndex((t) => t.id === task.id)
-	if (idx >= 0) {
-		const updated = [...tasks.value]
-		updated[idx] = task
-		tasks.value = updated
-	} else {
-		tasks.value = [...tasks.value, task]
-	}
+	setTasks((prev) => {
+		const idx = prev.findIndex((t) => t.id === task.id)
+		if (idx >= 0) {
+			const updated = [...prev]
+			updated[idx] = task
+			return updated
+		}
+		return [...prev, task]
+	})
 	persistCurrentState()
 }
 
 export function removeTask(taskId: string): void {
-	tasks.value = tasks.value.filter((t) => t.id !== taskId)
-	if (activeTaskDetailId.value === taskId) {
-		activeTaskDetailId.value = null
+	setTasks((prev) => prev.filter((t) => t.id !== taskId))
+	if (peekActiveTaskDetailId() === taskId) {
+		setActiveTaskDetailId(null)
 	}
-	if (activeTaskEditId.value === taskId) {
-		activeTaskEditId.value = null
+	if (peekActiveTaskEditId() === taskId) {
+		setActiveTaskEditId(null)
 	}
 	persistCurrentState()
 }
@@ -356,98 +547,106 @@ export function removeTask(taskId: string): void {
 export function upsertMilestone(
 	milestone: Snapshot['milestones'][number],
 ): void {
-	const idx = milestones.value.findIndex((m) => m.id === milestone.id)
-	if (idx >= 0) {
-		const updated = [...milestones.value]
-		updated[idx] = milestone
-		milestones.value = updated
-	} else {
-		milestones.value = [...milestones.value, milestone]
-	}
+	setMilestones((prev) => {
+		const idx = prev.findIndex((m) => m.id === milestone.id)
+		if (idx >= 0) {
+			const updated = [...prev]
+			updated[idx] = milestone
+			return updated
+		}
+		return [...prev, milestone]
+	})
 	persistCurrentState()
 }
 
 export function removeMilestone(id: string): void {
-	milestones.value = milestones.value.filter((m) => m.id !== id)
+	setMilestones((prev) => prev.filter((m) => m.id !== id))
 	persistCurrentState()
 }
 
 export function upsertStrategy(strategy: Snapshot['strategies'][number]): void {
-	const idx = strategies.value.findIndex((s) => s.id === strategy.id)
-	if (idx >= 0) {
-		const updated = [...strategies.value]
-		updated[idx] = strategy
-		strategies.value = updated
-	} else {
-		strategies.value = [...strategies.value, strategy]
-	}
+	setStrategies((prev) => {
+		const idx = prev.findIndex((s) => s.id === strategy.id)
+		if (idx >= 0) {
+			const updated = [...prev]
+			updated[idx] = strategy
+			return updated
+		}
+		return [...prev, strategy]
+	})
 	persistCurrentState()
 }
 
 export function removeStrategy(id: string): void {
-	strategies.value = strategies.value.filter((s) => s.id !== id)
+	setStrategies((prev) => prev.filter((s) => s.id !== id))
 	persistCurrentState()
 }
 
 export function upsertGlossaryTerm(term: Snapshot['glossary'][number]): void {
-	const idx = glossary.value.findIndex((g) => g.id === term.id)
-	if (idx >= 0) {
-		const updated = [...glossary.value]
-		updated[idx] = term
-		glossary.value = updated
-	} else {
-		glossary.value = [...glossary.value, term]
-	}
+	setGlossary((prev) => {
+		const idx = prev.findIndex((g) => g.id === term.id)
+		if (idx >= 0) {
+			const updated = [...prev]
+			updated[idx] = term
+			return updated
+		}
+		return [...prev, term]
+	})
 	persistCurrentState()
 }
 
 export function removeGlossaryTerm(id: string): void {
-	glossary.value = glossary.value.filter((g) => g.id !== id)
+	setGlossary((prev) => prev.filter((g) => g.id !== id))
 	persistCurrentState()
 }
 
 export function setSearchQuery(q: string): void {
-	filters.value = { ...filters.value, searchQuery: q }
+	setFilters((prev) => ({ ...prev, searchQuery: q }))
 }
 
 export function toggleTagFilter(tag: string): void {
-	const current = filters.value.selectedTags
-	const next = current.includes(tag)
-		? current.filter((t) => t !== tag)
-		: [...current, tag]
-	filters.value = { ...filters.value, selectedTags: next }
+	setFilters((prev) => {
+		const next = prev.selectedTags.includes(tag)
+			? prev.selectedTags.filter((t) => t !== tag)
+			: [...prev.selectedTags, tag]
+		return { ...prev, selectedTags: next }
+	})
 }
 
 export function togglePriorityFilter(p: Priority): void {
-	const current = filters.value.selectedPriorities
-	const next = current.includes(p)
-		? current.filter((item) => item !== p)
-		: [...current, p]
-	filters.value = { ...filters.value, selectedPriorities: next }
+	setFilters((prev) => {
+		const next = prev.selectedPriorities.includes(p)
+			? prev.selectedPriorities.filter((item) => item !== p)
+			: [...prev.selectedPriorities, p]
+		return { ...prev, selectedPriorities: next }
+	})
 }
 
 export function toggleStateFilter(status: string): void {
-	const current = filters.value.selectedStates
-	const next = current.includes(status)
-		? current.filter((s) => s !== status)
-		: [...current, status]
-	filters.value = { ...filters.value, selectedStates: next }
+	setFilters((prev) => {
+		const next = prev.selectedStates.includes(status)
+			? prev.selectedStates.filter((s) => s !== status)
+			: [...prev.selectedStates, status]
+		return { ...prev, selectedStates: next }
+	})
 }
 
 export function setMilestoneFilter(m: string | null): void {
-	filters.value = { ...filters.value, selectedMilestone: m }
+	setFilters((prev) =>
+		prev.selectedMilestone === m ? prev : { ...prev, selectedMilestone: m },
+	)
 }
 
 export function resetFilters(): void {
-	filters.value = {
+	setFilters({
 		searchQuery: '',
 		selectedTags: [],
 		selectedMilestone: null,
 		selectedPriorities: [],
 		selectedStates: [],
-	}
-	columnSortModes.value = {}
-	activeSortMode.value = 'default'
+	})
+	setColumnSortModes({})
+	setActiveSortMode('default')
 }
 
 // REST Fetch for Live Mode
@@ -460,10 +659,10 @@ export async function fetchLiveBoard(): Promise<boolean> {
 		const data = await res.json()
 		const parsed = v.safeParse(BoardStateSchema, data)
 		if (parsed.success) {
-			config.value = {
-				...config.value,
+			setConfig((prev) => ({
+				...prev,
 				project: {
-					...config.value.project,
+					...prev.project,
 					name: parsed.output.project_name,
 					locale: parsed.output.locale,
 				},
@@ -482,18 +681,16 @@ export async function fetchLiveBoard(): Promise<boolean> {
 				},
 				mcp: {
 					instructions:
-						parsed.output.mcp_instructions
-						|| config.value.mcp?.instructions
-						|| '',
+						parsed.output.mcp_instructions || prev.mcp?.instructions || '',
 				},
-			}
+			}))
 
 			// Gather all tasks from columns
 			const allBoardTasks: Task[] = []
 			for (const col of parsed.output.columns) {
 				allBoardTasks.push(...col.tasks)
 			}
-			tasks.value = allBoardTasks
+			setTasks(allBoardTasks)
 			return true
 		}
 		return false
@@ -512,7 +709,7 @@ export async function fetchLiveMilestones(): Promise<void> {
 			const msData = await msRes.json()
 			const parsed = v.safeParse(v.array(MilestoneSchema), msData)
 			if (parsed.success) {
-				milestones.value = parsed.output
+				setMilestones(parsed.output)
 			}
 		}
 	} catch (err) {
@@ -532,7 +729,7 @@ export async function fetchLiveEntities(): Promise<void> {
 			const stratData = await stratRes.json()
 			const parsed = v.safeParse(v.array(StrategySchema), stratData)
 			if (parsed.success) {
-				strategies.value = parsed.output
+				setStrategies(parsed.output)
 			}
 		}
 
@@ -540,7 +737,7 @@ export async function fetchLiveEntities(): Promise<void> {
 			const glossData = await glossRes.json()
 			const parsed = v.safeParse(v.array(GlossaryTermSchema), glossData)
 			if (parsed.success) {
-				glossary.value = parsed.output
+				setGlossary(parsed.output)
 			}
 		}
 	} catch (err) {

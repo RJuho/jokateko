@@ -143,6 +143,7 @@ func TestValidation(t *testing.T) {
 		{"no closing line", "probe.md", "+++\n" + validFront, `no closing "+++"`},
 		{"name differs from file", "other.md", "+++\n" + validFront + "+++\nBody.\n", "must match the file name"},
 		{"name not kebab-case", "Probe.md", "+++\n" + strings.Replace(validFront, `"probe"`, `"Probe"`, 1) + "+++\nBody.\n", "kebab-case"},
+		{"name with dot rejected", "probe.1.md", "+++\n" + strings.Replace(validFront, `"probe"`, `"probe.1"`, 1) + "+++\nBody.\n", "kebab-case"},
 		{"empty body", "probe.md", "+++\n" + validFront + "+++\n\n", "body (system prompt) is empty"},
 		{"claude model from antigravity", "probe.md", "+++\n" + strings.Replace(validFront, "[claude]\nmodel = \"inherit\"", "[claude]\nmodel = \"flash\"", 1) + "+++\nBody.\n", "claude.model"},
 		{"antigravity model from claude", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]\nmodel = \"inherit\"", "[antigravity]\nmodel = \"sonnet\"", 1) + "+++\nBody.\n", "antigravity.model"},
@@ -151,6 +152,10 @@ func TestValidation(t *testing.T) {
 		{"mcp tool in claude", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]", "tools = [\"Read\", \"mcp__Jokateko__get_task\"]\n[antigravity]", 1) + "+++\nBody.\n", ""},
 		{"tools and disallowedTools", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]", "tools = [\"Read\"]\ndisallowedTools = [\"Edit\"]\n[antigravity]", 1) + "+++\nBody.\n", "not both"},
 		{"missing skill", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]", "skills = [\"no-such-skill\"]\n[antigravity]", 1) + "+++\nBody.\n", `skill "no-such-skill" is not in`},
+		{"skill with consecutive dots", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]", "skills = [\"a..b\"]\n[antigravity]", 1) + "+++\nBody.\n", `claude skill "a..b" must be kebab-case`},
+		{"skill with leading dot", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]", "skills = [\".solid\"]\n[antigravity]", 1) + "+++\nBody.\n", `claude skill ".solid" must be kebab-case`},
+		{"skill with trailing dot", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]", "skills = [\"solid.\"]\n[antigravity]", 1) + "+++\nBody.\n", `claude skill "solid." must be kebab-case`},
+		{"skill with path traversal", "probe.md", "+++\n" + strings.Replace(validFront, "[antigravity]", "skills = [\"../settings.json\"]\n[antigravity]", 1) + "+++\nBody.\n", `claude skill "../settings.json" must be kebab-case`},
 		{"hooks for antigravity", "probe.md", "+++\n" + validFront + "hooks = \"x\"\n+++\nBody.\n", "unknown frontmatter key"},
 		{"bad policy", "probe.md", "+++\n" + validFront + "commandExecutionPolicy = \"always\"\n+++\nBody.\n", "commandExecutionPolicy"},
 		{"multi-line description", "probe.md", "+++\n" + strings.Replace(validFront, `"Probe agent."`, `"""Line one.
@@ -497,6 +502,50 @@ func TestSkillsLockErrors(t *testing.T) {
 			},
 			agentBody: "+++\n" + validFront + "+++\nBody.\n",
 			wantErr:   `skill "" must be kebab-case`,
+		},
+		{
+			name: "versioned skill names with single dots pass",
+			setupLock: func(t *testing.T, lockPath string) {
+				t.Helper()
+				if err := os.WriteFile(lockPath, []byte(`{"skills":{"solid-2.0":{},"solid-2.0-cheatsheet":{}},"version":2}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			},
+			agentBody: "+++\n" + strings.Replace(validFront, "[antigravity]", "skills = [\"solid-2.0\", \"solid-2.0-cheatsheet\"]\n[antigravity]", 1) + "+++\nBody.\n",
+			wantErr:   "",
+		},
+		{
+			name: "consecutive dots skill key rejected",
+			setupLock: func(t *testing.T, lockPath string) {
+				t.Helper()
+				if err := os.WriteFile(lockPath, []byte(`{"skills":{"a..b":{}},"version":2}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			},
+			agentBody: "+++\n" + validFront + "+++\nBody.\n",
+			wantErr:   `skill "a..b" must be kebab-case`,
+		},
+		{
+			name: "leading dot skill key rejected",
+			setupLock: func(t *testing.T, lockPath string) {
+				t.Helper()
+				if err := os.WriteFile(lockPath, []byte(`{"skills":{".solid":{}},"version":2}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			},
+			agentBody: "+++\n" + validFront + "+++\nBody.\n",
+			wantErr:   `skill ".solid" must be kebab-case`,
+		},
+		{
+			name: "trailing dot skill key rejected",
+			setupLock: func(t *testing.T, lockPath string) {
+				t.Helper()
+				if err := os.WriteFile(lockPath, []byte(`{"skills":{"solid.":{}},"version":2}`), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			},
+			agentBody: "+++\n" + validFront + "+++\nBody.\n",
+			wantErr:   `skill "solid." must be kebab-case`,
 		},
 	}
 

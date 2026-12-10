@@ -1,7 +1,6 @@
-import { Maximize2, X, ZoomIn, ZoomOut } from 'lucide-preact'
+import { type LucideIcon, Maximize2, X, ZoomIn, ZoomOut } from '@lucide/solid'
 import type { Mermaid } from 'mermaid'
-import { h, render } from 'preact'
-import { isDarkTheme } from '../state/theme'
+import { mountIcon } from '../ui/renderIcon'
 import { attachDiagramZoom, type FitMode } from './diagramViewport'
 import { loadMermaid } from './mermaidLoader'
 
@@ -9,7 +8,7 @@ let mermaidInitialized = false
 let currentTheme: 'dark' | 'default' | null = null
 
 function configureMermaid(mermaid: Mermaid, forceTheme?: 'dark' | 'default') {
-	const theme = forceTheme || (isDarkTheme.peek() ? 'dark' : 'default')
+	const theme = forceTheme ?? 'default'
 	if (mermaidInitialized && currentTheme === theme) {
 		return
 	}
@@ -26,26 +25,32 @@ function configureMermaid(mermaid: Mermaid, forceTheme?: 'dark' | 'default') {
 
 let diagramSeq = 0
 
-type IconComponent = typeof ZoomIn
+interface MountedButton {
+	button: HTMLButtonElement
+	dispose: () => void
+}
 
 function iconButton(
-	icon: IconComponent,
+	icon: LucideIcon,
 	label: string,
 	testId: string,
 	onClick: () => void,
-): HTMLButtonElement {
-	const btn = document.createElement('button')
-	btn.type = 'button'
-	btn.className = 'jk-btn'
-	btn.setAttribute('data-variant', 'ghost')
-	btn.setAttribute('data-size', 'xs')
-	btn.setAttribute('data-shape', 'square')
-	btn.title = label
-	btn.setAttribute('aria-label', label)
-	btn.setAttribute('data-testid', testId)
-	render(h(icon, { class: 'jk-icon-sm' }), btn)
-	btn.addEventListener('click', onClick)
-	return btn
+): MountedButton {
+	const button = document.createElement('button')
+	button.type = 'button'
+	button.className = 'jk-btn'
+	button.setAttribute('data-variant', 'ghost')
+	button.setAttribute('data-size', 'xs')
+	button.setAttribute('data-shape', 'square')
+	button.title = label
+	button.setAttribute('aria-label', label)
+	button.setAttribute('data-testid', testId)
+	const dispose = mountIcon(button, icon, {
+		class: 'jk-icon-sm',
+		'aria-hidden': 'true',
+	})
+	button.addEventListener('click', onClick)
+	return { button, dispose }
 }
 
 function isOutsideRect(e: PointerEvent, el: HTMLElement): boolean {
@@ -66,7 +71,7 @@ function createZoomableDiagram(
 	svgSource: string | HTMLElement,
 	fit: FitMode,
 	viewportClass: string,
-	trailing?: HTMLButtonElement,
+	trailing?: MountedButton,
 ) {
 	const viewport = document.createElement('div')
 	viewport.className = viewportClass
@@ -105,20 +110,38 @@ function createZoomableDiagram(
 	})
 	zoomResetBtn.addEventListener('click', () => zoom.reset())
 
+	const zoomInBtn = iconButton(
+		ZoomIn,
+		'Zoom in diagram',
+		'mermaid-zoom-in',
+		() => zoom.zoomBy(1.25),
+	)
+	const zoomOutBtn = iconButton(
+		ZoomOut,
+		'Zoom out diagram',
+		'mermaid-zoom-out',
+		() => zoom.zoomBy(1 / 1.25),
+	)
+
+	const disposers: (() => void)[] = [zoomInBtn.dispose, zoomOutBtn.dispose]
+	if (trailing) {
+		disposers.push(trailing.dispose)
+	}
+
 	const toolbar = document.createElement('div')
 	toolbar.className = 'mermaid-toolbar'
-	toolbar.append(
-		iconButton(ZoomIn, 'Zoom in diagram', 'mermaid-zoom-in', () =>
-			zoom.zoomBy(1.25),
-		),
-		iconButton(ZoomOut, 'Zoom out diagram', 'mermaid-zoom-out', () =>
-			zoom.zoomBy(1 / 1.25),
-		),
-		zoomResetBtn,
-	)
-	if (trailing) toolbar.append(trailing)
+	toolbar.append(zoomInBtn.button, zoomOutBtn.button, zoomResetBtn)
+	if (trailing) toolbar.append(trailing.button)
 
-	return { viewport, inner, toolbar, zoom }
+	function destroy() {
+		zoom.destroy()
+		for (const dispose of disposers) {
+			dispose()
+		}
+		disposers.length = 0
+	}
+
+	return { viewport, inner, toolbar, zoom, destroy }
 }
 
 function openDiagramLightbox(source: HTMLElement) {
@@ -164,7 +187,7 @@ function openDiagramLightbox(source: HTMLElement) {
 	dialog.append(box)
 
 	dialog.addEventListener('close', () => {
-		diagram.zoom.destroy()
+		diagram.destroy()
 		dialog.remove()
 		if (opener?.isConnected) {
 			opener.focus()
@@ -223,6 +246,7 @@ function createDiagramElement(svg: string, rawCode: string): HTMLElement {
  */
 export async function renderMermaidDiagrams(
 	container: HTMLElement,
+	isDark?: boolean,
 ): Promise<void> {
 	if (!container) return
 
@@ -234,7 +258,9 @@ export async function renderMermaidDiagrams(
 	// Runtime is loaded lazily, only once a diagram is actually on screen
 	const mermaid = await loadMermaid()
 	if (!mermaid) return
-	configureMermaid(mermaid)
+	const themeOverride =
+		isDark !== undefined ? (isDark ? 'dark' : 'default') : undefined
+	configureMermaid(mermaid, themeOverride)
 
 	for (const codeEl of Array.from(mermaidBlocks)) {
 		const preEl = codeEl.parentElement
@@ -271,6 +297,7 @@ export async function renderMermaidDiagrams(
  */
 export async function reRenderMermaidDiagrams(
 	container: HTMLElement,
+	isDark?: boolean,
 ): Promise<void> {
 	if (!container) return
 
@@ -278,7 +305,7 @@ export async function reRenderMermaidDiagrams(
 		'.mermaid-diagram[data-mermaid-source]',
 	)
 	if (rendered.length === 0) {
-		await renderMermaidDiagrams(container)
+		await renderMermaidDiagrams(container, isDark)
 		return
 	}
 
@@ -287,7 +314,9 @@ export async function reRenderMermaidDiagrams(
 
 	// Force re-config with new theme
 	currentTheme = null
-	configureMermaid(mermaid)
+	const themeOverride =
+		isDark !== undefined ? (isDark ? 'dark' : 'default') : undefined
+	configureMermaid(mermaid, themeOverride)
 
 	for (const el of Array.from(rendered)) {
 		const rawCode = el.getAttribute('data-mermaid-source') || ''

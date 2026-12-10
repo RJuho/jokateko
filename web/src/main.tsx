@@ -1,17 +1,13 @@
-import { render } from 'preact'
+import { render } from '@solidjs/web'
 import { App } from './App'
 import { initTheme } from './state/theme'
 import { initDocumentLang } from './utils/i18n'
 
-if (process.env.NODE_ENV !== 'production') {
-	await import('preact/debug')
-}
-
-// Initialize theme before mounting
+// Initialize theme and document language before mounting
 initTheme()
 initDocumentLang()
 
 const root = document.getElementById('app')
 if (root) {
-	render(<App />, root)
+	render(() => <App />, root)
 }

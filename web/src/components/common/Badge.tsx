@@ -1,75 +1,43 @@
-import { Calendar } from 'lucide-preact'
-import type { ComponentChildren } from 'preact'
+import { createMemo, Show } from 'solid-js'
 import type { Priority } from '../../schemas/models'
 import { configuredPriorities } from '../../state/store'
-import { getContrastTextColor } from '../../utils/colors'
+import {
+	DateBadge,
+	type DateBadgeTone,
+	MilestonePill,
+	PriorityPill,
+	StatusPill,
+	TagPill,
+} from '../../ui/Badge'
 import { t, tf, uiLocale } from '../../utils/i18n'
 import { isDoneStatus } from '../../utils/status'
 
-interface PriorityBadgeProps {
+export { StatusPill }
+
+export interface PriorityBadgeProps {
 	priority: Priority
 	variant?: 'badge' | 'cell'
 	className?: string
 }
 
-export function PriorityBadge({
-	priority,
-	variant = 'badge',
-	className = '',
-}: PriorityBadgeProps) {
-	const priorityCfg = configuredPriorities.value.find((p) => p.id === priority)
-	const label = priorityCfg?.name || priority
-	const color = priorityCfg?.color
-
-	if (variant === 'cell') {
-		const cellClass = className
-			? `jk-priority-cell ${className}`
-			: 'jk-priority-cell'
-		return (
-			<span
-				class={cellClass}
-				role='status'
-				aria-label={tf('arial_priority', { priority: label })}
-				data-testid='task-priority-badge'
-			>
-				<span
-					class='jk-priority-swatch'
-					style={color ? { backgroundColor: color } : undefined}
-					aria-hidden='true'
-				/>
-				<span>{label}</span>
-			</span>
-		)
-	}
-
-	const style = color
-		? {
-				backgroundColor: color,
-				borderColor: color,
-				color: getContrastTextColor(color),
-			}
-		: undefined
-
-	const badgeClass = className
-		? `jk-badge jk-uppercase ${className}`
-		: 'jk-badge jk-uppercase'
+export function PriorityBadge(props: PriorityBadgeProps) {
+	const cfg = createMemo(() =>
+		configuredPriorities().find((p) => p.id === props.priority),
+	)
+	const label = () => cfg()?.name || props.priority
 
 	return (
-		<span
-			class={badgeClass}
-			data-size='xs'
-			data-variant={color ? undefined : 'neutral'}
-			style={style}
-			role='status'
-			aria-label={tf('arial_priority', { priority: label })}
-			data-testid='task-priority-badge'
-		>
-			{label}
-		</span>
+		<PriorityPill
+			label={label()}
+			color={cfg()?.color}
+			variant={props.variant ?? 'badge'}
+			ariaLabel={tf('arial_priority', { priority: label() })}
+			className={props.className}
+		/>
 	)
 }
 
-interface TagBadgeProps {
+export interface TagBadgeProps {
 	tag: string
 	selected?: boolean
 	onClick?: () => void
@@ -77,202 +45,98 @@ interface TagBadgeProps {
 	className?: string
 }
 
-export function TagBadge({
-	tag,
-	selected = false,
-	onClick,
-	variant = 'pill',
-	className = '',
-}: TagBadgeProps) {
-	if (onClick && variant === 'cell') {
-		const cellClass = className
-			? `jk-filter-btn jk-glass-cell ${className}`
-			: 'jk-filter-btn jk-glass-cell'
-		return (
-			<button
-				type='button'
-				onClick={onClick}
-				class={cellClass}
-				data-kind='tag'
-				aria-pressed={selected}
-				aria-label={tf('arial_filter_by_tag', { tag })}
-			>
-				{tag}
-			</button>
-		)
-	}
-
-	if (!onClick && variant === 'cell') {
-		const cellClass = className
-			? `jk-task-card-cell jk-task-card-tag ${className}`
-			: 'jk-task-card-cell jk-task-card-tag'
-		return (
-			<span class={cellClass} data-testid={`tag-${tag}`}>
-				{tag}
-			</span>
-		)
-	}
-
-	const badgeClass = className ? `jk-badge ${className}` : 'jk-badge'
-
-	if (onClick) {
-		return (
-			<button
-				type='button'
-				onClick={onClick}
-				class={badgeClass}
-				data-size='sm'
-				data-shape='pill'
-				data-variant={selected ? 'soft' : 'ghost'}
-				aria-pressed={selected}
-				aria-label={tf('arial_filter_by_tag', { tag })}
-			>
-				{tag}
-			</button>
-		)
-	}
-
+export function TagBadge(props: TagBadgeProps) {
 	return (
-		<span
-			class={badgeClass}
-			data-size='sm'
-			data-shape='pill'
-			data-variant='ghost'
-			data-testid={`tag-${tag}`}
-		>
-			{tag}
-		</span>
+		<TagPill
+			tag={props.tag}
+			selected={props.selected}
+			onClick={props.onClick}
+			variant={props.variant ?? 'pill'}
+			ariaLabel={tf('arial_filter_by_tag', { tag: props.tag })}
+			className={props.className}
+		/>
 	)
 }
 
-interface MilestoneBadgeProps {
+export interface MilestoneBadgeProps {
 	milestone: string
 	className?: string
 }
 
-export function MilestoneBadge({
-	milestone,
-	className = '',
-}: MilestoneBadgeProps) {
-	const badgeClass = className ? `jk-badge ${className}` : 'jk-badge'
+export function MilestoneBadge(props: MilestoneBadgeProps) {
 	return (
-		<span
-			class={badgeClass}
-			data-size='xs'
-			data-variant='ghost'
-			data-testid={`milestone-${milestone}`}
-		>
-			{milestone}
-		</span>
+		<MilestonePill milestone={props.milestone} className={props.className} />
 	)
 }
 
-interface StatusPillProps {
-	status: string
-	children?: ComponentChildren
-	className?: string
-}
-
-export function StatusPill({
-	status,
-	children,
-	className = '',
-}: StatusPillProps) {
-	const badgeClass = className
-		? `jk-badge jk-uppercase ${className}`
-		: 'jk-badge jk-uppercase'
-	return (
-		<span class={badgeClass} data-size='sm'>
-			{children || status}
-		</span>
-	)
-}
-
-interface TargetDateBadgeProps {
+export interface TargetDateBadgeProps {
 	targetAt?: string | null
 	status?: string
 	variant?: 'badge' | 'cell'
 	className?: string
 }
 
-export function TargetDateBadge({
-	targetAt,
-	status,
-	variant = 'badge',
-	className = '',
-}: TargetDateBadgeProps) {
-	if (!targetAt) return null
+export function TargetDateBadge(props: TargetDateBadgeProps) {
+	const dateInfo = createMemo(() => {
+		const raw = props.targetAt
+		if (!raw) return null
 
-	const date = new Date(targetAt)
-	if (Number.isNaN(date.getTime())) return null
+		const date = new Date(raw)
+		if (Number.isNaN(date.getTime())) return null
 
-	const formatted = date.toLocaleDateString(uiLocale(), {
-		month: 'short',
-		day: 'numeric',
-		year:
-			date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+		const formattedDate = date.toLocaleDateString(uiLocale(), {
+			month: 'short',
+			day: 'numeric',
+			year:
+				date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined,
+		})
+
+		const isDone = isDoneStatus(props.status)
+		let tone: DateBadgeTone = 'ghost'
+		let titleKey:
+			| 'arial_target_title'
+			| 'arial_target_overdue_title'
+			| 'arial_target_approaching_title' = 'arial_target_title'
+
+		if (!isDone) {
+			const today = new Date()
+			today.setHours(0, 0, 0, 0)
+			const targetDay = new Date(date)
+			targetDay.setHours(0, 0, 0, 0)
+			const diffDays = Math.ceil(
+				(targetDay.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+			)
+
+			if (diffDays < 0) {
+				tone = 'danger'
+				titleKey = 'arial_target_overdue_title'
+			} else if (diffDays <= 3) {
+				tone = 'warning'
+				titleKey = 'arial_target_approaching_title'
+			}
+		}
+
+		return {
+			formattedDate,
+			tone,
+			isDone,
+			title: tf(titleKey, { date: raw }),
+		}
 	})
 
-	const isDone = isDoneStatus(status)
-	let tone: 'ghost' | 'danger' | 'warning' = 'ghost'
-	let titleKey:
-		| 'arial_target_title'
-		| 'arial_target_overdue_title'
-		| 'arial_target_approaching_title' = 'arial_target_title'
-
-	if (!isDone) {
-		const today = new Date()
-		today.setHours(0, 0, 0, 0)
-		const targetDay = new Date(date)
-		targetDay.setHours(0, 0, 0, 0)
-		const diffDays = Math.ceil(
-			(targetDay.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
-		)
-
-		if (diffDays < 0) {
-			tone = 'danger'
-			titleKey = 'arial_target_overdue_title'
-		} else if (diffDays <= 3) {
-			tone = 'warning'
-			titleKey = 'arial_target_approaching_title'
-		}
-	}
-
-	if (variant === 'cell') {
-		const cellClass = className
-			? `jk-task-card-cell jk-task-card-date ${className}`
-			: 'jk-task-card-cell jk-task-card-date'
-		return (
-			<span
-				class={cellClass}
-				data-tone={tone}
-				style={isDone ? { opacity: 0.6 } : undefined}
-				title={tf(titleKey, { date: targetAt })}
-				data-testid='target-date-badge'
-			>
-				<Calendar class='jk-icon-xs'>
-					<title>{t('arial_target_date')}</title>
-				</Calendar>
-				<span>{formatted}</span>
-			</span>
-		)
-	}
-
-	const badgeClass = className ? `jk-badge ${className}` : 'jk-badge'
-
 	return (
-		<span
-			class={badgeClass}
-			data-size='xs'
-			data-variant={tone}
-			style={isDone ? { opacity: 0.6 } : undefined}
-			title={tf(titleKey, { date: targetAt })}
-			data-testid='target-date-badge'
-		>
-			<Calendar class='jk-icon-xs'>
-				<title>{t('arial_target_date')}</title>
-			</Calendar>
-			<span>{formatted}</span>
-		</span>
+		<Show when={dateInfo()}>
+			{(info) => (
+				<DateBadge
+					formattedDate={info().formattedDate}
+					tone={info().tone}
+					dimmed={info().isDone}
+					title={info().title}
+					iconTitle={t('arial_target_date')}
+					variant={props.variant ?? 'badge'}
+					className={props.className}
+				/>
+			)}
+		</Show>
 	)
 }

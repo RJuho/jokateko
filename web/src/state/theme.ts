@@ -1,4 +1,10 @@
-import { computed, effect, signal } from '@preact/signals'
+import {
+	createEffect,
+	createMemo,
+	createRoot,
+	createSignal,
+	runWithOwner,
+} from 'solid-js'
 
 export const SYSTEM_THEME = 'system'
 export const LIGHT_THEME = 'winter'
@@ -56,24 +62,45 @@ function systemPrefersDark(): boolean {
 	return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-const systemDark = signal<boolean>(systemPrefersDark())
+let currentPreference: string = SYSTEM_THEME
 
-/** User-selected theme preference: 'system' | 'winter' | 'sunset' | 'black'. */
-export const themePreference = signal<string>(SYSTEM_THEME)
+const themeState = createRoot(() => {
+	const [systemDark, setSystemDark] = createSignal<boolean>(systemPrefersDark())
 
-/** Resolved concrete theme applied to `data-theme`: 'winter' | 'sunset' | 'black'. */
-export const theme = computed<string>(() => {
-	if (themePreference.value === SYSTEM_THEME) {
-		return systemDark.value ? DARK_THEME : LIGHT_THEME
+	/** User-selected theme preference: 'system' | 'winter' | 'sunset' | 'black'. */
+	const [themePreference, rawSetThemePreference] =
+		createSignal<string>(SYSTEM_THEME)
+
+	const setThemePreference = (next: string) => {
+		currentPreference = rawSetThemePreference(next)
 	}
-	return themePreference.value
+
+	/** Resolved concrete theme applied to `data-theme`: 'winter' | 'sunset' | 'black'. */
+	const theme = createMemo<string>(() => {
+		if (themePreference() === SYSTEM_THEME) {
+			return systemDark() ? DARK_THEME : LIGHT_THEME
+		}
+		return themePreference()
+	})
+
+	const isDarkTheme = createMemo(() => darkThemes.has(theme()))
+
+	return {
+		systemDark,
+		setSystemDark,
+		themePreference,
+		setThemePreference,
+		theme,
+		isDarkTheme,
+	}
 })
 
-export const isDarkTheme = computed(() => darkThemes.has(theme.value))
+const { setSystemDark, setThemePreference } = themeState
+export const { themePreference, theme, isDarkTheme } = themeState
 
 /** Applies a theme preference chosen by the user and remembers it across reloads. */
 export function setTheme(next: string): void {
-	themePreference.value = next
+	setThemePreference(next)
 	try {
 		localStorage.setItem(THEME_STORAGE_KEY, next)
 	} catch {
@@ -84,7 +111,7 @@ export function setTheme(next: string): void {
 /** Cycles System -> Light (winter) -> Dark Grey (sunset) -> Pitch Black (black) -> System. */
 export function cycleTheme(): string {
 	const currentIndex = THEME_ORDER.indexOf(
-		themePreference.value as (typeof THEME_ORDER)[number],
+		currentPreference as (typeof THEME_ORDER)[number],
 	)
 	const next =
 		THEME_ORDER[
@@ -104,37 +131,44 @@ export function initTheme(): () => void {
 		return () => {}
 	}
 	const root = document.documentElement
-	systemDark.value = systemPrefersDark()
-	themePreference.value = readSavedTheme() ?? SYSTEM_THEME
+	setSystemDark(systemPrefersDark())
+	setThemePreference(readSavedTheme() ?? SYSTEM_THEME)
 
-	const stopEffect = effect(() => {
-		const resolved = theme.value
-		const pref = themePreference.value
-		if (root.getAttribute('data-theme') !== resolved) {
-			root.setAttribute('data-theme', resolved)
-		}
-		if (root.getAttribute('data-theme-pref') !== pref) {
-			root.setAttribute('data-theme-pref', pref)
-		}
+	let disposeRoot: (() => void) | undefined
+	runWithOwner(null, () => {
+		createRoot((dispose) => {
+			disposeRoot = dispose
+			createEffect(
+				() => [theme(), themePreference()] as const,
+				([resolved, pref]) => {
+					if (root.getAttribute('data-theme') !== resolved) {
+						root.setAttribute('data-theme', resolved)
+					}
+					if (root.getAttribute('data-theme-pref') !== pref) {
+						root.setAttribute('data-theme-pref', pref)
+					}
+				},
+			)
+		})
 	})
 
 	// Respect external `data-theme` mutations (devtools, tests, other scripts)
 	const observer = new MutationObserver(() => {
 		const attr = root.getAttribute('data-theme')
-		if (attr && attr !== theme.value) {
-			themePreference.value = attr
+		if (attr && attr !== theme()) {
+			setThemePreference(attr)
 		}
 	})
 	observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
 
 	const mediaQuery = window.matchMedia?.('(prefers-color-scheme: dark)')
 	const handleSystemChange = (e: MediaQueryListEvent) => {
-		systemDark.value = e.matches
+		setSystemDark(e.matches)
 	}
 	mediaQuery?.addEventListener?.('change', handleSystemChange)
 
 	return () => {
-		stopEffect()
+		disposeRoot?.()
 		observer.disconnect()
 		mediaQuery?.removeEventListener?.('change', handleSystemChange)
 	}

@@ -1,8 +1,7 @@
-import { X } from 'lucide-preact'
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import { X } from '@lucide/solid'
+import { createEffect, createSignal, Show } from 'solid-js'
 import type { Priority, Task } from '../../schemas/models'
 import {
-	activeTaskDetailId,
 	config,
 	configuredPriorities,
 	createTaskInitialColumnId,
@@ -10,113 +9,106 @@ import {
 	isCreateTaskModalOpen,
 	milestones,
 	mode,
+	setActiveTaskDetailId,
+	setCreateTaskInitialColumnId,
+	setCreateTaskInitialTargetDate,
+	setIsCreateTaskModalOpen,
 	upsertTask,
 } from '../../state/store'
 import { countCriteria } from '../../utils/criteria'
 import { t } from '../../utils/i18n'
 import { saveTask } from '../../utils/taskApi'
 import { Modal } from '../common/Modal'
+import { TaskFormFields } from './TaskFormFields'
 
 export function CreateTaskModal() {
-	const isOpen = isCreateTaskModalOpen.value
-	const [mounted, setMounted] = useState(isOpen)
-	const sessionRef = useRef(0)
-	const prevOpenRef = useRef(false)
+	const [mounted, setMounted] = createSignal(false)
 
-	if (isOpen && !prevOpenRef.current) {
-		sessionRef.current += 1
-	}
-	prevOpenRef.current = isOpen
-
-	useEffect(() => {
-		if (isOpen) {
-			setMounted(true)
-		}
-	}, [isOpen])
-
-	if (!isOpen && !mounted) {
-		return null
-	}
+	createEffect(
+		() => isCreateTaskModalOpen(),
+		(isOpen) => {
+			if (isOpen) {
+				setMounted(true)
+			}
+		},
+	)
 
 	return (
-		<CreateTaskDialog
-			open={isOpen}
-			session={sessionRef.current}
-			onExited={() => {
-				if (!isCreateTaskModalOpen.value) {
-					setMounted(false)
-				}
-			}}
-		/>
+		<Show when={isCreateTaskModalOpen() || mounted()}>
+			<CreateTaskDialog
+				open={isCreateTaskModalOpen()}
+				onExited={() => {
+					if (!isCreateTaskModalOpen()) {
+						setMounted(false)
+					}
+				}}
+			/>
+		</Show>
 	)
 }
 
-function CreateTaskDialog({
-	open,
-	session,
-	onExited,
-}: {
-	open: boolean
-	session: number
-	onExited: () => void
-}) {
-	const cols = config.value.board.columns
-	const milestoneList = milestones.value
-	const priorityList = configuredPriorities.value
+function CreateTaskDialog(props: { open: boolean; onExited: () => void }) {
+	const [title, setTitle] = createSignal('')
+	const [summary, setSummary] = createSignal('')
+	const [status, setStatus] = createSignal('backlog')
+	const [priority, setPriority] = createSignal<Priority>('medium')
+	const [milestone, setMilestone] = createSignal('')
+	const [targetAt, setTargetAt] = createSignal('')
+	const [tagsStr, setTagsStr] = createSignal('')
+	const [depsStr, setDepsStr] = createSignal('')
+	const [body, setBody] = createSignal('')
+	const [isSaving, setIsSaving] = createSignal(false)
+	const [error, setError] = createSignal<string | null>(null)
 
-	function getDefaultStatus() {
-		return (
-			createTaskInitialColumnId.value
-			|| config.value.board.default_create_state
-			|| cols[0]?.id
-			|| 'backlog'
-		)
-	}
+	let wasOpen = false
+
+	// Reset form whenever a new open session begins
+	createEffect(
+		() =>
+			[
+				props.open,
+				createTaskInitialColumnId(),
+				createTaskInitialTargetDate(),
+				config().board.default_create_state,
+				config().board.columns[0]?.id,
+			] as const,
+		([open, initialCol, initialTarget, defaultCreate, firstCol]) => {
+			if (!open) {
+				wasOpen = false
+				return
+			}
+			if (wasOpen) return
+			wasOpen = true
+
+			setTitle('')
+			setSummary('')
+			setStatus(initialCol || defaultCreate || firstCol || 'backlog')
+			setPriority('medium')
+			setMilestone('')
+			setTargetAt(initialTarget || '')
+			setTagsStr('')
+			setDepsStr('')
+			setBody('')
+			setIsSaving(false)
+			setError(null)
+		},
+	)
 
 	function closeModal() {
-		createTaskInitialColumnId.value = null
-		createTaskInitialTargetDate.value = null
-		isCreateTaskModalOpen.value = false
+		setCreateTaskInitialColumnId(null)
+		setCreateTaskInitialTargetDate(null)
+		setIsCreateTaskModalOpen(false)
 	}
 
-	const [title, setTitle] = useState('')
-	const [summary, setSummary] = useState('')
-	const [status, setStatus] = useState(getDefaultStatus)
-	const [priority, setPriority] = useState<Priority>('medium')
-	const [milestone, setMilestone] = useState('')
-	const [targetAt, setTargetAt] = useState(
-		createTaskInitialTargetDate.value || '',
-	)
-	const [tagsStr, setTagsStr] = useState('')
-	const [depsStr, setDepsStr] = useState('')
-	const [body, setBody] = useState('')
-	const [isSaving, setIsSaving] = useState(false)
-	const [error, setError] = useState<string | null>(null)
-
-	// Reset form synchronously whenever a new open session begins
-	useLayoutEffect(() => {
-		setTitle('')
-		setSummary('')
-		setStatus(getDefaultStatus())
-		setPriority('medium')
-		setMilestone('')
-		setTargetAt(createTaskInitialTargetDate.value || '')
-		setTagsStr('')
-		setDepsStr('')
-		setBody('')
-		setIsSaving(false)
-		setError(null)
-	}, [session])
-
-	const priorityColor = priorityList.find((p) => p.id === priority)?.color
-
-	async function handleSubmit(e: Event) {
+	async function handleSubmit(e: SubmitEvent) {
 		e.preventDefault()
-		if (!title.trim()) {
+		const currentTitle = title()
+		const currentSummary = summary()
+		if (!currentTitle.trim()) {
 			setError(t('task_title_required'))
 			return
 		}
-		if (!summary.trim()) {
+		if (!currentSummary.trim()) {
 			setError(t('task_summary_required'))
 			return
 		}
@@ -124,62 +116,75 @@ function CreateTaskDialog({
 		setIsSaving(true)
 		setError(null)
 
-		const parsedTags = tagsStr
+		const parsedTags = tagsStr()
 			.split(',')
-			.map((t) => t.trim())
+			.map((tag) => tag.trim())
 			.filter(Boolean)
 
-		const parsedDeps = depsStr
+		const parsedDeps = depsStr()
 			.split(',')
 			.map((d) => d.trim())
 			.filter(Boolean)
 
+		const currentStatus = status()
+		const currentPriority = priority()
+		const currentMilestone = milestone()
+		const currentTargetAt = targetAt()
+		const currentBody = body()
+
 		const payload = {
-			title: title.trim(),
-			summary: summary.trim(),
-			status,
-			priority,
-			milestone: milestone.trim() === '' ? undefined : milestone.trim(),
-			target_at: targetAt.trim() === '' ? undefined : targetAt.trim(),
+			title: currentTitle.trim(),
+			summary: currentSummary.trim(),
+			status: currentStatus,
+			priority: currentPriority,
+			milestone:
+				currentMilestone.trim() === '' ? undefined : currentMilestone.trim(),
+			target_at:
+				currentTargetAt.trim() === '' ? undefined : currentTargetAt.trim(),
 			tags: parsedTags,
 			dependencies: parsedDeps,
-			body,
+			body: currentBody,
 		}
 
-		if (mode.value !== 'live') {
+		if (mode() !== 'live') {
 			const now = new Date().toISOString()
 			const createdTask: Task = {
 				id: `task-${Date.now().toString(36)}`,
-				title: title.trim(),
-				summary: summary.trim(),
-				status,
-				priority,
-				milestone: milestone.trim() === '' ? undefined : milestone.trim(),
-				target_at: targetAt.trim() === '' ? undefined : targetAt.trim(),
+				title: currentTitle.trim(),
+				summary: currentSummary.trim(),
+				status: currentStatus,
+				priority: currentPriority,
+				milestone:
+					currentMilestone.trim() === '' ? undefined : currentMilestone.trim(),
+				target_at:
+					currentTargetAt.trim() === '' ? undefined : currentTargetAt.trim(),
 				tags: parsedTags,
 				dependencies: parsedDeps,
-				body,
-				...countCriteria(body),
+				body: currentBody,
+				...countCriteria(currentBody),
 				created_at: now,
 				changed_at: now,
 			}
 			upsertTask(createdTask)
 			closeModal()
-			activeTaskDetailId.value = createdTask.id
+			setActiveTaskDetailId(createdTask.id)
 			setIsSaving(false)
 			return
 		}
 
 		try {
+			const milestoneTitle =
+				milestones().find((m) => m.id === currentMilestone)?.title
+				?? currentMilestone
 			const createdTask = await saveTask(
 				'/api/tasks',
 				'POST',
 				payload,
-				milestoneList.find((m) => m.id === milestone)?.title ?? milestone,
+				milestoneTitle,
 			)
 			upsertTask(createdTask)
 			closeModal()
-			activeTaskDetailId.value = createdTask.id
+			setActiveTaskDetailId(createdTask.id)
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err))
 		} finally {
@@ -189,9 +194,9 @@ function CreateTaskDialog({
 
 	return (
 		<Modal
-			open={open}
+			open={props.open}
 			onClose={closeModal}
-			onExited={onExited}
+			onExited={() => props.onExited()}
 			size='md'
 			mobileSheet
 			testId='create-task-modal'
@@ -210,201 +215,37 @@ function CreateTaskDialog({
 					</button>
 				</div>
 
-				<div class='jk-dialog-body jk-modal-grid-body'>
-					{error && (
-						<div class='jk-grid-alert' role='alert'>
-							<span>{error}</span>
-						</div>
-					)}
-
-					<div class='jk-grid-field'>
-						<label for='task-create-title' class='jk-grid-field-label'>
-							<span>
-								{t('task_field_title')} <span class='jk-required'>*</span>
-							</span>
-						</label>
-						<input
-							id='task-create-title'
-							type='text'
-							value={title}
-							onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
-							placeholder={t('task_title_placeholder')}
-							class='jk-grid-field-control'
-							required
-							aria-label={t('arial_new_task_title')}
-							data-testid='task-create-title-input'
-						/>
-					</div>
-
-					<div class='jk-grid-field'>
-						<label for='task-create-summary' class='jk-grid-field-label'>
-							<span>
-								{t('task_field_summary')} <span class='jk-required'>*</span>
-							</span>
-						</label>
-						<textarea
-							id='task-create-summary'
-							value={summary}
-							onInput={(e) =>
-								setSummary((e.target as HTMLTextAreaElement).value)
-							}
-							placeholder={t('task_summary_placeholder')}
-							class='jk-grid-field-control'
-							rows={2}
-							required
-							aria-label={t('arial_new_task_summary')}
-							data-testid='task-create-summary-input'
-						/>
-					</div>
-
-					<div class='jk-grid-form-4'>
-						<div class='jk-grid-field'>
-							<label for='task-create-status' class='jk-grid-field-label'>
-								{t('task_field_column')}
-							</label>
-							<select
-								id='task-create-status'
-								value={status}
-								onChange={(e) =>
-									setStatus((e.target as HTMLSelectElement).value)
-								}
-								class='jk-grid-field-control'
-								aria-label={t('arial_select_initial_column')}
-							>
-								{cols.map((c) => (
-									<option key={c.id} value={c.id}>
-										{c.name}
-									</option>
-								))}
-							</select>
-						</div>
-
-						<div class='jk-grid-field'>
-							<label for='task-create-priority' class='jk-grid-field-label'>
-								<span>{t('task_field_priority')}</span>
-								{priorityColor && (
-									<span
-										class='jk-priority-swatch'
-										style={{ backgroundColor: priorityColor }}
-										aria-hidden='true'
-									/>
-								)}
-							</label>
-							<select
-								id='task-create-priority'
-								value={priority}
-								onChange={(e) =>
-									setPriority((e.target as HTMLSelectElement).value as Priority)
-								}
-								class='jk-grid-field-control'
-								aria-label={t('arial_select_initial_priority')}
-							>
-								{priorityList.map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.name}
-									</option>
-								))}
-							</select>
-						</div>
-
-						<div class='jk-grid-field'>
-							<label for='task-create-milestone' class='jk-grid-field-label'>
-								{t('task_field_milestone')}
-							</label>
-							<select
-								id='task-create-milestone'
-								data-testid='task-create-milestone-select'
-								value={milestone}
-								onChange={(e) =>
-									setMilestone((e.target as HTMLSelectElement).value)
-								}
-								class='jk-grid-field-control'
-								aria-label={t('arial_select_milestone')}
-							>
-								<option value=''>{t('none')}</option>
-								{milestoneList.map((m) => (
-									<option key={m.id} value={m.id}>
-										{m.title}
-									</option>
-								))}
-							</select>
-						</div>
-
-						<div class='jk-grid-field'>
-							<label for='task-create-target-at' class='jk-grid-field-label'>
-								{t('task_field_target_at')}
-							</label>
-							<input
-								id='task-create-target-at'
-								type='datetime-local'
-								value={targetAt}
-								onInput={(e) =>
-									setTargetAt((e.target as HTMLInputElement).value)
-								}
-								class='jk-grid-field-control'
-								aria-label={t('arial_select_target_at')}
-								data-testid='task-create-target-at-input'
-							/>
-						</div>
-					</div>
-
-					<div class='jk-grid-form-2'>
-						<div class='jk-grid-field'>
-							<label for='task-create-tags' class='jk-grid-field-label'>
-								{t('task_field_tags')}
-							</label>
-							<input
-								id='task-create-tags'
-								type='text'
-								value={tagsStr}
-								onInput={(e) =>
-									setTagsStr((e.target as HTMLInputElement).value)
-								}
-								placeholder='frontend, ui/ux, api'
-								class='jk-grid-field-control'
-								aria-label={t('arial_new_task_tags')}
-							/>
-						</div>
-
-						<div class='jk-grid-field'>
-							<label for='task-create-deps' class='jk-grid-field-label'>
-								{t('task_field_dependencies')}
-							</label>
-							<input
-								id='task-create-deps'
-								type='text'
-								value={depsStr}
-								onInput={(e) =>
-									setDepsStr((e.target as HTMLInputElement).value)
-								}
-								placeholder='260901-task-a, 260901-task-b'
-								class='jk-grid-field-control jk-mono'
-								aria-label={t('arial_new_task_dependencies')}
-							/>
-						</div>
-					</div>
-
-					<div class='jk-grid-field jk-grid-field-grow'>
-						<label for='task-create-body' class='jk-grid-field-label'>
-							{t('task_field_body')}
-						</label>
-						<textarea
-							id='task-create-body'
-							value={body}
-							placeholder={t('task_create_body_placeholder')}
-							onInput={(e) => setBody((e.target as HTMLTextAreaElement).value)}
-							class='jk-grid-field-control jk-mono'
-							rows={6}
-							aria-label={t('arial_new_task_body')}
-						/>
-					</div>
-				</div>
+				<TaskFormFields
+					mode='create'
+					error={error()}
+					title={title()}
+					onTitleInput={setTitle}
+					summary={summary()}
+					onSummaryInput={setSummary}
+					status={status()}
+					onStatusChange={setStatus}
+					priority={priority()}
+					onPriorityChange={setPriority}
+					milestone={milestone()}
+					onMilestoneChange={setMilestone}
+					targetAt={targetAt()}
+					onTargetAtInput={setTargetAt}
+					tagsStr={tagsStr()}
+					onTagsInput={setTagsStr}
+					depsStr={depsStr()}
+					onDepsInput={setDepsStr}
+					body={body()}
+					onBodyInput={setBody}
+					columns={config().board.columns}
+					priorities={configuredPriorities()}
+					milestones={milestones()}
+				/>
 
 				<div class='jk-task-detail-footer'>
 					<button
 						type='button'
 						onClick={closeModal}
-						disabled={isSaving}
+						disabled={isSaving()}
 						class='jk-modal-footer-btn jk-modal-footer-cancel jk-glass-cell'
 						aria-label={t('arial_cancel_create')}
 						data-testid='create-task-cancel-button'
@@ -413,12 +254,12 @@ function CreateTaskDialog({
 					</button>
 					<button
 						type='submit'
-						disabled={isSaving}
+						disabled={isSaving()}
 						class='jk-modal-footer-btn jk-modal-footer-primary jk-glass-cell'
 						aria-label={t('arial_create_task')}
 						data-testid='create-task-submit-button'
 					>
-						{isSaving ? t('task_creating') : t('task_create')}
+						{isSaving() ? t('task_creating') : t('task_create')}
 					</button>
 				</div>
 			</form>

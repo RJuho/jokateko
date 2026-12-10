@@ -3,6 +3,7 @@ import http from 'node:http'
 import https from 'node:https'
 import { resolve } from 'node:path'
 import * as esbuild from 'esbuild'
+import { solidPlugin } from './solid-plugin.ts'
 
 const port = Number(process.env.PORT) || 4321
 const host = process.env.HOST || '127.0.0.1'
@@ -19,7 +20,13 @@ function isAllowedHostHeader(
 	} catch {
 		return false
 	}
-	if (parsed.username || parsed.password || parsed.pathname !== '/') {
+	if (
+		parsed.username
+		|| parsed.password
+		|| parsed.pathname !== '/'
+		|| parsed.search !== ''
+		|| parsed.hash !== ''
+	) {
 		return false
 	}
 	const hostname = parsed.hostname.toLowerCase()
@@ -79,8 +86,8 @@ const jsContext = await esbuild.context({
 	bundle: true,
 	format: 'esm',
 	platform: 'browser',
-	jsx: 'automatic',
-	jsxImportSource: 'preact',
+	conditions: ['solid', 'browser', 'development'],
+	plugins: [solidPlugin({ dev: true, root: webDir })],
 	sourcemap: 'inline',
 	define: {
 		'process.env.NODE_ENV': JSON.stringify('development'),

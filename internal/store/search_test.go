@@ -40,7 +40,7 @@ func TestFullTextSearch(t *testing.T) {
 		Status:     model.MilestoneStatusOpen,
 		TargetDate: "2026-09-15",
 		Tags:       []string{"release", "mvp"},
-		Summary:    "Deliver core local daemon with file watcher, in-memory SQLite, and live Preact Kanban.",
+		Summary:    "Deliver core local daemon with file watcher, in-memory SQLite, and live Solid.js Kanban.",
 		Body:       "The MVP delivery milestone encapsulates all foundational capabilities.",
 	}
 	if err := st.UpsertMilestone(ctx, milestone); err != nil {

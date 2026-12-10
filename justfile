@@ -207,23 +207,36 @@ install-antigravity:
 [group('agents')]
 ai-setup: skills agents mcp-sync claude-plugins
 
-# Restore the shared agent skills from skills-lock.json into .agents/skills/ and link them into .claude/skills/
+# Restore the shared agent skills from skills-lock.json and approved npm packages into .agents/skills/ and link them into .claude/skills/
 [group('agents')]
-skills:
+skills: deps
     #!/usr/bin/env bash
     set -euo pipefail
-    skills=$(jq -r '.skills | keys[] | if test("\\A[a-z][a-z0-9]*(-[a-z0-9]+)*\\z") then . else error("invalid skill name: " + .) end' skills-lock.json)
+    skills=$(jq -r '.skills | keys[] | if test("\\A[a-z][a-z0-9]*([.-][a-z0-9]+)*\\z") then . else error("invalid skill name: " + .) end' skills-lock.json)
     DISABLE_TELEMETRY=1 pnpm dlx --yes {{ skills_cli }} experimental_install
-    mkdir -p .claude/skills
+    mkdir -p .agents/skills .claude/skills
+    keep="$skills"
+    # Also expose pnpm-approved package-bundled skills (e.g. solid-2.0-cheatsheet from solid-js)
+    if [ -d web/.agents/skills ]; then
+        for pkg_skill in web/.agents/skills/*; do
+            [ -L "$pkg_skill" ] || [ -d "$pkg_skill" ] || continue
+            name=$(basename -- "$pkg_skill")
+            [[ "$name" =~ ^[a-z][a-z0-9]*([.-][a-z0-9]+)*$ ]] || continue
+            if ! printf '%s\n' "$skills" | grep -Fxq -- "$name"; then
+                ln -sfn -- "../../$pkg_skill" ".agents/skills/$name"
+                keep="${keep}"$'\n'"${name}"
+            fi
+        done
+    fi
     while IFS= read -r s; do
         [ -n "$s" ] || continue
         [ -d ".agents/skills/$s" ] || { echo "missing restored skill directory: .agents/skills/$s" >&2; exit 1; }
         ln -sfn -- "../../.agents/skills/$s" ".claude/skills/$s"
-    done <<< "$skills"
-    for link in .claude/skills/*; do
+    done <<< "$keep"
+    for link in .agents/skills/* .claude/skills/*; do
         [ -L "$link" ] || continue
         name=$(basename -- "$link")
-        if ! printf '%s\n' "$skills" | grep -Fxq -- "$name"; then
+        if ! printf '%s\n' "$keep" | grep -Fxq -- "$name"; then
             rm -f -- "$link"
         fi
     done

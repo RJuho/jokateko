@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { flush } from 'solid-js'
 import {
 	activeSortMode,
 	allTags,
@@ -15,9 +16,11 @@ import {
 	removeTask,
 	resetFilters,
 	setColumnSortMode,
+	setConfig,
 	setMilestoneFilter,
 	setSearchQuery,
 	setSortMode,
+	setTasks,
 	tasks,
 	togglePriorityFilter,
 	toggleStateFilter,
@@ -25,7 +28,7 @@ import {
 	upsertTask,
 } from './store'
 
-describe('Preact Signals State Store', () => {
+describe('Solid 2.0 State Store', () => {
 	it('initializes cleanly from snapshot', () => {
 		initFromSnapshot({
 			config: {
@@ -55,11 +58,12 @@ describe('Preact Signals State Store', () => {
 			strategies: [],
 			glossary: [],
 		})
+		flush()
 
-		assert.equal(mode.value, 'static')
-		assert.equal(config.value.project.name, 'Snapshot Board')
-		assert.equal(tasks.value.length, 1)
-		assert.equal(tasks.value[0].title, 'First Task')
+		assert.equal(mode(), 'static')
+		assert.equal(config().project.name, 'Snapshot Board')
+		assert.equal(tasks().length, 1)
+		assert.equal(tasks()[0].title, 'First Task')
 	})
 
 	it('upserts and removes tasks reactively', () => {
@@ -75,9 +79,10 @@ describe('Preact Signals State Store', () => {
 			total_criteria: 0,
 			completed_criteria: 0,
 		})
+		flush()
 
-		assert.equal(tasks.value.length, 2)
-		assert.equal(tasks.value.find((t) => t.id === 't-2')?.title, 'Second Task')
+		assert.equal(tasks().length, 2)
+		assert.equal(tasks().find((t) => t.id === 't-2')?.title, 'Second Task')
 
 		// Update existing
 		upsertTask({
@@ -92,26 +97,28 @@ describe('Preact Signals State Store', () => {
 			total_criteria: 0,
 			completed_criteria: 0,
 		})
+		flush()
 
-		assert.equal(tasks.value.length, 2)
+		assert.equal(tasks().length, 2)
 		assert.equal(
-			tasks.value.find((t) => t.id === 't-2')?.title,
+			tasks().find((t) => t.id === 't-2')?.title,
 			'Second Task Updated',
 		)
-		assert.equal(tasks.value.find((t) => t.id === 't-2')?.priority, 'critical')
+		assert.equal(tasks().find((t) => t.id === 't-2')?.priority, 'critical')
 
 		// Remove task
 		removeTask('t-2')
-		assert.equal(tasks.value.length, 1)
+		flush()
+		assert.equal(tasks().length, 1)
 		assert.equal(
-			tasks.value.find((t) => t.id === 't-2'),
+			tasks().find((t) => t.id === 't-2'),
 			undefined,
 		)
 	})
 
 	it('filters tasks by search query, tags, priority, and milestone', () => {
 		resetFilters()
-		tasks.value = [
+		setTasks([
 			{
 				id: 't-alpha',
 				title: 'Alpha Login',
@@ -134,74 +141,89 @@ describe('Preact Signals State Store', () => {
 				milestone: 'm2',
 				summary: 'Admin dashboard',
 				dependencies: [],
-				body: 'React and Preact components',
+				body: 'Solid.js and TypeScript components',
 				total_criteria: 0,
 				completed_criteria: 0,
 			},
-		]
+		])
+		flush()
 
 		// 1. Search Query across title, body, and tags
 		setSearchQuery('login')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, 't-alpha')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, 't-alpha')
 
 		setSearchQuery('cookies')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, 't-alpha')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, 't-alpha')
 
 		setSearchQuery('security')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, 't-alpha')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, 't-alpha')
 
 		resetFilters()
+		flush()
 
 		// 2. Tag Filter
 		toggleTagFilter('ui')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, 't-beta')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, 't-beta')
 
 		resetFilters()
+		flush()
 
 		// 3. Priority Filter
 		togglePriorityFilter('high')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, 't-alpha')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, 't-alpha')
 
 		resetFilters()
+		flush()
 
 		// 4. Milestone Filter
 		setMilestoneFilter('m2')
-		assert.equal(filteredTasks.value.length, 1)
-		assert.equal(filteredTasks.value[0].id, 't-beta')
+		flush()
+		assert.equal(filteredTasks().length, 1)
+		assert.equal(filteredTasks()[0].id, 't-beta')
 
 		resetFilters()
+		flush()
 
 		// 5. State Filter
 		toggleStateFilter('col1')
-		assert.equal(filteredTasks.value.length, 2)
+		flush()
+		assert.equal(filteredTasks().length, 2)
 		toggleStateFilter('non_existent')
-		assert.equal(filteredTasks.value.length, 2)
+		flush()
+		assert.equal(filteredTasks().length, 2)
 		resetFilters()
 		toggleStateFilter('non_existent')
-		assert.equal(filteredTasks.value.length, 0)
+		flush()
+		assert.equal(filteredTasks().length, 0)
 
 		resetFilters()
-		assert.equal(filteredTasks.value.length, 2)
+		flush()
+		assert.equal(filteredTasks().length, 2)
 	})
 
 	it('computes columnTasks groupings correctly', () => {
 		resetFilters()
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			board: {
 				columns: [
 					{ id: 'col1', name: 'Col 1', color: '#111' },
 					{ id: 'col2', name: 'Col 2', color: '#222' },
 				],
 			},
-		}
+		}))
 
-		tasks.value = [
+		setTasks([
 			{
 				id: 't1',
 				title: 'Task 1',
@@ -226,9 +248,10 @@ describe('Preact Signals State Store', () => {
 				total_criteria: 0,
 				completed_criteria: 0,
 			},
-		]
+		])
+		flush()
 
-		const grouped = columnTasks.value
+		const grouped = columnTasks()
 		assert.equal(grouped.col1.length, 1)
 		assert.equal(grouped.col2.length, 1)
 		assert.equal(grouped.col1[0].id, 't1')
@@ -236,7 +259,7 @@ describe('Preact Signals State Store', () => {
 	})
 
 	it('computes unique sorted allTags list', () => {
-		tasks.value = [
+		setTasks([
 			{
 				id: 't1',
 				title: 'T1',
@@ -261,47 +284,51 @@ describe('Preact Signals State Store', () => {
 				total_criteria: 0,
 				completed_criteria: 0,
 			},
-		]
+		])
+		flush()
 
-		assert.deepEqual(allTags.value, ['apple', 'banana', 'zebra'])
+		assert.deepEqual(allTags(), ['apple', 'banana', 'zebra'])
 	})
 
 	it('computes configuredPriorities from config or falls back to default', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			priorities: undefined,
-		}
+		}))
+		flush()
 		assert.deepEqual(
-			configuredPriorities.value.map((p) => p.id),
+			configuredPriorities().map((p) => p.id),
 			['critical', 'high', 'medium', 'low'],
 		)
 
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			priorities: [
 				{ id: 'p0', name: 'P0 - Blocker', color: '#ff0000' },
 				{ id: 'p1', name: 'P1 - High', color: '#ff8800' },
 			],
-		}
-		assert.deepEqual(configuredPriorities.value, [
+		}))
+		flush()
+		assert.deepEqual(configuredPriorities(), [
 			{ id: 'p0', name: 'P0 - Blocker', color: '#ff0000' },
 			{ id: 'p1', name: 'P1 - High', color: '#ff8800' },
 		])
 	})
 
 	it('computes configuredTiers from config or falls back to default', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			tiers: undefined,
-		}
+		}))
+		flush()
 		assert.deepEqual(
-			configuredTiers.value.map((t) => t.id),
+			configuredTiers().map((t) => t.id),
 			['1', '2', '3'],
 		)
-		assert.equal(configuredTiers.value[0].name, 'Tier 1')
+		assert.equal(configuredTiers()[0].name, 'Tier 1')
 
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			tiers: [
 				{
 					id: 'core',
@@ -318,27 +345,28 @@ describe('Preact Signals State Store', () => {
 					color: '#10b981',
 				},
 			],
-		}
+		}))
+		flush()
 		assert.deepEqual(
-			configuredTiers.value.map((t) => t.id),
+			configuredTiers().map((t) => t.id),
 			['core', 'extended'],
 		)
-		assert.equal(configuredTiers.value[0].title, 'Invariants')
+		assert.equal(configuredTiers()[0].title, 'Invariants')
 	})
 
 	it('reactively sorts columnTasks based on activeSortMode and resets to default', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			board: {
-				...config.value.board,
+				...prev.board,
 				columns: [
 					{ id: 'backlog', name: 'Backlog', color: '#94a3b8' },
 					{ id: 'in_progress', name: 'In Progress', color: '#fbbf24' },
 				],
 			},
-		}
+		}))
 
-		tasks.value = [
+		setTasks([
 			{
 				id: 't-1',
 				title: 'Zebra',
@@ -378,51 +406,55 @@ describe('Preact Signals State Store', () => {
 				completed_criteria: 0,
 				changed_at: '2026-09-03T00:00:00Z',
 			},
-		]
+		])
 
 		// 1. Default sort: Priority critical (t-2) > medium (t-3) > low (t-1)
 		setSortMode('default')
+		flush()
 		assert.deepEqual(
-			columnTasks.value.backlog.map((t) => t.id),
+			columnTasks().backlog.map((t) => t.id),
 			['t-2', 't-3', 't-1'],
 		)
 
 		// 2. Alphabetical sort: Apple (t-2) > Mango (t-3) > Zebra (t-1)
 		setSortMode('title')
+		flush()
 		assert.deepEqual(
-			columnTasks.value.backlog.map((t) => t.id),
+			columnTasks().backlog.map((t) => t.id),
 			['t-2', 't-3', 't-1'],
 		)
 
 		// 3. Recently changed sort: t-3 (Sep 03) > t-2 (Sep 02) > t-1 (Sep 01)
 		setSortMode('changed_at')
+		flush()
 		assert.deepEqual(
-			columnTasks.value.backlog.map((t) => t.id),
+			columnTasks().backlog.map((t) => t.id),
 			['t-3', 't-2', 't-1'],
 		)
 
 		// 4. Reset filters resets activeSortMode to default
 		resetFilters()
-		assert.equal(activeSortMode.value, 'default')
+		flush()
+		assert.equal(activeSortMode(), 'default')
 		assert.deepEqual(
-			columnTasks.value.backlog.map((t) => t.id),
+			columnTasks().backlog.map((t) => t.id),
 			['t-2', 't-3', 't-1'],
 		)
 	})
 
 	it('supports independent per-column sorting via columnSortModes', () => {
-		config.value = {
-			...config.value,
+		setConfig((prev) => ({
+			...prev,
 			board: {
-				...config.value.board,
+				...prev.board,
 				columns: [
 					{ id: 'backlog', name: 'Backlog', color: '#94a3b8' },
 					{ id: 'ready', name: 'Ready', color: '#60a5fa' },
 				],
 			},
-		}
+		}))
 
-		tasks.value = [
+		setTasks([
 			{
 				id: 'b-1',
 				title: 'Zebra',
@@ -475,7 +507,8 @@ describe('Preact Signals State Store', () => {
 				completed_criteria: 0,
 				created_at: '2026-09-03T00:00:00Z',
 			},
-		]
+		])
+		flush()
 
 		// Initially both default
 		assert.equal(getColumnSortMode('backlog'), 'default')
@@ -484,25 +517,27 @@ describe('Preact Signals State Store', () => {
 		// Set backlog to 'changed_at' and ready to 'title'
 		setColumnSortMode('backlog', 'changed_at')
 		setColumnSortMode('ready', 'title')
+		flush()
 
 		assert.equal(getColumnSortMode('backlog'), 'changed_at')
 		assert.equal(getColumnSortMode('ready'), 'title')
 
 		// Backlog sorted by changed_at desc: b-2 (Sep 02) > b-1 (Sep 01)
 		assert.deepEqual(
-			columnTasks.value.backlog.map((t) => t.id),
+			columnTasks().backlog.map((t) => t.id),
 			['b-2', 'b-1'],
 		)
 
 		// Ready sorted by title A-Z: Alpha (r-2) > Beta (r-1)
 		assert.deepEqual(
-			columnTasks.value.ready.map((t) => t.id),
+			columnTasks().ready.map((t) => t.id),
 			['r-2', 'r-1'],
 		)
 
 		// Reset filters resets all column sorts
 		resetFilters()
-		assert.deepEqual(columnSortModes.value, {})
+		flush()
+		assert.deepEqual(columnSortModes(), {})
 		assert.equal(getColumnSortMode('backlog'), 'default')
 		assert.equal(getColumnSortMode('ready'), 'default')
 	})

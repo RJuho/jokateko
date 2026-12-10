@@ -37,7 +37,7 @@ test.describe('Kanban Board & Real-Time Filtering E2E', () => {
 					status: 'done',
 					priority: 'low',
 					tags: ['frontend', 'ui'],
-					summary: 'Build clean UI view component with Preact',
+					summary: 'Build clean UI view component with Solid.js',
 				},
 			],
 		})
