@@ -78,6 +78,7 @@
 		--status-success-ink: oklch(14% 0.02 152);
 		--status-warning: oklch(80% 0.15 78);
 		--status-warning-ink: oklch(15% 0.02 78);
+		--status-blocked: oklch(80% 0.15 78);
 		--status-danger: oklch(70% 0.19 25);
 		--status-danger-ink: oklch(14% 0.02 25);
 		--status-live: oklch(68% 0.18 150);
@@ -194,6 +195,7 @@
 		--status-success-ink: oklch(0% 0 0);
 		--status-warning: oklch(83% 0.16 80);
 		--status-warning-ink: oklch(0% 0 0);
+		--status-blocked: var(--status-warning);
 		--status-danger: oklch(72% 0.2 25);
 		--status-danger-ink: oklch(0% 0 0);
 		--status-live: oklch(72% 0.19 150);
@@ -244,6 +246,7 @@
 			--status-info: LinkText;
 			--status-success: CanvasText;
 			--status-warning: CanvasText;
+			--status-blocked: CanvasText;
 			--status-danger: CanvasText;
 			--status-live: Highlight;
 			--status-reconnecting: Highlight;

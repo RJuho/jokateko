@@ -76,11 +76,13 @@
 	.jk-btn[data-variant="cell"]:is([aria-current="page"], [aria-pressed="true"]),
 	.jk-btn[data-variant="cell"]:hover:not(:disabled) {
 		background-color: transparent;
+		border-color: var(--rule);
 		color: var(--glass-ink);
 	}
 
 	.jk-btn[data-variant="cell"]:active:not(:disabled) {
 		background-color: transparent;
+		border-color: var(--rule);
 	}
 
 	/* Button sizes & shapes */
