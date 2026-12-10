@@ -1,9 +1,8 @@
-import { useEffect } from 'preact/hooks'
+import { Match, onSettled, Switch } from 'solid-js'
 import { KanbanBoard } from './components/board/KanbanBoard'
 import { MilestoneCards } from './components/board/MilestoneCards'
 import { CalendarView } from './components/calendar/CalendarView'
 import { FilterBar } from './components/common/FilterBar'
-import { Footer } from './components/common/Footer'
 import { Header } from './components/common/Header'
 import { ValidationBanner } from './components/common/ValidationBanner'
 import { GlossaryView } from './components/glossary/GlossaryView'
@@ -21,86 +20,86 @@ import {
 	fetchLiveBoard,
 	fetchLiveEntities,
 	initFromSnapshot,
-	mode,
-	validationWarnings,
+	setMode,
+	setValidationWarnings,
 } from './state/store'
+import { initReededGlassEngine } from './utils/reededGlass'
 
 export function App() {
-	const currentTab = activeTab.value
-
-	useEffect(() => {
+	onSettled(() => {
+		const cleanupGlass = initReededGlassEngine()
 		const cleanupRouter = initRouter()
 		const res = bootstrap()
 		if (res.mode === 'client') {
 			if (res.snapshot) {
 				initFromSnapshot(res.snapshot, res.warnings, 'client')
 			} else if (res.warnings.length > 0) {
-				validationWarnings.value = res.warnings
+				setValidationWarnings(res.warnings)
 			}
 		} else if (res.mode === 'static') {
 			if (res.snapshot) {
 				initFromSnapshot(res.snapshot, res.warnings, 'static')
 			} else {
-				mode.value = 'static'
-				validationWarnings.value = res.warnings
+				setMode('static')
+				setValidationWarnings(res.warnings)
 			}
 		} else if (res.mode === 'live') {
-			mode.value = 'live'
+			setMode('live')
 			fetchLiveBoard()
 			fetchLiveEntities()
 			startSSE()
 		}
 
 		return () => {
+			cleanupGlass()
 			cleanupRouter()
 			stopSSE()
 		}
-	}, [])
+	})
 
 	return (
-		<div class='h-dvh bg-base-100 flex flex-col font-sans text-base-content overflow-hidden'>
+		<div class='jk-shell'>
 			{/* Application Header */}
 			<Header />
 
 			{/* Main Content Area: Fits fixed screen height without double body scrollbars */}
-			<div class='flex-1 min-h-0 flex flex-col overflow-hidden'>
-				<div class='w-full px-3 sm:px-4 md:px-6 pt-2 shrink-0'>
+			<div class='jk-shell-main'>
+				<div class='jk-banner-slot'>
 					<ValidationBanner />
 				</div>
 
-				{currentTab === 'board' && (
-					<div class='flex-1 min-h-0 flex flex-col overflow-hidden'>
-						<div class='shrink-0'>
-							<MilestoneCards />
+				<Switch>
+					<Match when={activeTab() === 'board'}>
+						<div class='jk-shell-main'>
+							<div class='jk-shrink-0'>
+								<MilestoneCards />
+							</div>
+							<div class='jk-shrink-0'>
+								<FilterBar showTaskCount={false} />
+							</div>
+							<KanbanBoard />
 						</div>
-						<div class='shrink-0'>
-							<FilterBar />
+					</Match>
+
+					<Match when={activeTab() === 'calendar'}>
+						<div class='jk-shell-main'>
+							<CalendarView />
 						</div>
-						<KanbanBoard />
-					</div>
-				)}
+					</Match>
 
-				{currentTab === 'calendar' && (
-					<div class='flex-1 min-h-0 flex flex-col overflow-hidden'>
-						<CalendarView />
-					</div>
-				)}
+					<Match when={activeTab() === 'strategies'}>
+						<div class='jk-shell-scroll'>
+							<StrategiesView />
+						</div>
+					</Match>
 
-				{currentTab === 'strategies' && (
-					<div class='flex-1 min-h-0 overflow-y-auto'>
-						<StrategiesView />
-					</div>
-				)}
-
-				{currentTab === 'glossary' && (
-					<div class='flex-1 min-h-0 overflow-y-auto'>
-						<GlossaryView />
-					</div>
-				)}
+					<Match when={activeTab() === 'glossary'}>
+						<div class='jk-shell-scroll'>
+							<GlossaryView />
+						</div>
+					</Match>
+				</Switch>
 			</div>
-
-			{/* Minimalistic Footer on all pages (desktop bottom bar, hidden on mobile) */}
-			<Footer />
 
 			{/* Interactive Modals */}
 			<TaskDetailModal />

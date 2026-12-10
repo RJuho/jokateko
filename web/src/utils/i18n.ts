@@ -1,4 +1,4 @@
-import { effect } from '@preact/signals'
+import { createEffect, createRoot, runWithOwner } from 'solid-js'
 import { config } from '../state/store'
 
 /**
@@ -154,7 +154,7 @@ export const defaultTranslations = {
 	about_tab_licenses: 'Open Source Licenses',
 	about_overview_title: 'Zero-Dependency, Tasks-as-Code Architecture',
 	about_overview_text:
-		'Jokateko operates on a "Spec-First" philosophy, where version-controlled Markdown files inside your repository are the single source of truth. It compiles down to a single auditable, zero-CGO binary with embedded Preact and Model Context Protocol (MCP) support.',
+		'Jokateko operates on a "Spec-First" philosophy, where version-controlled Markdown files inside your repository are the single source of truth. It compiles down to a single auditable, zero-CGO binary with embedded Solid.js and Model Context Protocol (MCP) support.',
 	about_github_repo: 'GitHub Repository',
 	about_platform: 'Platform: {platform}',
 	about_cli_title: 'Terminal CLI Commands',
@@ -183,8 +183,10 @@ export const defaultTranslations = {
 	arial_search_results: 'Search results',
 	arial_theme_toggle: 'Toggle light and dark theme',
 	arial_theme_dark: 'Toggle dark theme',
+	arial_theme_system_label: 'System theme',
 	arial_theme_light_label: 'Light theme',
 	arial_theme_dark_label: 'Dark theme',
+	arial_theme_oled_label: 'Black (OLED) theme',
 	arial_filter_tasks: 'Filter tasks',
 	arial_filter_by_state: 'Filter by state',
 	arial_filter_by_priority: 'Filter by priority',
@@ -329,7 +331,7 @@ export type TranslationKey = keyof typeof defaultTranslations
  * locale is unset or not a valid tag.
  */
 export function uiLocale(): string | undefined {
-	const tag = config.value.project?.locale?.trim()
+	const tag = config().project?.locale?.trim()
 	if (!tag) return undefined
 	try {
 		return Intl.getCanonicalLocales(tag)[0]
@@ -343,7 +345,7 @@ export function uiLocale(): string | undefined {
  * If not translated in the active configuration, falls back to default English.
  */
 export function t(key: TranslationKey | string, fallback?: string): string {
-	const userTranslations = config.value.translations as
+	const userTranslations = config().translations as
 		| Record<string, string | undefined>
 		| undefined
 	const translated = userTranslations?.[key]
@@ -396,9 +398,24 @@ export function tf(
  * the page keeps its original lang. Returns a function that stops syncing.
  */
 export function initDocumentLang(): () => void {
+	if (typeof document === 'undefined') {
+		return () => {}
+	}
 	const root = document.documentElement
 	const initialLang = root.lang
-	return effect(() => {
-		root.lang = uiLocale() ?? initialLang
+	let disposeRoot: (() => void) | undefined
+	runWithOwner(null, () => {
+		createRoot((dispose) => {
+			disposeRoot = dispose
+			createEffect(
+				() => uiLocale() ?? initialLang,
+				(lang) => {
+					root.lang = lang
+				},
+			)
+		})
 	})
+	return () => {
+		disposeRoot?.()
+	}
 }

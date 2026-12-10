@@ -1,110 +1,117 @@
-import { Check, Link } from 'lucide-preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { useMermaidDiagrams } from '../../hooks/useMermaidDiagrams'
+import { Check, Link } from '@lucide/solid'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { navigateTo } from '../../router'
 import {
 	activeStrategyId,
 	configuredTiers,
 	filters,
+	setActiveStrategyId,
 	strategies,
 } from '../../state/store'
-import { copyToClipboard } from '../../utils/clipboard'
-import { getContrastTextColor } from '../../utils/colors'
+import { isDarkTheme } from '../../state/theme'
+import { CopyButton, CopyIdButton } from '../../ui/CopyButton'
+import { MarkdownContent } from '../../ui/MarkdownContent'
 import { t, tf } from '../../utils/i18n'
 import { matchesQuery, normalizeQuery } from '../../utils/search'
 import { TagBadge } from '../common/Badge'
 
 export function StrategiesView() {
-	const allStrategies = strategies.value
-	const tierList = configuredTiers.value
-	const [selectedTier, setSelectedTier] = useState<string | number>(0)
-	const [selectedTag, setSelectedTag] = useState<string | null>(null)
-	const [openedStrategyIds, setOpenedStrategyIds] = useState<Set<string>>(
+	const [selectedTier, setSelectedTier] = createSignal<string | number>(0)
+	const [selectedTag, setSelectedTag] = createSignal<string | null>(null)
+	const [openedStrategyIds, setOpenedStrategyIds] = createSignal<Set<string>>(
 		new Set(),
 	)
-	const [copiedId, setCopiedId] = useState<string | null>(null)
-	const [copiedLink, setCopiedLink] = useState<string | null>(null)
 
-	const listRef = useRef<HTMLDivElement>(null)
-
-	const searchQuery = normalizeQuery(filters.value.searchQuery)
-
-	// Render Mermaid diagrams in open strategy bodies and update on theme change
-	useMermaidDiagrams(listRef, [
-		openedStrategyIds,
-		activeStrategyId.value,
-		allStrategies,
-	])
+	const searchQuery = createMemo(() => normalizeQuery(filters().searchQuery))
 
 	// If initial or current URL anchor has a strategy, ensure it is open and scroll into it
-	useEffect(() => {
-		const activeId = activeStrategyId.value
-		if (!activeId || allStrategies.length === 0) {
-			return
-		}
+	createEffect(
+		() => [activeStrategyId(), strategies()] as const,
+		([activeId, allStrategies]) => {
+			if (!activeId || allStrategies.length === 0) {
+				return
+			}
 
-		const target = allStrategies.find((s) => s.id === activeId)
-		if (!target) {
-			return
-		}
+			const target = allStrategies.find((s) => s.id === activeId)
+			if (!target) {
+				return
+			}
 
-		// Ensure targeted strategy is visible by resetting tier filter if currently filtering another tier
-		if (selectedTier !== 0 && String(target.tier) !== String(selectedTier)) {
-			setSelectedTier(0)
-		}
+			setSelectedTier((prev) =>
+				prev !== 0 && String(target.tier) !== String(prev) ? 0 : prev,
+			)
+			setOpenedStrategyIds((prev) =>
+				prev.has(activeId) ? prev : new Set([...prev, activeId]),
+			)
 
-		// Ensure targeted card is recorded in opened set
-		setOpenedStrategyIds((prev) => new Set([...prev, activeId]))
-
-		// Scroll smoothly into view with retries to account for DOM rendering
-		if (typeof document !== 'undefined') {
-			let attempts = 0
-			const maxAttempts = 15
-			const tryScroll = () => {
-				const el = document.getElementById(`strategy-card-${activeId}`)
-				if (el) {
-					el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-				} else if (attempts < maxAttempts) {
-					attempts++
-					setTimeout(tryScroll, 60)
+			if (typeof document !== 'undefined') {
+				let cancelled = false
+				let attempts = 0
+				let timer: ReturnType<typeof setTimeout> | null = null
+				const maxAttempts = 15
+				const tryScroll = () => {
+					if (cancelled) return
+					const el = document.getElementById(`strategy-card-${activeId}`)
+					if (el) {
+						el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+					} else if (attempts < maxAttempts) {
+						attempts++
+						timer = setTimeout(tryScroll, 60)
+					}
+				}
+				const raf = requestAnimationFrame(() => {
+					if (!cancelled) {
+						timer = setTimeout(tryScroll, 60)
+					}
+				})
+				return () => {
+					cancelled = true
+					cancelAnimationFrame(raf)
+					if (timer !== null) clearTimeout(timer)
 				}
 			}
-			requestAnimationFrame(() => {
-				setTimeout(tryScroll, 60)
-			})
-		}
-	}, [activeStrategyId.value, allStrategies.length])
+		},
+	)
 
 	// Close non-URL opened strategies when search or tag filter changes
-	useEffect(() => {
-		if (searchQuery !== '' || selectedTag !== null) {
-			setOpenedStrategyIds(
-				new Set(activeStrategyId.value ? [activeStrategyId.value] : []),
-			)
-		}
-	}, [searchQuery, selectedTag])
+	let lastSearchQuery = ''
+	let lastSelectedTag: string | null = null
+	createEffect(
+		() => [searchQuery(), selectedTag(), activeStrategyId()] as const,
+		([q, tag, activeId]) => {
+			if (q === lastSearchQuery && tag === lastSelectedTag) return
+			lastSearchQuery = q
+			lastSelectedTag = tag
+			if (q !== '' || tag !== null) {
+				setOpenedStrategyIds(new Set(activeId ? [activeId] : []))
+			}
+		},
+	)
 
-	// Filter strategies by tier, tag, and search query
-	const visibleStrategies = allStrategies.filter((s) => {
-		// Tier filter
-		if (selectedTier !== 0 && String(s.tier) !== String(selectedTier)) {
-			return false
-		}
-		// Tag filter
-		if (selectedTag !== null && !s.tags?.includes(selectedTag)) {
-			return false
-		}
-		// Search query
-		return matchesQuery(s, searchQuery)
+	const visibleStrategies = createMemo(() => {
+		const tier = selectedTier()
+		const tag = selectedTag()
+		const q = searchQuery()
+		return strategies().filter((s) => {
+			if (tier !== 0 && String(s.tier) !== String(tier)) {
+				return false
+			}
+			if (tag !== null && !s.tags?.includes(tag)) {
+				return false
+			}
+			return matchesQuery(s, q)
+		})
 	})
 
-	const tiers: Array<{
-		id: string | number
-		label: string
-		title: string
-		summary: string
-		color?: string
-	}> = [
+	const tiers = createMemo<
+		Array<{
+			id: string | number
+			label: string
+			title: string
+			summary: string
+			color?: string
+		}>
+	>(() => [
 		{
 			id: 0,
 			label: t('all_tiers'),
@@ -112,31 +119,30 @@ export function StrategiesView() {
 			summary:
 				'View all strategy guidelines across every progressive disclosure tier',
 		},
-		...tierList.map((tr) => ({
+		...configuredTiers().map((tr) => ({
 			id: tr.id,
 			label: tr.name,
 			title: tr.title,
 			summary: tr.summary,
 			color: tr.color,
 		})),
-	]
+	])
 
 	function handleSelectTier(tierId: string | number) {
 		setSelectedTier(tierId)
-		// If an active strategy from URL is not in this tier, navigate back to #strategies
-		const activeId = activeStrategyId.value
+		const activeId = activeStrategyId()
 		if (activeId && tierId !== 0) {
-			const target = allStrategies.find((s) => s.id === activeId)
+			const target = strategies().find((s) => s.id === activeId)
 			if (target && String(target.tier) !== String(tierId)) {
-				activeStrategyId.value = null
+				setActiveStrategyId(null)
 				navigateTo('strategies', true)
 			}
 		}
 	}
 
 	function handleCardClick(id: string) {
-		const isCurrentlyActive = activeStrategyId.value === id
-		const isCurrentlyOpened = openedStrategyIds.has(id) || isCurrentlyActive
+		const isCurrentlyActive = activeStrategyId() === id
+		const isCurrentlyOpened = openedStrategyIds().has(id) || isCurrentlyActive
 
 		if (isCurrentlyOpened) {
 			setOpenedStrategyIds((prev) => {
@@ -145,7 +151,7 @@ export function StrategiesView() {
 				return next
 			})
 			if (isCurrentlyActive) {
-				activeStrategyId.value = null
+				setActiveStrategyId(null)
 				navigateTo('strategies', true)
 			}
 		} else {
@@ -154,224 +160,191 @@ export function StrategiesView() {
 		}
 	}
 
-	async function handleCopyId(e: MouseEvent, id: string) {
-		e.stopPropagation()
-		if (await copyToClipboard(id)) {
-			setCopiedId(id)
-			setTimeout(() => setCopiedId(null), 1500)
-		}
-	}
-
-	async function handleCopyLink(e: MouseEvent, id: string) {
-		e.stopPropagation()
-		if (typeof window !== 'undefined') {
-			const url = `${window.location.origin}${window.location.pathname}#strategy/${id}`
-			if (await copyToClipboard(url)) {
-				setCopiedLink(id)
-				setTimeout(() => setCopiedLink(null), 1500)
-			}
-		}
-	}
-
 	function toggleTagFilter(tag: string) {
 		setSelectedTag((prev) => (prev === tag ? null : tag))
 	}
 
 	return (
-		<main class='flex flex-col gap-5 max-w-5xl mx-auto py-2 px-1 sm:px-2'>
-			{/* Page Header */}
-			<div class='flex flex-col gap-1 border-b border-base-200/80 pb-4'>
-				<h1 class='text-2xl font-black tracking-tight text-base-content'>
-					{t('architectural_strategies')}
-				</h1>
-				<p class='text-sm/relaxed text-base-content/60'>
-					{t('strategies_subtitle')}
-				</p>
-			</div>
+		<main class='jk-docs-page'>
+			<div class='jk-docs-frame'>
+				<div class='jk-docs-header'>
+					<h1 class='jk-docs-title'>{t('architectural_strategies')}</h1>
+					<p class='jk-docs-subtitle'>{t('strategies_subtitle')}</p>
+				</div>
 
-			{/* Tier Selector Pills: Kept as is */}
-			<div class='flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1'>
-				{tiers.map((tr) => {
-					const isSelected = String(selectedTier) === String(tr.id)
-					const color = tr.color
-					const activeStyle =
-						isSelected && color
-							? {
-									backgroundColor: color,
-									color: getContrastTextColor(color),
+				{/* Flush Tier Selector Strip with Apple Liquid Glass */}
+				<div class='jk-tier-strip no-scrollbar'>
+					<For each={tiers()} keyed={(tr) => String(tr.id)}>
+						{(tr) => (
+							<button
+								type='button'
+								onClick={() => handleSelectTier(tr().id)}
+								class='jk-tier-btn jk-glass-cell'
+								data-glass-color={tr().color || undefined}
+								style={tr().color ? { '--glass-color': tr().color } : undefined}
+								title={tr().summary || tr().title}
+								aria-pressed={
+									String(selectedTier()) === String(tr().id) ? 'true' : 'false'
 								}
-							: undefined
+								aria-label={tf('arial_filter_strategies_by', {
+									tier: tr().label,
+								})}
+							>
+								<Show when={tr().color}>
+									{(color) => (
+										<span
+											class='jk-priority-swatch'
+											style={{ 'background-color': color() }}
+											aria-hidden='true'
+										/>
+									)}
+								</Show>
+								<span>{tr().label}</span>
+								<span class='jk-tier-subtitle'>({tr().title})</span>
+							</button>
+						)}
+					</For>
+				</div>
 
-					return (
-						<button
-							key={tr.id}
-							type='button'
-							onClick={() => handleSelectTier(tr.id)}
-							class={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-								isSelected
-									? color
-										? 'shadow-xs'
-										: 'bg-primary text-primary-content shadow-xs'
-									: 'bg-base-200 text-base-content/70 hover:text-base-content'
-							}`}
-							style={activeStyle}
-							title={tr.summary || tr.title}
-							aria-pressed={isSelected}
-							aria-label={tf('arial_filter_strategies_by', { tier: tr.label })}
-						>
-							<span>{tr.label}</span>
-							<span class='text-[10px] opacity-70 hidden sm:inline'>
-								({tr.title})
-							</span>
-						</button>
-					)
-				})}
-			</div>
+				{/* Unified Swiss Grid Strategies List */}
+				<div class='jk-strategies-list'>
+					<For
+						each={visibleStrategies()}
+						keyed={(s) => s.id}
+						fallback={
+							<div class='jk-docs-frame-empty'>{t('no_strategies_found')}</div>
+						}
+					>
+						{(s) => {
+							const isOpened = createMemo(
+								() =>
+									openedStrategyIds().has(s().id)
+									|| activeStrategyId() === s().id,
+							)
+							const tierCfg = createMemo(() =>
+								configuredTiers().find(
+									(tr) => String(tr.id) === String(s().tier),
+								),
+							)
+							const tierLabel = () => tierCfg()?.name || `Tier ${s().tier}`
+							const tierColor = () => tierCfg()?.color
+							const hasBody = () =>
+								Boolean(s().body_html)
+								|| Boolean(s().body && s().body.trim() !== '')
 
-			{/* Strategies List */}
-			<div ref={listRef} class='flex flex-col gap-3.5'>
-				{visibleStrategies.map((s) => {
-					const isOpened =
-						openedStrategyIds.has(s.id) || activeStrategyId.value === s.id
-					const tierCfg = tierList.find(
-						(tr) => String(tr.id) === String(s.tier),
-					)
-					const tierLabel = tierCfg?.name || `Tier ${s.tier}`
-					const tierColor = tierCfg?.color
-					const badgeStyle = tierColor
-						? {
-								backgroundColor: tierColor,
-								color: getContrastTextColor(tierColor),
-							}
-						: undefined
-
-					return (
-						<div
-							key={s.id}
-							id={`strategy-card-${s.id}`}
-							class={`card bg-base-100 border border-base-200 shadow-xs hover:border-primary/40 transition-all rounded-2xl p-4 sm:p-5 flex flex-col gap-2.5 ${
-								isOpened ? 'ring-1 ring-primary/20 bg-base-100/90' : ''
-							}`}
-							data-testid={`strategy-card-${s.id}`}
-						>
-							{/* Card Top Row: Tier badge (xs), Strategy ID (no #, click to copy), Link icon button */}
-							<div class='flex items-center justify-between gap-2'>
-								<div class='flex items-center gap-2 flex-wrap'>
-									{/* Tier Badge: xs */}
-									<span
-										class={`badge badge-xs font-bold text-[10px] uppercase tracking-wider px-1.5 py-0.5 shadow-2xs ${
-											!tierColor ? 'badge-primary text-primary-content' : ''
-										}`}
-										style={badgeStyle}
-										title={
-											tierCfg ? `${tierCfg.name}: ${tierCfg.title}` : undefined
-										}
-										data-testid='strategy-tier-badge'
-									>
-										{tierLabel}
-									</span>
-
-									{/* Strategy ID: Click to copy without "#" */}
-									<button
-										type='button'
-										onClick={(e) => handleCopyId(e, s.id)}
-										class='font-mono text-xs text-base-content/50 hover:text-base-content hover:bg-base-200/60 px-1.5 py-0.5 rounded transition-colors'
-										title={
-											copiedId === s.id
-												? t('arial_id_copied')
-												: t('arial_click_to_copy_id')
-										}
-										aria-label={tf('arial_copy_strategy_id', { id: s.id })}
-									>
-										{copiedId === s.id ? t('id_copied') : s.id}
-									</button>
-
-									{/* Link Icon Button: Copies anchor link */}
-									<button
-										type='button'
-										onClick={(e) => handleCopyLink(e, s.id)}
-										class='p-1 rounded text-base-content/40 hover:text-base-content hover:bg-base-200/60 transition-colors'
-										title={
-											copiedLink === s.id
-												? t('arial_link_copied')
-												: t('arial_copy_strategy_link_title')
-										}
-										aria-label={tf('arial_copy_strategy_link', { id: s.id })}
-									>
-										{copiedLink === s.id ? (
-											<Check class='size-3.5 text-success' />
-										) : (
-											<Link class='size-3.5' />
-										)}
-									</button>
-								</div>
-							</div>
-
-							{/* Clickable Area: Title, Tags, Summary. The toggle button's ::after overlay
-							    stretches over the whole area, while the tag filter buttons are raised
-							    above it: one toggle target without nesting buttons (invalid HTML). */}
-							<div class='relative w-full text-left flex flex-col gap-2 group'>
-								{/* Title (h2: card headings directly follow the page h1) */}
-								<button
-									type='button'
-									onClick={() => handleCardClick(s.id)}
-									class='text-left cursor-pointer focus:outline-hidden after:absolute after:inset-0'
-									aria-expanded={isOpened}
-									aria-label={tf('arial_strategy', { title: s.title })}
+							return (
+								<div
+									id={`strategy-card-${s().id}`}
+									class='jk-strategy-card'
+									data-open={isOpened() ? 'true' : undefined}
+									data-testid={`strategy-card-${s().id}`}
 								>
-									<h2 class='text-base/snug font-bold text-base-content transition-colors group-hover:text-primary'>
-										{s.title}
-									</h2>
-								</button>
-
-								{/* Tags under Tier badge and title, like on board page, no "Tags:" label */}
-								{s.tags && s.tags.length > 0 && (
-									<div class='relative z-10 flex flex-wrap items-center gap-1 self-start'>
-										{s.tags.map((tag) => (
-											<TagBadge
-												key={tag}
-												tag={tag}
-												selected={selectedTag === tag}
-												onClick={() => toggleTagFilter(tag)}
+									{/* Row 1: Top Metadata Hairline Bar */}
+									<div class='jk-strategy-card-head'>
+										<span
+											class='jk-strategy-tier-cell'
+											title={
+												tierCfg()
+													? `${tierCfg()?.name}: ${tierCfg()?.title}`
+													: undefined
+											}
+											data-testid='strategy-tier-badge'
+										>
+											<span
+												class='jk-priority-swatch'
+												style={{
+													'background-color': tierColor() || 'var(--accent)',
+												}}
+												aria-hidden='true'
 											/>
-										))}
-									</div>
-								)}
+											<span>{tierLabel()}</span>
+										</span>
 
-								{/* Summary: Kept as is */}
-								{s.summary && (
-									<p class='pt-0.5 text-xs/relaxed text-base-content/80 sm:text-sm'>
-										{s.summary}
-									</p>
-								)}
-							</div>
-
-							{/* Expandable Body: Opens below summary with line divider */}
-							{isOpened
-								&& (s.body_html || (s.body && s.body.trim() !== '')) && (
-									<div class='pt-1'>
-										<hr class='border-base-200 my-1.5' />
-										{s.body_html ? (
-											<div
-												class='prose prose-sm max-w-none text-base-content/90 prose-headings:text-base-content prose-headings:font-bold prose-p:text-base-content/85 prose-strong:text-base-content prose-code:text-primary prose-code:bg-base-200/60 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-pre:bg-base-200 prose-pre:text-base-content'
-												dangerouslySetInnerHTML={{ __html: s.body_html }}
+										<div class='jk-strategy-card-controls'>
+											<CopyIdButton
+												value={s().id}
+												copiedText={t('id_copied')}
+												title={t('arial_click_to_copy_id')}
+												copiedTitle={t('arial_id_copied')}
+												ariaLabel={tf('arial_copy_strategy_id', { id: s().id })}
+												className='jk-strategy-copy-id'
+												stopPropagation
 											/>
-										) : (
-											<div class='prose prose-sm max-w-none text-base-content/90 prose-p:text-base-content/85'>
-												<p class='whitespace-pre-wrap'>{s.body}</p>
-											</div>
-										)}
-									</div>
-								)}
-						</div>
-					)
-				})}
 
-				{visibleStrategies.length === 0 && (
-					<div class='flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-base-300 rounded-2xl text-base-content/40'>
-						<span class='text-sm font-medium'>{t('no_strategies_found')}</span>
-					</div>
-				)}
+											<CopyButton
+												text={() =>
+													typeof window !== 'undefined'
+														? `${window.location.origin}${window.location.pathname}#strategy/${s().id}`
+														: ''
+												}
+												className='jk-doc-link-btn jk-glass-cell'
+												title={t('arial_copy_strategy_link_title')}
+												copiedTitle={t('arial_link_copied')}
+												ariaLabel={tf('arial_copy_strategy_link', {
+													id: s().id,
+												})}
+												stopPropagation
+												label={<Link class='jk-icon-sm' aria-hidden='true' />}
+												copiedLabel={
+													<Check
+														class='jk-icon-sm'
+														style={{ color: 'var(--status-success)' }}
+														aria-hidden='true'
+													/>
+												}
+											/>
+										</div>
+									</div>
+
+									{/* Row 2: Stretched-link Clickable Title & Summary */}
+									<div class='jk-doc-stretch-area jk-strategy-main'>
+										<button
+											type='button'
+											onClick={() => handleCardClick(s().id)}
+											class='jk-doc-stretch-btn'
+											aria-expanded={isOpened() ? 'true' : 'false'}
+											aria-label={tf('arial_strategy', { title: s().title })}
+										>
+											<h2 class='jk-doc-card-title'>{s().title}</h2>
+										</button>
+
+										<Show when={s().summary}>
+											{(summary) => <p class='jk-doc-summary'>{summary()}</p>}
+										</Show>
+									</div>
+
+									{/* Row 3: Flush Lowercase Tags Strip */}
+									<Show when={s().tags && s().tags.length > 0}>
+										<div class='jk-strategy-tags no-scrollbar'>
+											<For each={s().tags}>
+												{(tag) => (
+													<TagBadge
+														tag={tag}
+														variant='cell'
+														selected={selectedTag() === tag}
+														onClick={() => toggleTagFilter(tag)}
+														className='jk-doc-tag-cell'
+													/>
+												)}
+											</For>
+										</div>
+									</Show>
+
+									{/* Row 4: Expandable Prose Body */}
+									<Show when={isOpened() && hasBody()}>
+										<div class='jk-strategy-card-body'>
+											<MarkdownContent
+												html={s().body_html}
+												fallbackText={s().body}
+												isDark={isDarkTheme()}
+											/>
+										</div>
+									</Show>
+								</div>
+							)
+						}}
+					</For>
+				</div>
 			</div>
 		</main>
 	)

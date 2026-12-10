@@ -168,19 +168,19 @@ test.describe('Full-Screen Interactive Calendar View E2E', () => {
 			'[data-testid="calendar-task-task-active-targeted"]',
 		)
 		await expect(targetedChip).toBeVisible()
-		await expect(targetedChip).toHaveClass(/opacity-100/)
+		await expect(targetedChip).toHaveCSS('opacity', '1')
 
 		// 2. Untargeted Active Task on changed_at 2026-09-10
 		const untargetedChip = page.locator(
 			'[data-testid="calendar-task-task-active-untargeted"]',
 		)
 		await expect(untargetedChip).toBeVisible()
-		await expect(untargetedChip).toHaveClass(/opacity-75/)
+		await expect(untargetedChip).toHaveCSS('opacity', '0.75')
 
 		// 3. Completed Task on changed_at 2026-09-22 with line-through
 		const doneChip = page.locator('[data-testid="calendar-task-task-completed"]')
 		await expect(doneChip).toBeVisible()
-		await expect(doneChip).toHaveClass(/line-through/)
+		await expect(doneChip).toHaveCSS('text-decoration-line', 'line-through')
 
 		// 4. Click task chip -> opens TaskDetailModal with calendar anchor URL
 		await targetedChip.click()
@@ -281,7 +281,10 @@ test.describe('Full-Screen Interactive Calendar View E2E', () => {
 		const taskChip = page.locator(
 			'[data-testid="calendar-task-task-active-targeted"]',
 		)
-		await expect(taskChip).toHaveClass(/text-xs|text-sm/)
+		const fontSize = await taskChip.evaluate((el) =>
+			Number.parseFloat(window.getComputedStyle(el).fontSize),
+		)
+		expect(fontSize).toBeGreaterThanOrEqual(12)
 	})
 
 	test('filters calendar items using the state filter in FilterBar', async ({
@@ -323,17 +326,16 @@ test.describe('Full-Screen Interactive Calendar View E2E', () => {
 		const quickNav = page.locator('[data-testid="week-day-quick-nav"]')
 		await expect(quickNav).toBeVisible()
 
-		// Verify scroll container has snap-x classes
+		// Verify scroll container has horizontal mandatory scroll snap
 		const weekContainer = page.locator(
 			'[data-testid="calendar-week-scroll-container"]',
 		)
-		await expect(weekContainer).toHaveClass(/snap-x/)
-		await expect(weekContainer).toHaveClass(/snap-mandatory/)
+		await expect(weekContainer).toHaveCSS('scroll-snap-type', /x mandatory/)
 
-		// Day column for 2026-09-15 is in DOM with snap-center
+		// Day column for 2026-09-15 is in DOM with center scroll snap alignment
 		const dayCol = page.locator('[data-testid="calendar-day-2026-09-15"]')
 		await expect(dayCol).toBeAttached()
-		await expect(dayCol).toHaveClass(/snap-center/)
+		await expect(dayCol).toHaveCSS('scroll-snap-align', 'center')
 
 		// Clicking quick-nav button for 2026-09-15 scrolls to day
 		const dayPill = page.locator('[data-testid="quick-nav-day-2026-09-15"]')

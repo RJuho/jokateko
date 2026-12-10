@@ -1,0 +1,508 @@
+@property --aurora-ax {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 26%;
+}
+
+@property --aurora-ay {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 34%;
+}
+
+@property --aurora-bx {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 72%;
+}
+
+@property --aurora-by {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 64%;
+}
+
+@property --aurora-cx {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 54%;
+}
+
+@property --aurora-cy {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 28%;
+}
+
+@property --flank-lx {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 8%;
+}
+
+@property --flank-ly {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 36%;
+}
+
+@property --flank-rx {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 92%;
+}
+
+@property --flank-ry {
+	syntax: "<percentage>";
+	inherits: false;
+	initial-value: 64%;
+}
+
+@property --glass-x {
+	syntax: "<length-percentage>";
+	inherits: true;
+	initial-value: -200px;
+}
+
+@property --glass-y {
+	syntax: "<length-percentage>";
+	inherits: true;
+	initial-value: 50%;
+}
+
+@layer components {
+	/*
+	 * Apple Liquid Glass + Calm Monochromatic Dappled Color System
+	 * - Luminous glossy optical glass refraction with soft wide lenses
+	 * - Single base color (--glass-color) rendered as serene dappled pools (26s & 38s)
+	 * - Reactive depth bloom on ::before; localized ~32px cursor spotlight on ::after
+	 */
+
+	:root {
+		--glass-lens:
+			linear-gradient(
+				180deg,
+				var(--glass-surface-tint) 0%,
+				transparent 46%,
+				var(--glass-lens-clear) 100%
+			),
+			repeating-linear-gradient(
+				90deg,
+				var(--glass-lens-specular) 0px,
+				var(--glass-lens-sheen) 3px,
+				var(--glass-lens-clear) 8px,
+				var(--glass-lens-refract) 12.5px,
+				var(--glass-lens-clear) 16.5px,
+				var(--glass-lens-sheen) 20px,
+				var(--glass-lens-specular) 22px
+			);
+	}
+
+	@keyframes jk-aurora-a {
+		0% {
+			--aurora-ax: 26%;
+			--aurora-ay: 34%;
+			--aurora-cx: 54%;
+			--aurora-cy: 28%;
+		}
+		50% {
+			--aurora-ax: 56%;
+			--aurora-ay: 64%;
+			--aurora-cx: 38%;
+			--aurora-cy: 60%;
+		}
+		100% {
+			--aurora-ax: 34%;
+			--aurora-ay: 30%;
+			--aurora-cx: 64%;
+			--aurora-cy: 46%;
+		}
+	}
+
+	@keyframes jk-aurora-b {
+		0% {
+			--aurora-bx: 72%;
+			--aurora-by: 64%;
+		}
+		50% {
+			--aurora-bx: 42%;
+			--aurora-by: 38%;
+		}
+		100% {
+			--aurora-bx: 66%;
+			--aurora-by: 68%;
+		}
+	}
+
+	@keyframes jk-flank-a {
+		0% {
+			--flank-lx: 5%;
+			--flank-ly: 32%;
+		}
+		50% {
+			--flank-lx: 15%;
+			--flank-ly: 68%;
+		}
+		100% {
+			--flank-lx: 8%;
+			--flank-ly: 40%;
+		}
+	}
+
+	@keyframes jk-flank-b {
+		0% {
+			--flank-rx: 95%;
+			--flank-ry: 66%;
+		}
+		50% {
+			--flank-rx: 85%;
+			--flank-ry: 34%;
+		}
+		100% {
+			--flank-rx: 92%;
+			--flank-ry: 58%;
+		}
+	}
+
+	/* State/Table button color circle: always crisp and 100% opaque */
+	.jk-state-orb {
+		display: inline-block;
+		inline-size: 0.9375rem;
+		block-size: 0.9375rem;
+		border-radius: var(--radius-pill);
+		flex-shrink: 0;
+	}
+
+	.jk-state-btn[aria-pressed="true"] .jk-state-orb {
+		outline: 1px solid color-mix(in oklab, var(--ink) 32%, transparent);
+		outline-offset: -1px;
+	}
+
+	/* Base Liquid Glass cells, standalone surfaces, and localized search cell */
+	.jk-glass-cell,
+	.jk-glass-surface,
+	.jk-glass-search {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		background-color: transparent;
+		--glass-hover: 0;
+		--glass-base: var(--glass-color, var(--accent));
+	}
+
+	.jk-glass-cell:is(
+		[aria-current="page"],
+		[aria-pressed="true"],
+		[data-glass-active="true"]
+	),
+	.jk-glass-surface[data-glass-active="true"],
+	.jk-glass-cell:hover:not(:disabled) {
+		color: var(--glass-ink);
+	}
+
+	.jk-glass-cell::before,
+	.jk-glass-surface::before,
+	.jk-glass-search::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -2;
+		pointer-events: none;
+	}
+
+	/* Dedicated dappled active light layer on ::before */
+	.jk-glass-cell::before,
+	.jk-glass-surface::before {
+		opacity: 0;
+		transform: scale(0.32);
+		filter: blur(16px);
+		background-color: color-mix(
+			in oklab,
+			var(--glass-base) var(--aurora-wash),
+			transparent
+		);
+		background-image:
+			radial-gradient(
+				48% 112% at var(--aurora-ax) var(--aurora-ay),
+				color-mix(
+					in oklab,
+					var(--glass-base) var(--aurora-alpha-a),
+					transparent
+				),
+				transparent 72%
+			),
+			radial-gradient(
+				42% 105% at var(--aurora-bx) var(--aurora-by),
+				color-mix(
+					in oklab,
+					var(--glass-base) var(--aurora-alpha-b),
+					transparent
+				),
+				transparent 74%
+			),
+			radial-gradient(
+				34% 92% at var(--aurora-cx) var(--aurora-cy),
+				color-mix(
+					in oklab,
+					var(--glass-base) var(--aurora-alpha-c),
+					transparent
+				),
+				transparent 70%
+			);
+		transition:
+			opacity 420ms cubic-bezier(0.4, 0, 0.2, 1),
+			transform 420ms cubic-bezier(0.4, 0, 0.2, 1),
+			filter 420ms cubic-bezier(0.4, 0, 0.2, 1);
+	}
+
+	/* Localized ~32px cursor spotlight + Liquid Glass lens on inactive cells & search */
+	.jk-glass-cell::after,
+	.jk-glass-search::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		opacity: var(--glass-hover, 0);
+		backdrop-filter: blur(10px) saturate(1.55) brightness(1.05);
+		mask-image: radial-gradient(
+			36px 32px at var(--glass-x, -200px) var(--glass-y, 50%),
+			#000 0%,
+			rgb(0 0 0 / 0.8) 52%,
+			transparent 100%
+		);
+	}
+
+	.jk-glass-cell::after {
+		background-image:
+			var(--glass-lens),
+			radial-gradient(
+				32px 28px at var(--glass-x, -200px) var(--glass-y, 50%),
+				color-mix(
+						in oklab,
+						var(--glass-hover-color, var(--glass-base)) var(--glass-glow-strong),
+						transparent
+					)
+					0%,
+				color-mix(
+						in oklab,
+						var(--glass-hover-color, var(--glass-base)) var(--glass-glow-mid),
+						transparent
+					)
+					48%,
+				transparent 100%
+			);
+	}
+
+	/* Search cell: localized ~32px pointer / caret spotlight with zero unfocused sliver */
+	.jk-glass-search::before {
+		opacity: var(--glass-hover, 0);
+		background: radial-gradient(
+			32px 28px at var(--glass-x, -200px) var(--glass-y, 50%),
+			color-mix(
+					in oklab,
+					var(--glass-hover-color, var(--glass-base)) var(--glass-glow-strong),
+					transparent
+				)
+				0%,
+			color-mix(
+					in oklab,
+					var(--glass-hover-color, var(--glass-base)) var(--glass-glow-mid),
+					transparent
+				)
+				48%,
+			transparent 100%
+		);
+	}
+
+	.jk-glass-search::after {
+		background-image: var(--glass-lens);
+	}
+
+	/* Smooth caret gliding when search input is focused and not pointer-hovered */
+	.jk-glass-search[data-glass-caret="true"] {
+		transition: --glass-x 95ms var(--ease-out);
+	}
+
+	.jk-glass-search[data-glass-caret="true"]::before,
+	.jk-glass-search[data-glass-caret="true"]::after {
+		opacity: 1;
+		transition: opacity 140ms var(--ease-out);
+	}
+
+	/* Active / Selected / Live / Column Header: forward depth bloom */
+	.jk-glass-cell:is(
+		[aria-current="page"],
+		[aria-pressed="true"],
+		[data-glass-active="true"]
+	)::before,
+	.jk-glass-surface[data-glass-active="true"]::before {
+		opacity: 1;
+		transform: scale(1);
+		filter: blur(0px);
+		transition:
+			opacity 540ms var(--ease-out),
+			transform 580ms var(--ease-out),
+			filter 540ms var(--ease-out);
+		animation:
+			jk-aurora-a 26s ease-in-out infinite alternate,
+			jk-aurora-b 38s ease-in-out infinite alternate;
+	}
+
+	@starting-style {
+		.jk-glass-cell:is(
+			[aria-current="page"],
+			[aria-pressed="true"],
+			[data-glass-active="true"]
+		)::before,
+		.jk-glass-surface[data-glass-active="true"]::before {
+			opacity: 0;
+			transform: scale(0.32);
+			filter: blur(16px);
+		}
+	}
+
+	/* Column headers: continuous base tint + flank-anchored dappled pools */
+	.jk-column-header[data-glass-active="true"]::before {
+		background-color: color-mix(
+			in oklab,
+			var(--glass-base) var(--glass-col-wash),
+			transparent
+		);
+		background-image:
+			radial-gradient(
+				34% 135% at var(--flank-lx) var(--flank-ly),
+				color-mix(
+					in oklab,
+					var(--glass-base) var(--glass-col-flank),
+					transparent
+				),
+				transparent 78%
+			),
+			radial-gradient(
+				34% 135% at var(--flank-rx) var(--flank-ry),
+				color-mix(
+					in oklab,
+					var(--glass-base) var(--glass-col-flank),
+					transparent
+				),
+				transparent 78%
+			),
+			radial-gradient(
+				78% 120% at 50% 50%,
+				color-mix(
+					in oklab,
+					var(--glass-base) var(--aurora-alpha-b),
+					transparent
+				),
+				transparent 82%
+			);
+		animation:
+			jk-flank-a 26s ease-in-out infinite alternate,
+			jk-flank-b 38s ease-in-out infinite alternate;
+	}
+
+	/* Full-surface Apple Liquid Glass lens over active dappled light */
+	.jk-glass-cell:is(
+		[aria-current="page"],
+		[aria-pressed="true"],
+		[data-glass-active="true"]
+	)::after,
+	.jk-glass-surface[data-glass-active="true"]::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		opacity: 1;
+		mask-image: none;
+		background-image:
+			var(--glass-lens),
+			radial-gradient(
+				28px 24px at var(--glass-x, -200px) var(--glass-y, 50%),
+				color-mix(
+					in oklab,
+					var(--glass-hover-color, var(--glass-base))
+						calc(var(--glass-hover, 0) * 34%),
+					transparent
+				),
+				transparent 100%
+			);
+		backdrop-filter: blur(10px) saturate(1.55) brightness(1.05);
+		transition: opacity 320ms var(--ease-out);
+	}
+
+	/* Keyboard focus-visible localized Liquid Glass spotlight on inactive cells */
+	.jk-glass-cell:focus-visible:not(
+		[aria-current="page"],
+		[aria-pressed="true"],
+		[data-glass-active="true"]
+	)::after {
+		opacity: 1;
+		background-image:
+			var(--glass-lens),
+			radial-gradient(
+				36px 30px at 50% 50%,
+				color-mix(
+						in oklab,
+						var(--glass-base) var(--glass-glow-strong),
+						transparent
+					)
+					0%,
+				color-mix(
+						in oklab,
+						var(--glass-base) var(--glass-glow-soft),
+						transparent
+					)
+					100%
+			);
+		mask-image: radial-gradient(
+			40px 34px at 50% 50%,
+			#000 0%,
+			rgb(0 0 0 / 0.8) 55%,
+			transparent 100%
+		);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.jk-glass-cell::before,
+		.jk-glass-surface::before {
+			transform: none;
+			filter: none;
+			transition: opacity 120ms ease-out;
+		}
+
+		.jk-glass-cell:is(
+			[aria-current="page"],
+			[aria-pressed="true"],
+			[data-glass-active="true"]
+		)::before,
+		.jk-glass-surface[data-glass-active="true"]::before,
+		.jk-column-header[data-glass-active="true"]::before {
+			transform: none;
+			filter: none;
+			transition: opacity 120ms ease-out;
+			animation: none;
+		}
+
+		@starting-style {
+			.jk-glass-cell:is(
+				[aria-current="page"],
+				[aria-pressed="true"],
+				[data-glass-active="true"]
+			)::before,
+			.jk-glass-surface[data-glass-active="true"]::before {
+				opacity: 0;
+				transform: none;
+				filter: none;
+			}
+		}
+	}
+
+	@media (forced-colors: active) {
+		:is(.jk-glass-cell, .jk-glass-surface, .jk-glass-search)::before,
+		:is(.jk-glass-cell, .jk-glass-surface, .jk-glass-search)::after {
+			display: none;
+		}
+	}
+}

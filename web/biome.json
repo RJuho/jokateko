@@ -25,10 +25,7 @@
 	"linter": {
 		"enabled": true,
 		"rules": {
-			"preset": "recommended",
-			"correctness": {
-				"useHookAtTopLevel": "error"
-			}
+			"preset": "recommended"
 		}
 	},
 	"javascript": {
@@ -42,9 +39,6 @@
 	"css": {
 		"formatter": {
 			"enabled": true
-		},
-		"parser": {
-			"tailwindDirectives": true
 		}
 	},
 	"assist": {

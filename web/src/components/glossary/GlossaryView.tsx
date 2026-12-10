@@ -1,54 +1,60 @@
-import { Check, Link } from 'lucide-preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
-import { useMermaidDiagrams } from '../../hooks/useMermaidDiagrams'
+import { Check, Link } from '@lucide/solid'
+import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { navigateTo } from '../../router'
 import { activeGlossaryId, filters, glossary } from '../../state/store'
-import { copyToClipboard } from '../../utils/clipboard'
+import { isDarkTheme } from '../../state/theme'
+import { CopyButton, CopyIdButton } from '../../ui/CopyButton'
+import { MarkdownContent } from '../../ui/MarkdownContent'
 import { t, tf } from '../../utils/i18n'
 import { matchesQuery, normalizeQuery } from '../../utils/search'
 import { TagBadge } from '../common/Badge'
 
 export function GlossaryView() {
-	const allTerms = glossary.value
-	const [openedTermIds, setOpenedTermIds] = useState<Set<string>>(new Set())
-	const [copiedId, setCopiedId] = useState<string | null>(null)
-	const [copiedLink, setCopiedLink] = useState<string | null>(null)
+	const [openedTermIds, setOpenedTermIds] = createSignal<Set<string>>(new Set())
 
-	const gridRef = useRef<HTMLDivElement>(null)
-
-	const searchQuery = normalizeQuery(filters.value.searchQuery)
-
-	// Render Mermaid diagrams in open glossary bodies and update on theme change
-	useMermaidDiagrams(gridRef, [openedTermIds, activeGlossaryId.value, allTerms])
+	const searchQuery = createMemo(() => normalizeQuery(filters().searchQuery))
 
 	// If initial or current URL anchor has a term, open its body and scroll into view
-	useEffect(() => {
-		const activeId = activeGlossaryId.value
-		if (activeId) {
-			setOpenedTermIds((prev) => new Set([...prev, activeId]))
+	createEffect(
+		() => activeGlossaryId(),
+		(activeId) => {
+			if (!activeId) return
+
+			setOpenedTermIds((prev) =>
+				prev.has(activeId) ? prev : new Set([...prev, activeId]),
+			)
 
 			if (typeof document !== 'undefined') {
-				requestAnimationFrame(() => {
-					setTimeout(() => {
+				let timer: ReturnType<typeof setTimeout> | null = null
+				const raf = requestAnimationFrame(() => {
+					timer = setTimeout(() => {
 						const el = document.getElementById(`glossary-card-${activeId}`)
 						el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 					}, 60)
 				})
+				return () => {
+					cancelAnimationFrame(raf)
+					if (timer !== null) clearTimeout(timer)
+				}
 			}
-		}
-	}, [activeGlossaryId.value])
-
-	// Term stays open until page is reloaded or search is used; the URL term is kept
-	// open so this mount-time run does not undo a deep link on initial page load
-	useEffect(() => {
-		setOpenedTermIds(
-			new Set(activeGlossaryId.value ? [activeGlossaryId.value] : []),
-		)
-	}, [searchQuery])
-
-	const visibleTerms = allTerms.filter((term) =>
-		matchesQuery(term, searchQuery),
+		},
 	)
+
+	// Term stays open until page is reloaded or search is used
+	let lastSearchQuery = ''
+	createEffect(
+		() => [searchQuery(), activeGlossaryId()] as const,
+		([q, activeId]) => {
+			if (q === lastSearchQuery) return
+			lastSearchQuery = q
+			setOpenedTermIds(new Set(activeId ? [activeId] : []))
+		},
+	)
+
+	const visibleTerms = createMemo(() => {
+		const q = searchQuery()
+		return glossary().filter((term) => matchesQuery(term, q))
+	})
 
 	function handleCardClick(id: string) {
 		setOpenedTermIds((prev) => {
@@ -63,157 +69,129 @@ export function GlossaryView() {
 		navigateTo(`glossary/${id}`)
 	}
 
-	async function handleCopyId(e: MouseEvent, id: string) {
-		e.stopPropagation()
-		if (await copyToClipboard(id)) {
-			setCopiedId(id)
-			setTimeout(() => setCopiedId(null), 1500)
-		}
-	}
-
-	async function handleCopyLink(e: MouseEvent, id: string) {
-		e.stopPropagation()
-		if (typeof window !== 'undefined') {
-			const url = `${window.location.origin}${window.location.pathname}#glossary/${id}`
-			if (await copyToClipboard(url)) {
-				setCopiedLink(id)
-				setTimeout(() => setCopiedLink(null), 1500)
-			}
-		}
-	}
-
 	return (
-		<main class='flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-5'>
-			{/* Top Bar */}
-			<div class='border-b border-base-200 pb-4'>
-				<h2 class='text-xl sm:text-2xl font-bold tracking-tight text-base-content'>
-					{t('project_glossary')}
-				</h2>
-				<p class='text-xs sm:text-sm text-base-content/60 mt-0.5'>
-					{t('glossary_subtitle')}
-				</p>
-			</div>
+		<main class='jk-docs-page'>
+			<div class='jk-docs-frame'>
+				<div class='jk-docs-header'>
+					<h2 class='jk-docs-title'>{t('project_glossary')}</h2>
+					<p class='jk-docs-subtitle'>{t('glossary_subtitle')}</p>
+				</div>
 
-			{/* Terms Grid */}
-			<div ref={gridRef} class='grid grid-cols-1 md:grid-cols-2 gap-4'>
-				{visibleTerms.map((term) => {
-					const isOpened = openedTermIds.has(term.id)
-					const hasBody =
-						(Boolean(term.body_html) && term.body_html?.trim() !== '')
-						|| (Boolean(term.body)
-							&& term.body.trim() !== ''
-							&& term.body !== term.summary)
-
-					return (
-						<div
-							key={term.id}
-							id={`glossary-card-${term.id}`}
-							class={`card bg-base-100 border border-base-200 shadow-xs hover:border-primary/40 transition-all rounded-2xl p-5 flex flex-col gap-2.5 ${
-								isOpened ? 'ring-1 ring-primary/20 bg-base-100/90' : ''
-							}`}
-							data-testid={`glossary-card-${term.id}`}
-						>
-							{/* Term Header: Title + Link button on left, Term ID (no '#', click to copy) on right */}
-							<div class='flex items-start justify-between gap-2'>
-								<div class='flex items-center gap-1.5 min-w-0'>
-									<button
-										type='button'
-										onClick={() => handleCardClick(term.id)}
-										class='text-left cursor-pointer group/title focus:outline-hidden'
-									>
-										<h3 class='text-base/snug font-bold text-base-content group-hover/title:text-primary transition-colors'>
-											{term.title}
-										</h3>
-									</button>
-
-									{/* Link Button next to title */}
-									<button
-										type='button'
-										onClick={(e) => handleCopyLink(e, term.id)}
-										class='p-1 rounded text-base-content/40 hover:text-base-content hover:bg-base-200/60 transition-colors shrink-0'
-										title={
-											copiedLink === term.id
-												? t('arial_link_copied')
-												: t('arial_copy_term_link_title')
-										}
-										aria-label={tf('arial_copy_term_link', {
-											title: term.title,
-										})}
-									>
-										{copiedLink === term.id ? (
-											<Check class='size-3.5 text-success' />
-										) : (
-											<Link class='size-3.5' />
-										)}
-									</button>
-								</div>
-
-								{/* Term ID: Click to copy without '#' */}
-								<button
-									type='button'
-									onClick={(e) => handleCopyId(e, term.id)}
-									class='font-mono text-[10px] text-base-content/40 hover:text-base-content hover:bg-base-200/60 px-1.5 py-0.5 rounded transition-colors shrink-0'
-									title={
-										copiedId === term.id
-											? t('arial_id_copied')
-											: t('arial_click_to_copy_id')
-									}
-									aria-label={tf('arial_copy_term_id', { id: term.id })}
-								>
-									{copiedId === term.id ? t('id_copied') : term.id}
-								</button>
+				{/* Flush Gapless 1 -> 2 Column Swiss Grid */}
+				<div class='jk-glossary-grid'>
+					<For
+						each={visibleTerms()}
+						keyed={(term) => term.id}
+						fallback={
+							<div class='jk-docs-frame-empty jk-docs-empty-full'>
+								{t('no_terms_found')}
 							</div>
+						}
+					>
+						{(term) => {
+							const isOpened = createMemo(() => openedTermIds().has(term().id))
+							const hasBody = createMemo(() => {
+								const item = term()
+								return (
+									(Boolean(item.body_html) && item.body_html?.trim() !== '')
+									|| (Boolean(item.body)
+										&& item.body.trim() !== ''
+										&& item.body !== item.summary)
+								)
+							})
 
-							{/* Clickable Card Area: Summary */}
-							<button
-								type='button'
-								onClick={() => handleCardClick(term.id)}
-								class='w-full text-left flex flex-col gap-2 cursor-pointer focus:outline-hidden group'
-								aria-expanded={isOpened}
-								aria-label={tf('arial_glossary_term', { title: term.title })}
-							>
-								{/* Term Summary */}
-								{term.summary && (
-									<p class='text-xs/relaxed text-base-content/80 sm:text-sm'>
-										{term.summary}
-									</p>
-								)}
-							</button>
-
-							{/* Expandable Body: Opens below summary with line divider */}
-							{isOpened && hasBody && (
-								<div class='pt-0.5'>
-									<hr class='border-base-200 my-1.5' />
-									{term.body_html ? (
-										<div
-											class='prose prose-sm max-w-none text-base-content/90 prose-headings:text-base-content prose-headings:font-bold prose-p:text-base-content/85 prose-strong:text-base-content prose-code:text-primary prose-code:bg-base-200/60 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-pre:bg-base-200 prose-pre:text-base-content'
-											dangerouslySetInnerHTML={{ __html: term.body_html }}
+							return (
+								<div
+									id={`glossary-card-${term().id}`}
+									class='jk-glossary-card'
+									data-open={isOpened() ? 'true' : undefined}
+									data-testid={`glossary-card-${term().id}`}
+								>
+									{/* Row 1: Top Hairline Bar (Left Copy-ID + Right Liquid Glass Copy-Link) */}
+									<div class='jk-glossary-card-head'>
+										<CopyIdButton
+											value={term().id}
+											copiedText={t('id_copied')}
+											title={t('arial_click_to_copy_id')}
+											copiedTitle={t('arial_id_copied')}
+											ariaLabel={tf('arial_copy_term_id', { id: term().id })}
+											className='jk-glossary-copy-id'
+											stopPropagation
 										/>
-									) : (
-										<div class='prose prose-sm max-w-none text-base-content/90 prose-p:text-base-content/85'>
-											<p class='whitespace-pre-wrap'>{term.body}</p>
+
+										<CopyButton
+											text={() =>
+												typeof window !== 'undefined'
+													? `${window.location.origin}${window.location.pathname}#glossary/${term().id}`
+													: ''
+											}
+											className='jk-doc-link-btn jk-glass-cell'
+											title={t('arial_copy_term_link_title')}
+											copiedTitle={t('arial_link_copied')}
+											ariaLabel={tf('arial_copy_term_link', {
+												title: term().title,
+											})}
+											stopPropagation
+											label={<Link class='jk-icon-sm' aria-hidden='true' />}
+											copiedLabel={
+												<Check
+													class='jk-icon-sm'
+													style={{ color: 'var(--status-success)' }}
+													aria-hidden='true'
+												/>
+											}
+										/>
+									</div>
+
+									{/* Row 2: Stretched-link Clickable Title & Summary */}
+									<div class='jk-doc-stretch-area jk-glossary-main'>
+										<button
+											type='button'
+											onClick={() => handleCardClick(term().id)}
+											class='jk-doc-stretch-btn'
+											aria-expanded={isOpened() ? 'true' : 'false'}
+											aria-label={tf('arial_glossary_term', {
+												title: term().title,
+											})}
+										>
+											<h3 class='jk-doc-card-title'>{term().title}</h3>
+										</button>
+
+										<Show when={term().summary}>
+											{(summary) => <p class='jk-doc-summary'>{summary()}</p>}
+										</Show>
+									</div>
+
+									{/* Row 3: Expandable Prose Body */}
+									<Show when={isOpened() && hasBody()}>
+										<div class='jk-glossary-card-body'>
+											<MarkdownContent
+												html={term().body_html}
+												fallbackText={term().body}
+												isDark={isDarkTheme()}
+											/>
 										</div>
-									)}
-								</div>
-							)}
+									</Show>
 
-							{/* Tags: Kept where they are (pt-1 mt-auto) */}
-							{term.tags && term.tags.length > 0 && (
-								<div class='flex flex-wrap items-center gap-1 pt-1 mt-auto'>
-									{term.tags.map((tag) => (
-										<TagBadge key={tag} tag={tag} />
-									))}
+									{/* Row 4: Flush Lowercase Tags Strip */}
+									<Show when={term().tags && term().tags.length > 0}>
+										<div class='jk-glossary-tags no-scrollbar'>
+											<For each={term().tags}>
+												{(tag) => (
+													<TagBadge
+														tag={tag}
+														variant='cell'
+														className='jk-doc-tag-cell'
+													/>
+												)}
+											</For>
+										</div>
+									</Show>
 								</div>
-							)}
-						</div>
-					)
-				})}
-
-				{visibleTerms.length === 0 && (
-					<div class='col-span-full flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-base-300 rounded-2xl text-base-content/40'>
-						<span class='text-sm font-medium'>{t('no_terms_found')}</span>
-					</div>
-				)}
+							)
+						}}
+					</For>
+				</div>
 			</div>
 		</main>
 	)

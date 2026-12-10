@@ -1,0 +1,562 @@
+@layer components {
+	/* Strategies, Glossary & About Documentation Views */
+	.jk-docs-page {
+		--doc-pad-x: var(--space-3);
+		display: flex;
+		flex-direction: column;
+		inline-size: 100%;
+		max-inline-size: 64rem;
+		margin-inline: auto;
+		padding: 0 0 var(--space-6);
+	}
+
+	@media (min-width: 640px) {
+		.jk-docs-page {
+			--doc-pad-x: var(--space-5);
+			padding: 0 var(--space-6) var(--space-8);
+		}
+	}
+
+	.jk-docs-frame {
+		display: flex;
+		flex-direction: column;
+		border-block-end: var(--b);
+		background-color: var(--bg-canvas);
+		overflow: hidden;
+	}
+
+	@media (min-width: 640px) {
+		.jk-docs-frame {
+			border-inline: var(--b);
+		}
+	}
+
+	.jk-docs-header {
+		padding: var(--space-5) var(--doc-pad-x);
+		border-block-end: var(--b);
+	}
+
+	.jk-docs-title {
+		font-size: var(--text-xl);
+		font-weight: 800;
+		letter-spacing: -0.03em;
+		line-height: 1.2;
+		color: var(--ink);
+	}
+
+	.jk-docs-subtitle {
+		margin-block-start: var(--space-1);
+		font-size: var(--text-sm);
+		color: var(--ink-muted);
+	}
+
+	.jk-tier-strip {
+		display: flex;
+		align-items: stretch;
+		min-block-size: var(--bar-height);
+		overflow-x: auto;
+		overflow-y: hidden;
+		border-block-end: var(--b);
+	}
+
+	.jk-tier-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-block-size: var(--bar-height);
+		padding: 0 var(--space-3);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		line-height: 1;
+		white-space: nowrap;
+		flex-shrink: 0;
+		color: var(--ink-muted);
+		border: 0;
+		border-inline-end: var(--b);
+		transition: color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-tier-strip > .jk-tier-btn:first-child {
+		padding-inline-start: var(--doc-pad-x);
+	}
+
+	.jk-tier-subtitle {
+		display: none;
+		font-size: var(--text-xs);
+		font-weight: 500;
+		color: var(--ink-subtle);
+	}
+
+	.jk-tier-btn[aria-pressed="true"] .jk-tier-subtitle,
+	.jk-tier-btn:hover .jk-tier-subtitle {
+		color: inherit;
+	}
+
+	@media (min-width: 640px) {
+		.jk-tier-subtitle {
+			display: inline;
+		}
+	}
+
+	/* Shared interactive doc primitives */
+	.jk-doc-link-btn,
+	.jk-license-repo-link {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border-inline-start: var(--b);
+		color: var(--ink-muted);
+		flex-shrink: 0;
+		transition: color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-doc-link-btn {
+		inline-size: 2rem;
+		min-block-size: 2rem;
+		padding: 0;
+		border: 0;
+		border-inline-start: var(--b);
+	}
+
+	.jk-doc-stretch-area {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		inline-size: 100%;
+		text-align: start;
+	}
+
+	.jk-doc-stretch-btn {
+		text-align: start;
+		cursor: pointer;
+	}
+
+	.jk-doc-stretch-btn::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+	}
+
+	.jk-doc-card-title {
+		font-size: var(--text-md);
+		font-weight: 700;
+		line-height: 1.35;
+		color: var(--ink);
+		transition: color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-doc-stretch-area:hover .jk-doc-card-title {
+		color: var(--accent);
+	}
+
+	.jk-doc-summary {
+		font-size: var(--text-base);
+		line-height: 1.5;
+		color: var(--ink-muted);
+	}
+
+	:is(.jk-filter-btn, .jk-task-card-cell).jk-doc-tag-cell {
+		min-block-size: 1.875rem;
+		padding: 0 var(--space-3);
+		border-inline-end: var(--b);
+		text-transform: lowercase;
+	}
+
+	:is(.jk-strategy-tags, .jk-glossary-tags) > .jk-doc-tag-cell:first-child {
+		padding-inline-start: var(--doc-pad-x);
+	}
+
+	.jk-docs-frame-empty,
+	.jk-about-empty {
+		text-align: center;
+		color: var(--ink-subtle);
+		font-size: var(--text-sm);
+	}
+
+	.jk-docs-frame-empty {
+		padding: var(--space-8) var(--doc-pad-x);
+	}
+
+	.jk-docs-empty-full {
+		grid-column: 1 / -1;
+	}
+
+	/* Shared Strategies & Glossary Card Grid Primitives */
+	.jk-strategies-list,
+	.jk-strategy-card,
+	.jk-glossary-card,
+	.jk-license-list,
+	.jk-license-item,
+	.jk-license-expand {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.jk-strategy-card,
+	.jk-glossary-card,
+	.jk-license-list {
+		background-color: var(--bg-canvas);
+	}
+
+	.jk-strategy-card + .jk-strategy-card {
+		border-block-start: var(--b);
+	}
+
+	.jk-strategy-card-head,
+	.jk-glossary-card-head {
+		display: flex;
+		align-items: stretch;
+		justify-content: space-between;
+		min-block-size: 2rem;
+		border-block-end: var(--b);
+	}
+
+	.jk-strategy-tier-cell {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding-inline: var(--doc-pad-x) var(--space-3);
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		font-weight: 700;
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		line-height: 1;
+		color: var(--ink);
+		border-inline-end: var(--b);
+		white-space: nowrap;
+		flex-shrink: 0;
+	}
+
+	.jk-strategy-card-controls {
+		display: flex;
+		align-items: stretch;
+		min-inline-size: 0;
+		margin-inline-start: auto;
+	}
+
+	.jk-copy-id.jk-strategy-copy-id {
+		padding: 0 var(--space-3);
+		min-block-size: 2rem;
+		border-inline-start: var(--b);
+	}
+
+	.jk-strategy-main,
+	.jk-glossary-main {
+		padding: var(--space-4) var(--doc-pad-x);
+		transition: background-color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-glossary-main {
+		flex: 1 1 auto;
+	}
+
+	.jk-strategy-tags,
+	.jk-glossary-tags {
+		display: flex;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		min-block-size: 1.875rem;
+		overflow-x: auto;
+		overflow-y: hidden;
+		border-block-start: var(--b);
+	}
+
+	.jk-strategy-card-body,
+	.jk-glossary-card-body {
+		padding: var(--space-4) var(--doc-pad-x);
+		border-block-start: var(--b);
+		overflow-x: hidden;
+	}
+
+	/* Glossary View: flush gapless 1 -> 2 column Swiss Grid */
+	.jk-glossary-grid {
+		display: grid;
+		grid-template-columns: 1fr;
+		margin-block-end: -1px;
+	}
+
+	.jk-glossary-card {
+		min-inline-size: 0;
+		border-block-end: var(--b);
+	}
+
+	@media (min-width: 768px) {
+		.jk-glossary-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.jk-glossary-card:nth-child(odd) {
+			border-inline-end: var(--b);
+		}
+	}
+
+	.jk-copy-id.jk-glossary-copy-id {
+		flex: 1 1 auto;
+		justify-content: flex-start;
+		text-align: start;
+		padding: 0 var(--space-3) 0 var(--doc-pad-x);
+		min-block-size: 2rem;
+	}
+
+	.jk-glossary-copy-id .jk-copy-stack {
+		justify-items: start;
+	}
+
+	.jk-glossary-copy-id .jk-copy-stack > * {
+		text-align: start;
+	}
+
+	/* About & Licenses Modal Swiss Grid Layout */
+	.jk-about-logo {
+		inline-size: 1.375rem;
+		block-size: 1.375rem;
+		object-fit: contain;
+		flex-shrink: 0;
+	}
+
+	.jk-about-brand-cell {
+		gap: var(--space-2);
+	}
+
+	.jk-about-brand-title {
+		font-size: var(--text-base);
+		font-weight: 800;
+		letter-spacing: -0.03em;
+		line-height: 1;
+		color: var(--ink);
+	}
+
+	.jk-about-tabs-bar {
+		display: flex;
+		align-items: stretch;
+		min-block-size: var(--bar-height);
+		border-block-end: var(--b);
+		background-color: var(--bg-canvas);
+		flex-shrink: 0;
+	}
+
+	.jk-about-tab {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-block-size: var(--bar-height);
+		padding: 0 var(--space-4);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		line-height: 1;
+		color: var(--ink-muted);
+		border: 0;
+		border-inline-end: var(--b);
+		white-space: nowrap;
+		transition: color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-about-tabs-bar > .jk-about-tab:first-child {
+		padding-inline-start: var(--modal-pad-x);
+	}
+
+	.jk-about-tab-count {
+		font-size: var(--text-2xs);
+		color: var(--ink-subtle);
+	}
+
+	.jk-about-tab[aria-selected="true"] .jk-about-tab-count,
+	.jk-about-tab:hover .jk-about-tab-count {
+		color: inherit;
+	}
+
+	.jk-about-overview,
+	.jk-about-cli-band {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		border-block-end: var(--b);
+	}
+
+	.jk-about-overview {
+		padding: var(--space-4) var(--modal-pad-x);
+	}
+
+	.jk-about-section-heading {
+		font-size: var(--text-base);
+		font-weight: 700;
+		letter-spacing: -0.01em;
+		color: var(--ink);
+	}
+
+	.jk-about-meta-strip {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: stretch;
+		border-block-end: var(--b);
+		overflow: hidden;
+		flex-shrink: 0;
+	}
+
+	.jk-about-meta-strip > .jk-modal-cell {
+		border-block-end: var(--b);
+		margin-block-end: -1px;
+	}
+
+	.jk-about-meta-strip > :first-child {
+		padding-inline-start: var(--modal-pad-x);
+	}
+
+	.jk-about-cli-band {
+		padding: var(--space-3) var(--modal-pad-x) var(--space-4);
+	}
+
+	.jk-about-bar-actions,
+	.jk-license-actions {
+		display: flex;
+		align-items: stretch;
+		flex-shrink: 0;
+	}
+
+	.jk-about-osi-cell {
+		display: inline-flex;
+		align-items: center;
+		padding: 0 var(--space-3);
+		font-family: var(--font-mono);
+		font-size: var(--text-2xs);
+		font-weight: 600;
+		color: var(--status-success);
+		border-inline-start: var(--b);
+		white-space: nowrap;
+	}
+
+	.jk-code-block.jk-about-license-pre {
+		border: 0;
+		padding: var(--space-4) var(--modal-pad-x);
+	}
+
+	.jk-about-filter-bar {
+		display: grid;
+		grid-template-columns: 1fr;
+		align-items: stretch;
+		border-block-end: var(--b);
+		flex-shrink: 0;
+	}
+
+	.jk-input-cell.jk-about-search-wrap {
+		min-block-size: var(--bar-height);
+		padding-inline: var(--modal-pad-x);
+		border-block-end: var(--b);
+	}
+
+	.jk-about-eco-group {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: stretch;
+		min-block-size: var(--bar-height);
+	}
+
+	.jk-about-eco-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-block-size: var(--bar-height);
+		padding: 0 var(--space-3);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		color: var(--ink-muted);
+		border: 0;
+		white-space: nowrap;
+		transition: color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-about-eco-btn + .jk-about-eco-btn {
+		border-inline-start: var(--b);
+	}
+
+	@media (min-width: 640px) {
+		.jk-about-filter-bar {
+			display: flex;
+			align-items: stretch;
+			min-block-size: var(--bar-height);
+		}
+
+		.jk-input-cell.jk-about-search-wrap {
+			flex: 1 1 auto;
+			min-inline-size: 0;
+			border-block-end: 0;
+		}
+
+		.jk-about-eco-group {
+			display: inline-flex;
+			align-items: stretch;
+			flex-shrink: 0;
+		}
+
+		.jk-about-eco-btn {
+			border-inline-start: var(--b);
+		}
+	}
+
+	.jk-license-item {
+		border-block-end: var(--b);
+	}
+
+	.jk-license-row {
+		display: flex;
+		align-items: stretch;
+		justify-content: space-between;
+		min-block-size: 2.5rem;
+		transition: background-color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-strategy-main:hover,
+	.jk-glossary-main:hover,
+	.jk-license-row:hover {
+		background-color: color-mix(
+			in oklab,
+			var(--bg-surface) 60%,
+			var(--bg-canvas)
+		);
+	}
+
+	.jk-license-info {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-3);
+		flex: 1 1 auto;
+		min-inline-size: 0;
+		padding: var(--space-2) var(--space-3) var(--space-2) var(--modal-pad-x);
+	}
+
+	.jk-license-name {
+		font-size: var(--text-sm);
+		font-weight: 600;
+		color: var(--ink);
+		max-inline-size: 100%;
+	}
+
+	.jk-license-meta {
+		font-size: var(--text-2xs);
+		color: var(--ink-subtle);
+		white-space: nowrap;
+	}
+
+	.jk-license-eco {
+		font-size: var(--text-2xs);
+		font-weight: 700;
+		color: var(--ink-muted);
+		white-space: nowrap;
+	}
+
+	.jk-license-repo-link {
+		inline-size: 2.25rem;
+		min-block-size: 2.25rem;
+	}
+
+	.jk-license-expand {
+		border-block-start: var(--b);
+	}
+
+	.jk-about-empty {
+		padding: var(--space-8) var(--modal-pad-x);
+	}
+}

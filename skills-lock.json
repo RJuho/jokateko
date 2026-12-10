@@ -1,12 +1,5 @@
 {
   "skills": {
-    "daisyui": {
-      "commit": "42c76795161d81b723988e5b7848c07697abbce0",
-      "computedHash": "1585d0a690f9507ed11b0e744b56b6fdbccd8e11ae192e0b1f71814cc312c687",
-      "skillPath": "skills/daisyui/SKILL.md",
-      "source": "saadeghi/daisyui",
-      "sourceType": "github"
-    },
     "differential-review": {
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
       "computedHash": "41b93cf300a463adf697abb9467fc281fd0b6cdadee1092db8f11619e9be4362",
@@ -35,11 +28,25 @@
       "source": "trailofbits/skills",
       "sourceType": "github"
     },
+    "reactivity-diagnostics": {
+      "commit": "be3ef375478b76394242fd6738323c27a9f5d963",
+      "computedHash": "c7971ef7dbc5ca1b417f80177e2f36bc6e039afe460a4a48ab37147dcc845550",
+      "skillPath": "packages/solid/skills/reactivity-diagnostics/SKILL.md",
+      "source": "solidjs/solid",
+      "sourceType": "github"
+    },
     "sharp-edges": {
       "commit": "149d7b21f4067765b82e67029730b42d228ef4b4",
       "computedHash": "fa36c2d4f9fa315eebcf03b4687dc760ff6b5805de69a3d2614a6b0fce695c6d",
       "skillPath": "plugins/sharp-edges/skills/sharp-edges/SKILL.md",
       "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
+    "solid-2.0": {
+      "commit": "be3ef375478b76394242fd6738323c27a9f5d963",
+      "computedHash": "78419b4ce9dc2c12163c825ca532a05887cc8ddc2ca9a40cad3381828d64d0d4",
+      "skillPath": "packages/solid/skills/solid-2.0/SKILL.md",
+      "source": "solidjs/solid",
       "sourceType": "github"
     },
     "supply-chain-risk-auditor": {

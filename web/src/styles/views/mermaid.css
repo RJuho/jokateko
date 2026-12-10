@@ -1,0 +1,86 @@
+@layer components {
+	/* Mermaid Diagram Viewer & Top-Layer Lightbox */
+	.mermaid-wrapper {
+		position: relative;
+		margin-block: var(--space-4);
+		border: var(--b);
+		background-color: var(--bg-surface);
+		overflow: hidden;
+		user-select: none;
+	}
+
+	.mermaid-viewport {
+		display: flex;
+		justify-content: safe center;
+		align-items: flex-start;
+		overflow: auto;
+		cursor: grab;
+		padding: var(--space-4);
+		min-block-size: 10rem;
+		max-block-size: 34rem;
+	}
+
+	.mermaid-viewport:active {
+		cursor: grabbing;
+	}
+
+	.mermaid-viewport:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+
+	.mermaid-inner {
+		flex-shrink: 0;
+	}
+
+	.mermaid-toolbar {
+		display: inline-flex;
+		align-items: center;
+		background-color: var(--bg-canvas);
+		border: var(--b);
+	}
+
+	.mermaid-toolbar > button {
+		border: 0;
+	}
+
+	.mermaid-toolbar > button + button {
+		border-inline-start: var(--b-sub);
+	}
+
+	/* Floating toolbar only inside inline .mermaid-wrapper */
+	.mermaid-wrapper > .mermaid-toolbar {
+		position: absolute;
+		inset-block-start: var(--space-2);
+		inset-inline-end: var(--space-2);
+		z-index: 2;
+		opacity: 0.78;
+		transition: opacity var(--duration-fast) var(--ease-out);
+	}
+
+	.mermaid-wrapper:hover > .mermaid-toolbar,
+	.mermaid-wrapper:focus-within > .mermaid-toolbar {
+		opacity: 1;
+	}
+
+	.mermaid-zoom-readout {
+		padding-inline: var(--space-2);
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		font-variant-numeric: tabular-nums;
+	}
+
+	/* Lightbox fullscreen viewport inside native <dialog class="jk-dialog jk-dialog-lightbox"> */
+	.jk-dialog-lightbox .jk-dialog-box {
+		user-select: none;
+	}
+
+	.mermaid-lightbox-viewport {
+		flex: 1 1 auto;
+		min-block-size: 0;
+		max-block-size: none;
+		inline-size: 100%;
+		block-size: 100%;
+		padding: var(--space-4);
+	}
+}

@@ -1,4 +1,4 @@
-import { effect } from '@preact/signals'
+import { createEffect, createRoot, runWithOwner } from 'solid-js'
 import {
 	activeGlossaryId,
 	activeStrategyId,
@@ -10,6 +10,14 @@ import {
 	filters,
 	glossary,
 	milestones,
+	peekCalendarCurrentDate,
+	peekCalendarViewMode,
+	setActiveGlossaryId,
+	setActiveStrategyId,
+	setActiveTab,
+	setActiveTaskDetailId,
+	setCalendarCurrentDate,
+	setCalendarViewMode,
 	setMilestoneFilter,
 	strategies,
 	type Tab,
@@ -181,85 +189,77 @@ export function parseHash(hash: string): RouteState {
 	}
 }
 
-/**
- * Updates document.title to reflect current view, task, or milestone.
- */
-export function updateDocumentTitle() {
-	if (typeof document === 'undefined') {
-		return
-	}
-
-	const projectName = config.value.project?.name || 'Jokateko'
-	const taskId = activeTaskDetailId.value
+function computeDocumentTitle(): string {
+	const projectName = config().project?.name || 'Jokateko'
+	const taskId = activeTaskDetailId()
 
 	if (taskId) {
-		const task = tasks.value.find((t) => t.id === taskId)
+		const task = tasks().find((t) => t.id === taskId)
 		if (task?.title) {
-			document.title = `${task.title} · ${projectName}`
-			return
+			return `${task.title} · ${projectName}`
 		}
-		document.title = `${taskId} · ${projectName}`
-		return
+		return `${taskId} · ${projectName}`
 	}
 
-	const milestoneId = filters.value.selectedMilestone
+	const milestoneId = filters().selectedMilestone
 	if (milestoneId) {
-		const m = milestones.value.find((m) => m.id === milestoneId)
+		const m = milestones().find((item) => item.id === milestoneId)
 		if (m?.title) {
-			document.title = `${m.title} · ${projectName}`
-			return
+			return `${m.title} · ${projectName}`
 		}
-		document.title = `${milestoneId} · ${projectName}`
-		return
+		return `${milestoneId} · ${projectName}`
 	}
 
-	const tab = activeTab.value
+	const tab = activeTab()
 	if (tab === 'strategies') {
-		const stratId = activeStrategyId.value
+		const stratId = activeStrategyId()
 		if (stratId) {
-			const s = strategies.value.find((item) => item.id === stratId)
+			const s = strategies().find((item) => item.id === stratId)
 			if (s?.title) {
-				document.title = `${s.title} · ${projectName}`
-				return
+				return `${s.title} · ${projectName}`
 			}
-			document.title = `${stratId} · ${projectName}`
-			return
+			return `${stratId} · ${projectName}`
 		}
-		document.title = `Strategies · ${projectName}`
-		return
+		return `Strategies · ${projectName}`
 	}
 
 	if (tab === 'glossary') {
-		const glossId = activeGlossaryId.value
+		const glossId = activeGlossaryId()
 		if (glossId) {
-			const term = glossary.value.find((item) => item.id === glossId)
+			const term = glossary().find((item) => item.id === glossId)
 			if (term?.title) {
-				document.title = `${term.title} · ${projectName}`
-				return
+				return `${term.title} · ${projectName}`
 			}
-			document.title = `${glossId} · ${projectName}`
-			return
+			return `${glossId} · ${projectName}`
 		}
-		document.title = `Glossary · ${projectName}`
-		return
+		return `Glossary · ${projectName}`
 	}
 
 	if (tab === 'calendar') {
 		const period =
-			calendarViewMode.value === 'week'
-				? formatYearWeek(calendarCurrentDate.value)
-				: formatYearMonth(calendarCurrentDate.value)
-		document.title = `Calendar (${period}) · ${projectName}`
-		return
+			calendarViewMode() === 'week'
+				? formatYearWeek(calendarCurrentDate())
+				: formatYearMonth(calendarCurrentDate())
+		return `Calendar (${period}) · ${projectName}`
 	}
 
-	document.title = `Board · ${projectName}`
+	return `Board · ${projectName}`
+}
+
+/**
+ * Updates document.title to reflect current view, task, or milestone.
+ */
+export function updateDocumentTitle(): void {
+	if (typeof document === 'undefined') {
+		return
+	}
+	document.title = computeDocumentTitle()
 }
 
 /**
  * Synchronize application state from the current window.location.hash.
  */
-export function syncFromHash() {
+export function syncFromHash(): void {
 	if (typeof window === 'undefined') {
 		return
 	}
@@ -268,27 +268,20 @@ export function syncFromHash() {
 	const route = parseHash(currentHash)
 
 	// Apply tab
-	if (activeTab.value !== route.tab) {
-		activeTab.value = route.tab
-	}
+	setActiveTab(route.tab)
 
 	// Apply calendar period & view mode
 	if (route.tab === 'calendar' && route.calendarPeriod) {
 		const parsedMonth = parseYearMonth(route.calendarPeriod)
 		if (parsedMonth) {
-			calendarViewMode.value = 'month'
-			calendarCurrentDate.value = new Date(
-				parsedMonth.year,
-				parsedMonth.month,
-				1,
-			)
+			setCalendarViewMode('month')
+			setCalendarCurrentDate(new Date(parsedMonth.year, parsedMonth.month, 1))
 		} else {
 			const parsedWeek = parseYearWeek(route.calendarPeriod)
 			if (parsedWeek) {
-				calendarViewMode.value = 'week'
-				calendarCurrentDate.value = getDateFromISOWeek(
-					parsedWeek.year,
-					parsedWeek.week,
+				setCalendarViewMode('week')
+				setCalendarCurrentDate(
+					getDateFromISOWeek(parsedWeek.year, parsedWeek.week),
 				)
 			}
 		}
@@ -296,27 +289,19 @@ export function syncFromHash() {
 
 	// Apply milestone filter (affects board & calendar)
 	if (route.milestoneId !== null) {
-		if (filters.value.selectedMilestone !== route.milestoneId) {
-			setMilestoneFilter(route.milestoneId)
-		}
-	} else if (!route.taskId && filters.value.selectedMilestone !== null) {
+		setMilestoneFilter(route.milestoneId)
+	} else if (!route.taskId) {
 		setMilestoneFilter(null)
 	}
 
 	// Apply task modal
-	if (activeTaskDetailId.value !== route.taskId) {
-		activeTaskDetailId.value = route.taskId
-	}
+	setActiveTaskDetailId(route.taskId)
 
 	// Apply active strategy
-	if (activeStrategyId.value !== (route.strategyId || null)) {
-		activeStrategyId.value = route.strategyId || null
-	}
+	setActiveStrategyId(route.strategyId || null)
 
 	// Apply active glossary
-	if (activeGlossaryId.value !== (route.glossaryId || null)) {
-		activeGlossaryId.value = route.glossaryId || null
-	}
+	setActiveGlossaryId(route.glossaryId || null)
 }
 
 /**
@@ -327,13 +312,13 @@ export function navigateToCalendar(options?: {
 	taskId?: string | null
 	milestoneId?: string | null
 	replace?: boolean
-}) {
+}): void {
 	const period =
 		options?.period !== undefined
 			? options.period
-			: calendarViewMode.value === 'week'
-				? formatYearWeek(calendarCurrentDate.value)
-				: formatYearMonth(calendarCurrentDate.value)
+			: peekCalendarViewMode() === 'week'
+				? formatYearWeek(peekCalendarCurrentDate())
+				: formatYearMonth(peekCalendarCurrentDate())
 
 	const parts: string[] = ['calendar']
 	if (period) {
@@ -352,7 +337,7 @@ export function navigateToCalendar(options?: {
  * Navigate to a specific route and push to browser history.
  * @param path e.g. 'board', 'strategies', 'glossary', 'task/123', 'milestone/m1', 'strategy/strat-01', 'glossary/term-01'
  */
-export function navigateTo(path: string, replace = false) {
+export function navigateTo(path: string, replace = false): void {
 	if (typeof window === 'undefined') {
 		return
 	}
@@ -374,7 +359,7 @@ export function navigateTo(path: string, replace = false) {
 /**
  * Initialize router event listeners.
  */
-export function initRouter() {
+export function initRouter(): () => void {
 	if (typeof window === 'undefined') {
 		return () => {}
 	}
@@ -383,7 +368,17 @@ export function initRouter() {
 	syncFromHash()
 
 	// Keep document.title in sync with every signal it reads (route, entities, config)
-	const stopTitleEffect = effect(updateDocumentTitle)
+	let disposeRoot: (() => void) | undefined
+	runWithOwner(null, () => {
+		createRoot((dispose) => {
+			disposeRoot = dispose
+			createEffect(computeDocumentTitle, (title) => {
+				if (typeof document !== 'undefined') {
+					document.title = title
+				}
+			})
+		})
+	})
 
 	const handleLocationChange = () => {
 		syncFromHash()
@@ -393,7 +388,7 @@ export function initRouter() {
 	window.addEventListener('hashchange', handleLocationChange)
 
 	return () => {
-		stopTitleEffect()
+		disposeRoot?.()
 		window.removeEventListener('popstate', handleLocationChange)
 		window.removeEventListener('hashchange', handleLocationChange)
 	}

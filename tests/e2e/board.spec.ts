@@ -6,6 +6,14 @@ test.describe('Kanban Board & Real-Time Filtering E2E', () => {
 
 	test.beforeAll(async () => {
 		server = await startTestServer({
+			customMilestones: [
+				{
+					id: 'm-completed-v0',
+					title: 'Completed Release 0.1',
+					status: 'closed',
+					summary: 'Archived milestone for sticky close verification',
+				},
+			],
 			customTasks: [
 				{
 					id: '260901-task-alpha',
@@ -29,7 +37,7 @@ test.describe('Kanban Board & Real-Time Filtering E2E', () => {
 					status: 'done',
 					priority: 'low',
 					tags: ['frontend', 'ui'],
-					summary: 'Build clean UI view component with Preact',
+					summary: 'Build clean UI view component with Solid.js',
 				},
 			],
 		})
@@ -46,9 +54,11 @@ test.describe('Kanban Board & Real-Time Filtering E2E', () => {
 	}) => {
 		await page.goto(server.url)
 
-		// 1. Verify live mode indicator badge
+		// 1. Verify live mode indicator badge (without "daemon" subtitle or blinking dot)
 		const liveBadge = page.locator('[data-testid="mode-indicator-live"]')
 		await expect(liveBadge).toBeVisible()
+		await expect(liveBadge).not.toContainText(/daemon/i)
+		await expect(liveBadge.locator('.jk-live-beacon')).toHaveCount(0)
 
 		// 2. Verify configured columns exist
 		const expectedColumns = [
@@ -173,6 +183,161 @@ test.describe('Kanban Board & Real-Time Filtering E2E', () => {
 		await expect(modal).toBeVisible()
 		await page.keyboard.press('Escape')
 		await expect(modal).not.toBeVisible()
+	})
+
+	test('sticky Reset button is disabled on clean board, enables on filter, and resets', async ({
+		page,
+	}) => {
+		await page.goto(server.url)
+
+		const resetBtn = page.locator('[data-testid="filter-reset-button"]')
+		await expect(resetBtn).toBeVisible()
+		await expect(resetBtn).toBeDisabled()
+		await expect(resetBtn).toHaveCSS('opacity', '1')
+
+		// Toggle Backlog state filter -> Reset becomes enabled
+		const backlogFilter = page.locator('[data-testid="filter-state-backlog"]')
+		await backlogFilter.click()
+		await expect(resetBtn).toBeEnabled()
+		await expect(
+			page.locator('[data-testid="task-card-260901-task-beta"]'),
+		).not.toBeVisible()
+
+		// Click Reset -> filters clear and Reset returns to disabled
+		await resetBtn.click()
+		await expect(resetBtn).toBeDisabled()
+		await expect(
+			page.locator('[data-testid="task-card-260901-task-beta"]'),
+		).toBeVisible()
+	})
+
+	test('QuickNav is visible on desktop without numeric counts and board task counter shows total', async ({
+		page,
+	}) => {
+		await page.goto(server.url)
+
+		const quickNav = page.locator('[data-testid="column-quick-nav"]')
+		await expect(quickNav).toBeVisible()
+
+		const expectedColumns = [
+			'backlog',
+			'ready',
+			'in_progress',
+			'in_review',
+			'done',
+		]
+		for (const col of expectedColumns) {
+			const btn = page.locator(`[data-testid="quick-nav-col-${col}"]`)
+			await expect(btn).toBeVisible()
+			await expect(btn).not.toContainText(/\d/)
+		}
+
+		const counter = page.locator('[data-testid="board-task-counter"]')
+		await expect(counter).toBeVisible()
+		await expect(counter).toContainText('4 / 4')
+
+		// Clicking QuickNav scrolls only the board container, keeping document & header pinned at x=0
+		await page.locator('[data-testid="quick-nav-col-done"]').click()
+		await expect
+			.poll(() =>
+				page.evaluate(() => document.querySelector('.jk-board')?.scrollLeft ?? 0),
+			)
+			.toBeGreaterThan(0)
+		expect(await page.evaluate(() => window.scrollX)).toBe(0)
+		const headerBox = await page.locator('header').boundingBox()
+		expect(headerBox).not.toBeNull()
+		expect(headerBox.x).toBe(0)
+
+		// Filtering updates the counter
+		await page.locator('[data-testid="filter-state-backlog"]').click()
+		await expect(counter).toContainText('1 / 4')
+	})
+
+	test('expanding completed milestones shows sticky close button and collapses on click', async ({
+		page,
+	}) => {
+		await page.goto(server.url)
+
+		const hideBtn = page.locator('[data-testid="milestones-hide-completed"]')
+		await expect(hideBtn).not.toBeVisible()
+
+		const showCompletedBtn = page.locator(
+			'[data-testid="milestones-show-completed"]',
+		)
+		await expect(showCompletedBtn).toBeVisible()
+		await showCompletedBtn.click()
+
+		await expect(hideBtn).toBeVisible()
+		await expect(
+			page.getByRole('button', { name: /Completed Release 0\.1/i }),
+		).toBeVisible()
+
+		await hideBtn.click()
+		await expect(hideBtn).not.toBeVisible()
+		await expect(showCompletedBtn).toBeVisible()
+	})
+
+	test('search shortcut keycaps are square and FilterBar scroll re-hit-tests Liquid Glass hover', async ({
+		page,
+	}) => {
+		await page.goto(server.url)
+
+		// 1. Verify Ctrl/Cmd and K keycaps are identical squares
+		const kbds = page.locator('.jk-search-kbd .jk-kbd')
+		await expect(kbds).toHaveCount(2)
+		const box0 = await kbds.nth(0).boundingBox()
+		const box1 = await kbds.nth(1).boundingBox()
+		expect(box0).not.toBeNull()
+		expect(box1).not.toBeNull()
+		expect(Math.abs(box0.width - box0.height)).toBeLessThanOrEqual(1)
+		expect(Math.abs(box1.width - box1.height)).toBeLessThanOrEqual(1)
+		expect(Math.abs(box0.width - box1.width)).toBeLessThanOrEqual(1)
+
+		// 2. Narrow viewport so FilterBar overflows horizontally and scrolls
+		await page.setViewportSize({ width: 420, height: 800 })
+		const readyBtn = page.locator('[data-testid="filter-state-ready"]')
+		const readyBox = await readyBtn.boundingBox()
+		expect(readyBox).not.toBeNull()
+
+		const px = readyBox.x + readyBox.width / 2
+		const py = readyBox.y + readyBox.height / 2
+		await page.mouse.move(px, py)
+
+		// Ready button receives Liquid Glass hover projection
+		await expect
+			.poll(() =>
+				readyBtn.evaluate(
+					(el) => Number.parseFloat(el.style.getPropertyValue('--glass-hover') || '0'),
+				),
+			)
+			.toBeGreaterThan(0.5)
+
+		// Scroll FilterBar horizontally while pointer stays stationary
+		await page.locator('.jk-filterbar-scroll').evaluate((el) => {
+			el.scrollLeft = 260
+		})
+
+		// Scrolled-away Ready button clears --glass-hover; new button under pointer receives it
+		await expect
+			.poll(() =>
+				readyBtn.evaluate((el) => el.style.getPropertyValue('--glass-hover')),
+			)
+			.toBe('')
+
+		await expect
+			.poll(() =>
+				page.evaluate(
+					({ x, y }) => {
+						const el = document.elementFromPoint(x, y)?.closest('.jk-glass-cell')
+						if (!(el instanceof HTMLElement)) return 0
+						return Number.parseFloat(
+							el.style.getPropertyValue('--glass-hover') || '0',
+						)
+					},
+					{ x: px, y: py },
+				),
+			)
+			.toBeGreaterThan(0.5)
 	})
 })
 

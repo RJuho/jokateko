@@ -35,7 +35,9 @@ test.describe("About & Licenses Modal E2E", () => {
 		await expect.poll(() => modalLogo.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 		await expect(page.getByText("Zero-Dependency, Tasks-as-Code Architecture")).toBeVisible();
 		await expect(page.getByText("Project License (MIT)")).toBeVisible();
-		await expect(modal.locator("pre").first()).toContainText("Permission is hereby granted, free of charge");
+		await expect(
+			modal.locator("pre", { hasText: "Permission is hereby granted, free of charge" }),
+		).toBeVisible();
 
 		// 4. Switch to Open Source Licenses tab
 		const licensesTab = page.locator('[data-testid="licenses-tab-btn"]');
@@ -45,7 +47,7 @@ test.describe("About & Licenses Modal E2E", () => {
 		// 5. Verify dependency list rendered: only main (direct) packages, not their transitive deps
 		const items = modal.locator('[data-testid="license-package-item"]');
 		await expect(items.first()).toBeVisible();
-		for (const name of ["mermaid", "preact", "lucide-preact", "github.com/yuin/goldmark"]) {
+		for (const name of ["mermaid", "solid-js", "@solidjs/web", "@lucide/solid", "github.com/yuin/goldmark"]) {
 			await expect(items.filter({ hasText: name }).first()).toBeVisible();
 		}
 		await expect(items.filter({ hasText: "dompurify" })).toHaveCount(0);
@@ -76,7 +78,10 @@ test.describe("About & Licenses Modal E2E", () => {
 		await searchInput.fill("esbuild");
 		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
 		await searchInput.clear();
-		await searchInput.fill("@tailwindcss/cli");
+		await searchInput.fill("typescript");
+		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
+		await searchInput.clear();
+		await searchInput.fill("@solidjs/compiler");
 		await expect(modal.locator('[data-testid="license-package-item"]')).toHaveCount(0);
 		await searchInput.clear();
 
@@ -94,26 +99,10 @@ test.describe("About & Licenses Modal E2E", () => {
 		await closeBtn.click();
 		await expect(modal).not.toBeVisible();
 
-		// 10. Re-open via Footer Licenses trigger (should open directly to Open Source Licenses tab)
-		const footerTrigger = page.locator('[data-testid="footer-licenses-trigger"]');
-		await expect(footerTrigger).toBeVisible();
-		await footerTrigger.click();
+		// 10. Re-open via header trigger and dismiss with Escape
+		await trigger.click();
 		await expect(modal).toBeVisible();
-
-		// Verify licenses search input is immediately visible (Licenses tab active)
-		await expect(modal.locator('[data-testid="license-search-input"]')).toBeVisible();
-
 		await page.keyboard.press("Escape");
 		await expect(modal).not.toBeVisible();
-	});
-
-	test("footer shows the logo next to the project link", async ({ page }) => {
-		await page.goto(server.url);
-
-		const logo = page.locator('[data-testid="app-footer"] [data-testid="footer-logo"]');
-		await expect(logo).toBeVisible();
-		// The SVG data URI decoded (a CSP block or bad markup leaves naturalWidth at 0)
-		await expect.poll(() => logo.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
-		await expect(logo).toHaveAttribute("alt", "");
 	});
 });

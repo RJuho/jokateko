@@ -7,13 +7,13 @@ summary = 'Map of the most important folders, config files and generated artifac
 
 # Project Structure
 
-Jokateko ships as **one pure-Go binary** (CLI, daemon, MCP server) that embeds a **Preact UI** built with Node, pnpm, `esbuild`, and `@tailwindcss/cli`. The repository's `.jokateko/` folder dogfoods the tool itself and holds all project documentation as strategies and glossary terms. Package-level detail: *Go packages and data flow* and *Web UI architecture*. The user-facing `.jokateko/` layout: *Workspace and entity file format*.
+Jokateko ships as **one pure-Go binary** (CLI, daemon, MCP server) that embeds a **Solid.js 2.0 UI** with native CSS compiled with `@solidjs/compiler` and built with Node, pnpm, and `esbuild`. The repository's `.jokateko/` folder dogfoods the tool itself and holds all project documentation as strategies and glossary terms. Package-level detail: *Go packages and data flow* and *Web UI architecture*. The user-facing `.jokateko/` layout: *Workspace and entity file format*.
 
 ## Directory map
 
 ```mermaid
 flowchart TB
-    root(["jokateko/ · one pure-Go binary embedding the Preact UI"])
+    root(["jokateko/ · one pure-Go binary embedding the Solid.js 2.0 UI"])
 
     subgraph GO ["Go backend"]
         direction TB
@@ -25,10 +25,10 @@ flowchart TB
         misc["internal/ config · csp · exporter · version<br/>TOML config, Content-Security-Policy, static export, licenses"]
     end
 
-    subgraph WEB ["web/ · Node + pnpm + Preact UI"]
+    subgraph WEB ["web/ · Node + pnpm + Solid.js 2.0 UI"]
         direction TB
-        src["src/<br/>components · state · schemas · utils · hooks · types"]
-        scripts["scripts/<br/>bundle.ts · dev.ts · check-tailwind.ts · ts-resolve.mjs · assert-pnpm.mjs"]
+        src["src/<br/>ui · primitives · components · styles · state · schemas · utils · types"]
+        scripts["scripts/<br/>bundle.ts · dev.ts · solid-plugin.ts · ts-resolve.mjs · assert-pnpm.mjs"]
         dist["dist/ (generated)<br/>index.html.gz · mermaid.min.js.gz"]
         embed["embed.go<br/>go:embed dist"]
     end
@@ -72,7 +72,7 @@ flowchart LR
 
     agentSrc[".agents/agent-src/*.md"] -->|just agents| agentOut[".claude/agents/* · .agents/agents/*<br/>(gitignored)"]
     mcpSrc[".agents/mcp-src.json"] -->|just mcp-sync| mcpOut[".mcp.json · .agents/mcp_config.json<br/>(gitignored)"]
-    skillsLock["skills-lock.json"] -->|just skills| skillsOut[".agents/skills/* · .claude/skills/*<br/>(gitignored)"]
+    skillsLock["skills-lock.json + pnpm skills"] -->|just skills| skillsOut[".agents/skills/* · .claude/skills/*<br/>(gitignored)"]
 
     jkdir[".jokateko/**"] -->|jokateko build| export["dist-kanban/index.html<br/>static export (gitignored)"]
 ```
@@ -84,7 +84,7 @@ flowchart LR
 | File | Purpose |
 |---|---|
 | `go.mod` / `go.sum` | Go module and locked dependencies (no CGO, see *Pure Go Zero-CGO & Minimal Dependencies*) |
-| `web/package.json` / `web/pnpm-lock.yaml` / `web/.npmrc` | UI dependencies and strict pnpm enforcement. The lockfile pins exact versions and integrity hashes, including Mermaid's CDN version and SRI |
+| `web/package.json` / `web/pnpm-lock.yaml` / `web/pnpm-workspace.yaml` / `web/.npmrc` | UI dependencies, pnpm skill/build permissions, and strict pnpm enforcement. The lockfile pins exact versions and integrity hashes, including Mermaid's CDN version and SRI |
 | `justfile` | Single entry point: `build`, `install`, `typecheck`, `test`, `cover`, `e2e-test`, `lighthouse-test`, `generate`, `ai-setup`, `fuzz-*`, `chaos-test`, `cross-compile` |
 | `.jokateko/config.toml` | This repo's Jokateko project config (columns, tags, server, CSP). Validate with `jokateko parse` |
 | `internal/config/default.toml` | Compiled-in defaults and the reference config spec |
@@ -99,8 +99,10 @@ flowchart LR
 
 1. **Go code** lives in `internal/<package>/` (not importable from outside). Entry points only go in `cmd/`. Tests sit next to the code as `*_test.go`.
 2. **UI code** lives in `web/src/`:
-   - components by view (`components/board|calendar|strategies|glossary|modal|common`)
-   - signals state in `state/`
+   - store-free reusable UI components in `ui/` and reactive primitives in `primitives/`
+   - app components by view (`components/board|calendar|strategies|glossary|modal|common`)
+   - cascade-layered native CSS in `styles/` (`styles.css` entrypoint)
+   - Solid 2.0 signal state in `state/`
    - Valibot schemas in `schemas/`
    - pure helpers in `utils/`
    - generated Go types and their drift check in `types/`
@@ -108,5 +110,5 @@ flowchart LR
 3. **E2E tests** go in `tests/e2e/*.spec.ts`, using `data-testid` selectors.
 4. **`.jokateko/`** is mutated only through the Jokateko MCP tools or the UI. Never edit it directly. `jokateko init` creates only the four entity directories and `config.toml`.
 5. **Documentation** lives in `.jokateko/strategies` and `.jokateko/glossary`, not in a `docs/` folder. The only root Markdown files are the README, contributor and security docs, and the agent instructions.
-6. **Generated and build output** (`web/dist/`, `bin/`, `dist-kanban/`, `test-results/`, `playwright-report/`, `lighthouse-report/`, `.agents/agents/`, `.agents/mcp_config.json`, `.agents/skills/`, `.claude/agents/`, `.claude/skills/`, `.mcp.json`) is gitignored. Regenerate it, never commit it.
+6. **Generated and build output** (`web/dist/`, `web/.agents/`, `bin/`, `dist-kanban/`, `test-results/`, `playwright-report/`, `lighthouse-report/`, `.agents/agents/`, `.agents/mcp_config.json`, `.agents/skills/`, `.claude/agents/`, `.claude/skills/`, `.mcp.json`) is gitignored. Regenerate it, never commit it.
 7. **New dependencies** in `go.mod` or `web/package.json` need explicit human approval.

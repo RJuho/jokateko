@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { flush } from 'solid-js'
 import { sampleSnapshot } from './fixtures/sampleData'
 import {
 	navigateTo,
@@ -14,6 +15,10 @@ import {
 	activeTaskDetailId,
 	filters,
 	initFromSnapshot,
+	setActiveGlossaryId,
+	setActiveStrategyId,
+	setActiveTab,
+	setActiveTaskDetailId,
 	setMilestoneFilter,
 } from './state/store'
 
@@ -153,20 +158,23 @@ describe('Router & URL Anchor Parser', () => {
 		initFromSnapshot(sampleSnapshot)
 
 		// 1. Board tab title
-		activeTab.value = 'board'
-		activeTaskDetailId.value = null
+		setActiveTab('board')
+		setActiveTaskDetailId(null)
 		setMilestoneFilter(null)
+		flush()
 		updateDocumentTitle()
 		assert.equal(mockDocument.title, 'Board · Jokateko Kanban')
 
 		// 2. Strategies tab title
-		activeTab.value = 'strategies'
-		activeStrategyId.value = null
+		setActiveTab('strategies')
+		setActiveStrategyId(null)
+		flush()
 		updateDocumentTitle()
 		assert.equal(mockDocument.title, 'Strategies · Jokateko Kanban')
 
 		// 3. Strategy specific title
-		activeStrategyId.value = 'strat-progressive-disclosure'
+		setActiveStrategyId('strat-progressive-disclosure')
+		flush()
 		updateDocumentTitle()
 		assert.equal(
 			mockDocument.title,
@@ -174,26 +182,30 @@ describe('Router & URL Anchor Parser', () => {
 		)
 
 		// 4. Glossary tab title
-		activeTab.value = 'glossary'
-		activeGlossaryId.value = null
+		setActiveTab('glossary')
+		setActiveGlossaryId(null)
+		flush()
 		updateDocumentTitle()
 		assert.equal(mockDocument.title, 'Glossary · Jokateko Kanban')
 
 		// 5. Glossary specific title
-		activeGlossaryId.value = 'term-tasks-as-code'
+		setActiveGlossaryId('term-tasks-as-code')
+		flush()
 		updateDocumentTitle()
 		assert.equal(mockDocument.title, 'Tasks-as-Code · Jokateko Kanban')
 
 		// 6. Milestone title
-		activeTab.value = 'board'
-		activeStrategyId.value = null
-		activeGlossaryId.value = null
+		setActiveTab('board')
+		setActiveStrategyId(null)
+		setActiveGlossaryId(null)
 		setMilestoneFilter('m1-mvp-release')
+		flush()
 		updateDocumentTitle()
 		assert.equal(mockDocument.title, 'v1.0 MVP Launch · Jokateko Kanban')
 
 		// 7. Task title
-		activeTaskDetailId.value = '260901-user-auth'
+		setActiveTaskDetailId('260901-user-auth')
+		flush()
 		updateDocumentTitle()
 		assert.equal(
 			mockDocument.title,
@@ -203,55 +215,66 @@ describe('Router & URL Anchor Parser', () => {
 
 	it('syncs state accurately from hash', () => {
 		initFromSnapshot(sampleSnapshot)
+		flush()
 
 		mockLocation.hash = '#task/260901-user-auth'
 		syncFromHash()
-		assert.equal(activeTab.value, 'board')
-		assert.equal(activeTaskDetailId.value, '260901-user-auth')
+		flush()
+		assert.equal(activeTab(), 'board')
+		assert.equal(activeTaskDetailId(), '260901-user-auth')
 
 		mockLocation.hash = '#milestone/m1-mvp-release'
 		syncFromHash()
-		assert.equal(activeTab.value, 'board')
-		assert.equal(activeTaskDetailId.value, null)
-		assert.equal(filters.value.selectedMilestone, 'm1-mvp-release')
+		flush()
+		assert.equal(activeTab(), 'board')
+		assert.equal(activeTaskDetailId(), null)
+		assert.equal(filters().selectedMilestone, 'm1-mvp-release')
 
 		mockLocation.hash = '#strategies'
 		syncFromHash()
-		assert.equal(activeTab.value, 'strategies')
-		assert.equal(activeTaskDetailId.value, null)
+		flush()
+		assert.equal(activeTab(), 'strategies')
+		assert.equal(activeTaskDetailId(), null)
 
 		mockLocation.hash = '#strategy/strat-arch-01'
 		syncFromHash()
-		assert.equal(activeTab.value, 'strategies')
-		assert.equal(activeStrategyId.value, 'strat-arch-01')
+		flush()
+		assert.equal(activeTab(), 'strategies')
+		assert.equal(activeStrategyId(), 'strat-arch-01')
 
 		mockLocation.hash = '#glossary/term-tasks-as-code'
 		syncFromHash()
-		assert.equal(activeTab.value, 'glossary')
-		assert.equal(activeGlossaryId.value, 'term-tasks-as-code')
+		flush()
+		assert.equal(activeTab(), 'glossary')
+		assert.equal(activeGlossaryId(), 'term-tasks-as-code')
 
 		// navigateTo helper
 		navigateTo('glossary')
+		flush()
 		assert.equal(mockLocation.hash, '#glossary')
-		assert.equal(activeTab.value, 'glossary')
+		assert.equal(activeTab(), 'glossary')
 
 		navigateTo('task/260901-user-auth')
+		flush()
 		assert.equal(mockLocation.hash, '#task/260901-user-auth')
-		assert.equal(activeTaskDetailId.value, '260901-user-auth')
+		assert.equal(activeTaskDetailId(), '260901-user-auth')
 
 		// calendar navigation
 		mockLocation.hash = '#calendar'
 		syncFromHash()
-		assert.equal(activeTab.value, 'calendar')
+		flush()
+		assert.equal(activeTab(), 'calendar')
 
 		mockLocation.hash = '#calendar/2026-09'
 		syncFromHash()
-		assert.equal(activeTab.value, 'calendar')
+		flush()
+		assert.equal(activeTab(), 'calendar')
 
 		mockLocation.hash = '#calendar/2026-09/task/260901-user-auth'
 		syncFromHash()
-		assert.equal(activeTab.value, 'calendar')
-		assert.equal(activeTaskDetailId.value, '260901-user-auth')
+		flush()
+		assert.equal(activeTab(), 'calendar')
+		assert.equal(activeTaskDetailId(), '260901-user-auth')
 	})
 
 	it('parses calendar routes with periods, tasks, and milestones', () => {

@@ -93,4 +93,79 @@ test.describe('Modal state isolation & keyboard handling', () => {
 			'page',
 		)
 	})
+
+	test('Escape closes native dialog modals and restores focus to opener', async ({
+		page,
+	}) => {
+		await page.goto(server.url)
+
+		// 1. Create Task modal opened from backlog "+" button
+		const addBtn = page.locator('[data-testid="add-task-backlog"]')
+		await expect(addBtn).toBeVisible()
+		await addBtn.focus()
+		await addBtn.click()
+
+		const createModal = page.locator('[data-testid="create-task-modal"]')
+		await expect(createModal).toBeVisible()
+
+		await page.keyboard.press('Escape')
+		await expect(createModal).not.toBeVisible()
+		await expect(addBtn).toBeFocused()
+
+		// 2. About modal opened from header info button
+		const aboutBtn = page.locator('[data-testid="about-modal-trigger"]')
+		await expect(aboutBtn).toBeVisible()
+		await aboutBtn.focus()
+		await aboutBtn.click()
+
+		const aboutModal = page.locator('[data-testid="about-modal"]')
+		await expect(aboutModal).toBeVisible()
+
+		await page.keyboard.press('Escape')
+		await expect(aboutModal).not.toBeVisible()
+		await expect(aboutBtn).toBeFocused()
+	})
+
+	test('theme toggle cycles system -> winter -> sunset -> black -> system with distinct backgrounds', async ({
+		page,
+	}) => {
+		await page.emulateMedia({ colorScheme: 'light' })
+		await page.goto(server.url)
+
+		const root = page.locator('html')
+		const toggle = page.locator('[data-testid="theme-controller-toggle"]')
+		await expect(toggle).toBeVisible()
+
+		const getBodyBg = () =>
+			page.evaluate(() => window.getComputedStyle(document.body).backgroundColor)
+
+		// Default preference is system (resolves to winter under light colorScheme)
+		await expect(root).toHaveAttribute('data-theme-pref', 'system')
+		await expect(root).toHaveAttribute('data-theme', 'winter')
+
+		// 1. system -> winter
+		await toggle.click()
+		await expect(root).toHaveAttribute('data-theme-pref', 'winter')
+		await expect(root).toHaveAttribute('data-theme', 'winter')
+		const winterBg = await getBodyBg()
+
+		// 2. winter -> sunset
+		await toggle.click()
+		await expect(root).toHaveAttribute('data-theme-pref', 'sunset')
+		await expect(root).toHaveAttribute('data-theme', 'sunset')
+		const sunsetBg = await getBodyBg()
+
+		// 3. sunset -> black
+		await toggle.click()
+		await expect(root).toHaveAttribute('data-theme-pref', 'black')
+		await expect(root).toHaveAttribute('data-theme', 'black')
+		const blackBg = await getBodyBg()
+
+		// 4. black -> system (resolves back to winter under light colorScheme)
+		await toggle.click()
+		await expect(root).toHaveAttribute('data-theme-pref', 'system')
+		await expect(root).toHaveAttribute('data-theme', 'winter')
+
+		expect(new Set([winterBg, sunsetBg, blackBg]).size).toBe(3)
+	})
 })

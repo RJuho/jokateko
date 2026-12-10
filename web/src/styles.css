@@ -1,27 +1,17 @@
-@import "tailwindcss";
-@plugin "@tailwindcss/typography";
-@plugin "daisyui" {
-	themes:
-		sunset --default,
-		winter;
-}
+@layer reset, tokens, base, components, utilities;
 
-/* Goldmark task list & checkbox styling in prose */
-.prose ul.task-list,
-.prose ul:has(input[type="checkbox"]) {
-	list-style-type: none;
-	padding-left: 0;
-}
-
-.prose li.task-list-item,
-.prose li:has(input[type="checkbox"]) {
-	list-style-type: none;
-	padding-left: 0;
-}
-
-.prose li.task-list-item > input[type="checkbox"],
-.prose li:has(input[type="checkbox"]) > input[type="checkbox"] {
-	margin-right: 0.5rem;
-	vertical-align: -0.125em;
-	display: inline-block;
-}
+@import "./styles/reset.css";
+@import "./styles/tokens.css";
+@import "./styles/base.css";
+@import "./styles/prose.css";
+@import "./styles/components/dialog.css";
+@import "./styles/components/forms.css";
+@import "./styles/components/display.css";
+@import "./styles/components/popover.css";
+@import "./styles/components/reeded-glass.css";
+@import "./styles/views/shell.css";
+@import "./styles/views/board.css";
+@import "./styles/views/calendar.css";
+@import "./styles/views/docs.css";
+@import "./styles/views/mermaid.css";
+@import "./styles/utilities.css";

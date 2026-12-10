@@ -1,9 +1,8 @@
-import { Ban, CircleCheck } from 'lucide-preact'
-import { useMemo, useState } from 'preact/hooks'
+import { createMemo, For, Show } from 'solid-js'
 import { navigateTo } from '../../router'
 import type { Task } from '../../schemas/models'
 import { mode, tasks } from '../../state/store'
-import { copyToClipboard } from '../../utils/clipboard'
+import { CopyIdButton } from '../../ui/CopyButton'
 import { t, tf } from '../../utils/i18n'
 import { isDoneStatus } from '../../utils/status'
 import { PriorityBadge, TagBadge, TargetDateBadge } from '../common/Badge'
@@ -13,157 +12,154 @@ interface TaskCardProps {
 	onDragStart?: (e: DragEvent, task: Task) => void
 }
 
-export function TaskCard({ task, onDragStart }: TaskCardProps) {
-	const isLive = mode.value === 'live'
-	const [idCopied, setIdCopied] = useState(false)
-
-	async function handleCopyId(e: MouseEvent) {
-		e.stopPropagation()
-		if (await copyToClipboard(task.id)) {
-			setIdCopied(true)
-			setTimeout(() => setIdCopied(false), 1500)
-		}
-	}
+export function TaskCard(props: TaskCardProps) {
+	const isLive = () => mode() === 'live'
 
 	// Calculate if task has unfinished dependencies
-	const isBlocked = useMemo(() => {
-		if (!task.dependencies || task.dependencies.length === 0) {
+	const isBlocked = createMemo(() => {
+		const deps = props.task.dependencies
+		if (!deps || deps.length === 0) {
 			return false
 		}
-		return task.dependencies.some((depId) => {
-			const dep = tasks.value.find((t) => t.id === depId)
+		const allTasks = tasks()
+		return deps.some((depId) => {
+			const dep = allTasks.find((t) => t.id === depId)
 			return !isDoneStatus(dep?.status)
 		})
-	}, [task.dependencies, tasks.value])
+	})
 
-	const hasCriteria =
-		task.total_criteria !== undefined && task.total_criteria > 0
-	const criteriaProgress = hasCriteria
-		? `${task.completed_criteria ?? 0}/${task.total_criteria}`
-		: null
+	const criteriaProgress = createMemo(() => {
+		const total = props.task.total_criteria
+		if (total === undefined || total <= 0) return null
+		return `${props.task.completed_criteria ?? 0}/${total}`
+	})
+
+	const hasFooter = createMemo(() =>
+		Boolean(
+			criteriaProgress()
+				|| props.task.target_at
+				|| props.task.milestone
+				|| (props.task.tags && props.task.tags.length > 0),
+		),
+	)
 
 	function handleClick() {
-		navigateTo(`task/${task.id}`)
+		navigateTo(`task/${props.task.id}`)
 	}
 
 	return (
 		<article
-			class={`w-full card bg-base-100 border border-base-200/80 shadow-xs hover:shadow-md hover:border-primary/40 transition-all rounded-xl p-3.5 flex flex-col gap-2.5 select-none ${
-				isLive ? 'cursor-grab active:cursor-grabbing' : ''
-			} ${isBlocked ? 'border-l-4 border-l-warning' : ''}`}
-			data-testid={`task-card-${task.id}`}
-			draggable={isLive}
-			onDragStart={(e) => onDragStart?.(e, task)}
+			class='jk-task-card'
+			data-draggable={isLive() ? 'true' : undefined}
+			data-blocked={isBlocked() ? 'true' : undefined}
+			data-testid={`task-card-${props.task.id}`}
+			title={
+				isBlocked()
+					? tf('arial_blocked_by', {
+							dependencies: props.task.dependencies.join(', '),
+						})
+					: undefined
+			}
+			draggable={isLive() ? 'true' : 'false'}
+			onDragStart={(e) => props.onDragStart?.(e, props.task)}
 		>
-			{/* Card Header: Priority, Blocked Indicator, Clickable Copy ID (no "#") */}
-			<div class='flex items-center justify-between gap-2'>
-				<PriorityBadge priority={task.priority} />
-				<div class='flex items-center gap-1.5'>
-					{isBlocked && (
-						<span
-							class='badge badge-xs badge-warning p-1'
-							title={tf('arial_blocked_by', {
-								dependencies: task.dependencies.join(', '),
-							})}
-						>
-							<Ban class='size-3'>
-								<title>{t('arial_blocked')}</title>
-							</Ban>
-						</span>
-					)}
-
-					{/* Task ID: clickable to copy without "#", width-locked to prevent layout shift */}
-					<button
-						type='button'
-						onClick={handleCopyId}
-						class='text-[10px] font-mono text-base-content/40 hover:text-base-content hover:bg-base-200/70 px-1 py-0.5 rounded tracking-tight transition-colors'
-						title={idCopied ? t('copied') : t('arial_click_to_copy_id')}
-						aria-label={tf('arial_copy_task_id', { id: task.id })}
-					>
-						<span class="inline-grid [grid-template-areas:'stack'] items-center justify-center">
-							<span class='[grid-area:stack] invisible'>{task.id}</span>
-							<span
-								class={`[grid-area:stack] text-center ${
-									idCopied ? 'text-success font-semibold' : ''
-								}`}
-							>
-								{idCopied ? t('id_copied') : task.id}
-							</span>
-						</span>
-					</button>
+			<div class='jk-task-card-lane'>
+				{/* Card Header: Priority & Clickable Copy ID */}
+				<div class='jk-task-card-head'>
+					<PriorityBadge priority={props.task.priority} variant='cell' />
+					<div class='jk-task-card-head-right'>
+						<CopyIdButton
+							value={props.task.id}
+							copiedText={t('id_copied')}
+							title={t('arial_click_to_copy_id')}
+							copiedTitle={t('copied')}
+							ariaLabel={tf('arial_copy_task_id', { id: props.task.id })}
+							stopPropagation
+						/>
+					</div>
 				</div>
-			</div>
 
-			{/* Clickable Card Body & Footer */}
-			<button
-				type='button'
-				draggable={isLive}
-				onDragStart={(e) => onDragStart?.(e, task)}
-				onClick={handleClick}
-				class='w-full text-left flex flex-col gap-2.5 cursor-pointer focus:outline-hidden group'
-				aria-label={tf('arial_open_task', {
-					title: task.title,
-					priority: task.priority,
-				})}
-			>
-				{/* Card Title */}
-				<h4 class='line-clamp-2 text-sm/snug font-semibold text-base-content transition-colors group-hover:text-primary'>
-					{task.title}
-				</h4>
+				{/* Clickable Card Body & Flush Hairline Footer */}
+				<button
+					type='button'
+					draggable={isLive() ? 'true' : 'false'}
+					onDragStart={(e) => props.onDragStart?.(e, props.task)}
+					onClick={handleClick}
+					class='jk-task-card-body'
+					aria-label={tf('arial_open_task', {
+						title: props.task.title,
+						priority: props.task.priority,
+					})}
+				>
+					<div class='jk-task-card-main'>
+						<h4 class='jk-task-card-title jk-clamp-2'>{props.task.title}</h4>
 
-				{/* Card Summary */}
-				{task.summary && (
-					<p class='line-clamp-2 text-xs/relaxed text-base-content/70'>
-						{task.summary}
-					</p>
-				)}
-
-				{/* Card Footer: Criteria, Target Date, Milestone, Tags */}
-				<div class='flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-base-200/50 mt-auto text-xs w-full'>
-					<div class='flex flex-wrap items-center gap-1.5'>
-						{/* Checklist Progress */}
-						{criteriaProgress && (
-							<div class='flex items-center gap-1 text-[11px] text-base-content/60 font-medium'>
-								<CircleCheck class='size-3.5 text-primary'>
-									<title>{t('arial_checklist_progress')}</title>
-								</CircleCheck>
-								<span>{criteriaProgress}</span>
-							</div>
-						)}
-
-						{/* Target Date Badge */}
-						{task.target_at && (
-							<TargetDateBadge targetAt={task.target_at} status={task.status} />
-						)}
-
-						{/* Milestone Tag */}
-						{task.milestone && (
-							<span
-								class='badge badge-xs badge-ghost text-[10px] text-base-content/60 truncate max-w-[120px]'
-								title={tf('arial_milestone_badge', {
-									milestone: task.milestone,
-								})}
-							>
-								{task.milestone}
-							</span>
-						)}
+						<Show when={props.task.summary}>
+							{(summary) => (
+								<p class='jk-task-card-summary jk-clamp-2'>{summary()}</p>
+							)}
+						</Show>
 					</div>
 
-					{/* Tags */}
-					{task.tags && task.tags.length > 0 && (
-						<div class='flex flex-wrap items-center gap-1 ml-auto'>
-							{task.tags.slice(0, 2).map((tag) => (
-								<TagBadge key={tag} tag={tag} />
-							))}
-							{task.tags.length > 2 && (
-								<span class='text-[10px] text-base-content/40 font-medium'>
-									+{task.tags.length - 2}
-								</span>
-							)}
+					<Show when={hasFooter()}>
+						<div class='jk-task-card-footer'>
+							<div class='jk-task-card-meta'>
+								<Show when={criteriaProgress()}>
+									{(progress) => (
+										<span
+											class='jk-task-card-cell jk-task-card-criteria'
+											title={t('arial_checklist_progress')}
+										>
+											<span class='jk-sr-only'>
+												{t('arial_checklist_progress')}:{' '}
+											</span>
+											<span>{progress()}</span>
+										</span>
+									)}
+								</Show>
+
+								<Show when={props.task.target_at}>
+									{(targetAt) => (
+										<TargetDateBadge
+											targetAt={targetAt()}
+											status={props.task.status}
+											variant='cell'
+										/>
+									)}
+								</Show>
+
+								<Show when={props.task.milestone}>
+									{(milestone) => (
+										<span
+											class='jk-task-card-cell jk-task-card-milestone'
+											title={tf('arial_milestone_badge', {
+												milestone: milestone(),
+											})}
+										>
+											<span class='jk-task-card-milestone-text'>
+												{milestone()}
+											</span>
+										</span>
+									)}
+								</Show>
+							</div>
+
+							<Show when={props.task.tags && props.task.tags.length > 0}>
+								<div class='jk-task-card-tags'>
+									<For each={props.task.tags.slice(0, 2)}>
+										{(tag) => <TagBadge tag={tag} variant='cell' />}
+									</For>
+									<Show when={props.task.tags.length > 2}>
+										<span class='jk-task-card-cell jk-task-card-tag-more'>
+											+{props.task.tags.length - 2}
+										</span>
+									</Show>
+								</div>
+							</Show>
 						</div>
-					)}
-				</div>
-			</button>
+					</Show>
+				</button>
+			</div>
 		</article>
 	)
 }

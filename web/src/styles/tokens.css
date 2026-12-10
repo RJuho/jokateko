@@ -1,0 +1,256 @@
+@layer tokens {
+	/* Default & Theme 2: Dark / Grey (sunset) */
+	:root,
+	:root[data-theme="sunset"] {
+		/* Typography */
+		--font-sans:
+			"Inter", "Helvetica Neue", ui-sans-serif, system-ui, -apple-system,
+			BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+		--font-mono:
+			"JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas,
+			"Liberation Mono", monospace;
+
+		--text-2xs: 0.625rem;
+		--text-xs: 0.6875rem;
+		--text-sm: 0.75rem;
+		--text-base: 0.875rem;
+		--text-md: 1rem;
+		--text-lg: 1.125rem;
+		--text-xl: 1.375rem;
+
+		/* Swiss 4px spacing scale */
+		--space-1: 0.25rem;
+		--space-2: 0.5rem;
+		--space-3: 0.75rem;
+		--space-4: 1rem;
+		--space-5: 1.25rem;
+		--space-6: 1.5rem;
+		--space-8: 2rem;
+
+		/* Geometry: sharp 0px boxes, pill/circle only for functional badges & dots */
+		--radius-pill: 9999px;
+
+		/* Semantic hairline borders (inherit theme --rule tokens dynamically) */
+		--b: 1px solid var(--rule);
+		--b-sub: 1px solid var(--rule-subtle);
+		--b-strong: 1px solid var(--rule-strong);
+
+		/* Shell dimensions */
+		--header-height: 3rem;
+		--bar-height: 2.25rem;
+
+		/* Z-index layers (native <dialog> & [popover] use the top layer) */
+		--z-sticky: 20;
+		--z-header: 30;
+		--z-popover: 40;
+
+		/* Motion */
+		--duration-fast: 110ms;
+		--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+		/* Default theme: Dark / Grey (sunset) */
+		color-scheme: dark;
+		--bg-canvas: oklch(19% 0.004 260);
+		--bg-surface: oklch(23% 0.004 260);
+		--bg-surface-hover: oklch(28% 0.005 260);
+		--bg-surface-active: oklch(33% 0.005 260);
+
+		--ink: oklch(92% 0 0);
+		--ink-muted: oklch(76% 0 0);
+		--ink-subtle: oklch(66% 0 0);
+
+		--rule: oklch(34% 0.004 260);
+		--rule-subtle: oklch(28% 0.004 260);
+		--rule-strong: oklch(66% 0.004 260);
+
+		--accent: oklch(73% 0.15 250);
+		--accent-hover: oklch(79% 0.14 250);
+		--accent-ink: oklch(14% 0.01 260);
+		--accent-soft: color-mix(in oklab, var(--accent) 16%, var(--bg-canvas));
+		--accent-soft-hover: color-mix(
+			in oklab,
+			var(--accent) 24%,
+			var(--bg-canvas)
+		);
+
+		--status-info: oklch(74% 0.14 245);
+		--status-success: oklch(75% 0.15 152);
+		--status-success-ink: oklch(14% 0.02 152);
+		--status-warning: oklch(80% 0.15 78);
+		--status-warning-ink: oklch(15% 0.02 78);
+		--status-blocked: oklch(80% 0.15 78);
+		--status-danger: oklch(70% 0.19 25);
+		--status-danger-ink: oklch(14% 0.02 25);
+		--status-live: oklch(68% 0.18 150);
+		--status-reconnecting: oklch(78% 0.16 82);
+
+		/* Apple Liquid Glass + monochromatic dappled pool tokens (Dark Grey / sunset) */
+		--glass-lens-specular: oklch(100% 0 0 / 0.16);
+		--glass-lens-sheen: oklch(100% 0 0 / 0.08);
+		--glass-lens-clear: oklch(100% 0 0 / 0.02);
+		--glass-lens-refract: oklch(0% 0 0 / 0.06);
+		--glass-surface-tint: oklch(100% 0 0 / 0.1);
+		--glass-glow-strong: 52%;
+		--glass-glow-mid: 28%;
+		--glass-glow-soft: 10%;
+		--aurora-wash: 18%;
+		--aurora-alpha-a: 50%;
+		--aurora-alpha-b: 36%;
+		--aurora-alpha-c: 28%;
+		--glass-col-wash: 56%;
+		--glass-col-flank: 66%;
+		--glass-ink: oklch(97% 0 0);
+
+		--backdrop: oklch(8% 0 0 / 0.72);
+		--scrollbar-thumb: oklch(44% 0.004 260);
+		--scrollbar-track: var(--bg-canvas);
+	}
+
+	/* Theme 1: Light / White (winter) */
+	:root[data-theme="winter"] {
+		color-scheme: light;
+		--bg-canvas: oklch(100% 0 0);
+		--bg-surface: oklch(97% 0 0);
+		--bg-surface-hover: oklch(93.5% 0 0);
+		--bg-surface-active: oklch(89% 0 0);
+
+		--ink: oklch(12% 0 0);
+		--ink-muted: oklch(38% 0 0);
+		--ink-subtle: oklch(48% 0 0);
+
+		--rule: oklch(82% 0 0);
+		--rule-subtle: oklch(89% 0 0);
+		--rule-strong: oklch(20% 0 0);
+
+		--accent: oklch(45% 0.19 258);
+		--accent-hover: oklch(38% 0.2 258);
+		--accent-ink: oklch(100% 0 0);
+		--accent-soft: color-mix(in oklab, var(--accent) 10%, var(--bg-canvas));
+		--accent-soft-hover: color-mix(
+			in oklab,
+			var(--accent) 16%,
+			var(--bg-canvas)
+		);
+
+		--status-info: oklch(45% 0.16 250);
+		--status-success: oklch(44% 0.14 152);
+		--status-success-ink: oklch(100% 0 0);
+		--status-warning: oklch(48% 0.15 68);
+		--status-warning-ink: oklch(100% 0 0);
+		--status-danger: oklch(48% 0.2 26);
+		--status-danger-ink: oklch(100% 0 0);
+		--status-live: oklch(54% 0.17 150);
+		--status-reconnecting: oklch(68% 0.16 82);
+
+		/* Apple Liquid Glass + monochromatic dappled pool tokens (Light / winter) */
+		--glass-lens-specular: oklch(100% 0 0 / 0.54);
+		--glass-lens-sheen: oklch(100% 0 0 / 0.28);
+		--glass-lens-clear: oklch(100% 0 0 / 0.08);
+		--glass-lens-refract: oklch(22% 0.01 258 / 0.045);
+		--glass-surface-tint: oklch(100% 0 0 / 0.36);
+		--glass-glow-strong: 36%;
+		--glass-glow-mid: 20%;
+		--glass-glow-soft: 8%;
+		--aurora-wash: 14%;
+		--aurora-alpha-a: 36%;
+		--aurora-alpha-b: 26%;
+		--aurora-alpha-c: 20%;
+		--glass-col-wash: 42%;
+		--glass-col-flank: 54%;
+		--glass-ink: var(--ink);
+
+		--backdrop: oklch(12% 0 0 / 0.55);
+		--scrollbar-thumb: oklch(68% 0 0);
+		--scrollbar-track: var(--bg-surface);
+	}
+
+	/* Theme 3: Pitch Black / OLED (black) */
+	:root[data-theme="black"] {
+		color-scheme: dark;
+		--bg-canvas: oklch(0% 0 0);
+		--bg-surface: oklch(8% 0 0);
+		--bg-surface-hover: oklch(14% 0 0);
+		--bg-surface-active: oklch(19% 0 0);
+
+		--ink: oklch(96% 0 0);
+		--ink-muted: oklch(78% 0 0);
+		--ink-subtle: oklch(64% 0 0);
+
+		--rule: oklch(28% 0 0);
+		--rule-subtle: oklch(20% 0 0);
+		--rule-strong: oklch(78% 0 0);
+
+		--accent: oklch(78% 0.15 248);
+		--accent-hover: oklch(85% 0.13 248);
+		--accent-ink: oklch(0% 0 0);
+		--accent-soft: color-mix(in oklab, var(--accent) 18%, var(--bg-canvas));
+		--accent-soft-hover: color-mix(
+			in oklab,
+			var(--accent) 26%,
+			var(--bg-canvas)
+		);
+
+		--status-info: oklch(76% 0.14 245);
+		--status-success: oklch(77% 0.16 152);
+		--status-success-ink: oklch(0% 0 0);
+		--status-warning: oklch(83% 0.16 80);
+		--status-warning-ink: oklch(0% 0 0);
+		--status-blocked: var(--status-warning);
+		--status-danger: oklch(72% 0.2 25);
+		--status-danger-ink: oklch(0% 0 0);
+		--status-live: oklch(72% 0.19 150);
+		--status-reconnecting: oklch(82% 0.17 82);
+
+		/* Apple Liquid Glass + monochromatic dappled pool tokens (Pitch Black / OLED) */
+		--glass-lens-specular: oklch(100% 0 0 / 0.18);
+		--glass-lens-sheen: oklch(100% 0 0 / 0.09);
+		--glass-lens-clear: oklch(100% 0 0 / 0.02);
+		--glass-lens-refract: oklch(0% 0 0 / 0.12);
+		--glass-surface-tint: oklch(100% 0 0 / 0.12);
+		--glass-glow-strong: 56%;
+		--glass-glow-mid: 32%;
+		--glass-glow-soft: 12%;
+		--aurora-wash: 18%;
+		--aurora-alpha-a: 56%;
+		--aurora-alpha-b: 40%;
+		--aurora-alpha-c: 32%;
+		--glass-col-wash: 58%;
+		--glass-col-flank: 68%;
+		--glass-ink: oklch(99% 0 0);
+
+		--backdrop: oklch(0% 0 0 / 0.82);
+		--scrollbar-thumb: oklch(36% 0 0);
+		--scrollbar-track: oklch(0% 0 0);
+	}
+
+	@media (forced-colors: active) {
+		:root,
+		:root[data-theme="winter"],
+		:root[data-theme="sunset"],
+		:root[data-theme="black"] {
+			--bg-canvas: Canvas;
+			--bg-surface: Canvas;
+			--bg-surface-hover: Canvas;
+			--bg-surface-active: Highlight;
+			--ink: CanvasText;
+			--ink-muted: CanvasText;
+			--ink-subtle: GrayText;
+			--rule: ButtonBorder;
+			--rule-subtle: ButtonBorder;
+			--rule-strong: CanvasText;
+			--accent: Highlight;
+			--accent-hover: Highlight;
+			--accent-ink: HighlightText;
+			--accent-soft: Canvas;
+			--accent-soft-hover: Canvas;
+			--status-info: LinkText;
+			--status-success: CanvasText;
+			--status-warning: CanvasText;
+			--status-blocked: CanvasText;
+			--status-danger: CanvasText;
+			--status-live: Highlight;
+			--status-reconnecting: Highlight;
+			--glass-ink: CanvasText;
+		}
+	}
+}

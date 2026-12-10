@@ -193,7 +193,7 @@ func ExtractHeadings(source []byte) []Heading {
 }
 
 // RenderHTML converts markdown source bytes into HTML using Goldmark,
-// styling task list checkboxes with daisyUI classes and 1-based data-checkbox-index attributes.
+// styling task list checkboxes with the task-checkbox class and 1-based data-checkbox-index attributes.
 func RenderHTML(source []byte) (string, error) {
 	if len(source) == 0 {
 		return "", nil
@@ -221,7 +221,7 @@ func RenderHTML(source []byte) (string, error) {
 		}
 		// name keeps browsers' form-field audits happy (fields need an id or name);
 		// aria-label gives the unwrapped checkbox an accessible name.
-		return fmt.Sprintf(`<input type="checkbox"%s name="criterion-%d" aria-label="%s" class="checkbox checkbox-primary checkbox-xs mt-0.5 shrink-0 cursor-pointer" data-checkbox-index="%d" />`, checkedAttr, cbIndex, stdhtml.EscapeString(label), cbIndex)
+		return fmt.Sprintf(`<input type="checkbox"%s name="criterion-%d" aria-label="%s" class="task-checkbox" data-checkbox-index="%d" />`, checkedAttr, cbIndex, stdhtml.EscapeString(label), cbIndex)
 	})
 
 	return formattedHTML, nil

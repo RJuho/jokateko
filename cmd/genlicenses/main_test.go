@@ -14,13 +14,13 @@ func TestCleanURL(t *testing.T) {
 	}{
 		{"", ""},
 		{"   ", ""},
-		{"https://github.com/preactjs/signals", "https://github.com/preactjs/signals"},
-		{"http://github.com/preactjs/signals", "https://github.com/preactjs/signals"},
+		{"https://github.com/solidjs/solid", "https://github.com/solidjs/solid"},
+		{"http://github.com/solidjs/solid", "https://github.com/solidjs/solid"},
 		{"git+https://github.com/braintree/sanitize-url.git", "https://github.com/braintree/sanitize-url"},
 		{"git://github.com/cure53/DOMPurify.git", "https://github.com/cure53/DOMPurify"},
 		{"github:fabiospampinato/khroma", "https://github.com/fabiospampinato/khroma"},
 		{"github.com/markedjs/marked", "https://github.com/markedjs/marked"},
-		{"preactjs/preact", "https://github.com/preactjs/preact"},
+		{"solidjs/solid", "https://github.com/solidjs/solid"},
 		{"lodash/lodash", "https://github.com/lodash/lodash"},
 		{"ssh://git@github.com/owner/repo.git", "https://github.com/owner/repo"},
 		{"git@github.com:owner/repo.git", "https://github.com/owner/repo"},
@@ -44,13 +44,12 @@ func TestIsExcludedNpmPackage(t *testing.T) {
 	}{
 		{"@types/d3", true},
 		{"@types/geojson", true},
-		{"tailwindcss", false},
-		{"daisyui", false},
-		{"@tailwindcss/typography", false},
-		{"preact", false},
-		{"@preact/signals", false},
+		{"@types/node", true},
+		{"solid-js", false},
+		{"@solidjs/web", false},
 		{"valibot", false},
 		{"mermaid", false},
+		{"@lucide/solid", false},
 	}
 
 	for _, tt := range tests {
@@ -63,9 +62,9 @@ func TestIsExcludedNpmPackage(t *testing.T) {
 
 func TestExtractNpmURL(t *testing.T) {
 	// String repository
-	u1 := extractNpmURL("preactjs/preact", "")
-	if u1 != "https://github.com/preactjs/preact" {
-		t.Errorf("expected https://github.com/preactjs/preact, got %q", u1)
+	u1 := extractNpmURL("solidjs/solid", "")
+	if u1 != "https://github.com/solidjs/solid" {
+		t.Errorf("expected https://github.com/solidjs/solid, got %q", u1)
 	}
 
 	// Map repository
@@ -85,7 +84,7 @@ func TestExtractNpmURL(t *testing.T) {
 func TestMainNpmPackages(t *testing.T) {
 	dir := t.TempDir()
 	pkgJSON := `{
-	"dependencies": { "preact": "11.0.0", "mermaid": "^12", "lucide-preact": "^1" },
+	"dependencies": { "solid-js": "2.0.5", "mermaid": "^12", "@lucide/solid": "^1" },
 	"devDependencies": { "lighthouse": "^13" }
 }`
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkgJSON), 0o644); err != nil {
@@ -96,7 +95,7 @@ func TestMainNpmPackages(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mainNpmPackages: %v", err)
 	}
-	want := []string{"lucide-preact", "mermaid", "preact"}
+	want := []string{"@lucide/solid", "mermaid", "solid-js"}
 	if !slices.Equal(got, want) {
 		t.Errorf("mainNpmPackages = %v, want %v (dependencies only, sorted)", got, want)
 	}
