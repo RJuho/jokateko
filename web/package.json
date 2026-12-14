@@ -33,7 +33,7 @@
 		"typecheck": "node scripts/assert-pnpm.mjs && tsc --noEmit"
 	},
 	"dependencies": {
-		"@lucide/solid": "1.89.0",
+		"@lucide/solid": "1.90.0",
 		"@solidjs/web": "2.0.5",
 		"mermaid": "^12.4.1",
 		"solid-js": "2.0.5",
@@ -41,11 +41,11 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.10",
-		"@playwright/test": "^1.65.2",
+		"@playwright/test": "^1.66.0",
 		"@solidjs/compiler": "2.0.4",
-		"@types/node": "26.6.11",
+		"@types/node": "26.6.12",
 		"esbuild": "^0.28.2",
-		"lighthouse": "^13.7.0",
+		"lighthouse": "^13.8.0",
 		"typescript": "^7.0.2"
 	}
 }
