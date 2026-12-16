@@ -39,7 +39,8 @@ type UpdateGlossaryTermInput struct {
 }
 
 type DeleteGlossaryTermInput struct {
-	ID string `json:"id" jsonschema:"required,Glossary term slug (e.g. tasks-as-code)"`
+	ID    string `json:"id" jsonschema:"required,Glossary term slug (e.g. tasks-as-code)"`
+	Force bool   `json:"force,omitempty" jsonschema:"Force deletion even if Decisions link to this glossary term (removes dangling links)"`
 }
 
 func (s *Server) registerGlossaryTools() {
@@ -168,7 +169,7 @@ func (s *Server) toolDeleteGlossaryTerm(ctx context.Context, _ *mcp.CallToolRequ
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.svc.DeleteGlossaryTerm(ctx, id); err != nil {
+	if err := s.svc.DeleteGlossaryTerm(ctx, id, in.Force); err != nil {
 		return nil, nil, err
 	}
 	return nil, &DeleteEntityOutput{

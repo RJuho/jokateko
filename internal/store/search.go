@@ -579,3 +579,111 @@ func (s *Store) SearchGlossary(ctx context.Context, query, tag string, limit int
 
 	return results, nil
 }
+
+// SearchDecisions searches Decision titles, summaries, questions, answers, and options.
+func (s *Store) SearchDecisions(ctx context.Context, query, tag string, limit int) ([]model.SearchResult, error) {
+	s.RLock()
+	defer s.RUnlock()
+
+	matchExpr := formatFTS5Query(query)
+	if matchExpr == "" {
+		return []model.SearchResult{}, nil
+	}
+
+	if limit <= 0 {
+		limit = 20
+	}
+
+	var (
+		sqlQuery string
+		args     []any
+	)
+
+	if tag != "" {
+		sqlQuery = `
+			SELECT
+				f.entity_id,
+				f.title,
+				d.status,
+				d.priority,
+				snippet(fts_entities, -1, '<mark>', '</mark>', '...', 16) AS snippet,
+				f.rank
+			FROM fts_entities f
+			JOIN decisions d ON f.entity_id = d.id
+			JOIN entity_tags et ON et.entity_type = 'decision' AND et.entity_id = f.entity_id
+			WHERE f.entity_type = 'decision' AND f.fts_entities MATCH ? AND et.tag = ?
+			ORDER BY f.rank ASC
+			LIMIT ?;`
+		args = []any{matchExpr, tag, limit}
+	} else {
+		sqlQuery = `
+			SELECT
+				f.entity_id,
+				f.title,
+				d.status,
+				d.priority,
+				snippet(fts_entities, -1, '<mark>', '</mark>', '...', 16) AS snippet,
+				f.rank
+			FROM fts_entities f
+			JOIN decisions d ON f.entity_id = d.id
+			WHERE f.entity_type = 'decision' AND f.fts_entities MATCH ?
+			ORDER BY f.rank ASC
+			LIMIT ?;`
+		args = []any{matchExpr, limit}
+	}
+
+	rows, err := s.db.QueryContext(ctx, sqlQuery, args...)
+	if err != nil {
+		return nil, fmt.Errorf("search decisions failed: %w", err)
+	}
+
+	type rawDecision struct {
+		entityID string
+		title    string
+		status   string
+		priority string
+		snippet  string
+		rank     float64
+	}
+
+	var items []rawDecision
+	for rows.Next() {
+		var item rawDecision
+		if err := rows.Scan(&item.entityID, &item.title, &item.status, &item.priority, &item.snippet, &item.rank); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("failed to scan decision search result: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, fmt.Errorf("error during row iteration: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("error closing rows: %w", err)
+	}
+
+	results := make([]model.SearchResult, 0, len(items))
+	for _, item := range items {
+		tags, err := s.queries.GetEntityTags(ctx, GetEntityTagsParams{
+			EntityType: "decision",
+			EntityID:   item.entityID,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("failed to get tags for decision %q: %w", item.entityID, err)
+		}
+
+		results = append(results, model.SearchResult{
+			ID:       item.entityID,
+			Type:     "decision",
+			Title:    item.title,
+			Status:   item.status,
+			Priority: model.Priority(item.priority),
+			Tags:     tags,
+			Snippet:  item.snippet,
+			Score:    normalizeRank(item.rank),
+		})
+	}
+
+	return results, nil
+}

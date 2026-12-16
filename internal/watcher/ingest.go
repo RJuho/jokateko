@@ -91,6 +91,8 @@ func (p *Pipeline) HandleEvent(ctx context.Context, ev FileEvent) error {
 		entityType = "strategy"
 	case p.isInDir(p.dirs.Glossary, cleanPath):
 		entityType = "glossary"
+	case p.isInDir(p.dirs.Decisions, cleanPath):
+		entityType = "decision"
 	default:
 		return nil // Not in a monitored entity folder
 	}
@@ -113,6 +115,8 @@ func (p *Pipeline) HandleEvent(ctx context.Context, ev FileEvent) error {
 			err = p.store.DeleteStrategy(ctx, entityID)
 		case "glossary":
 			err = p.store.DeleteGlossaryTerm(ctx, entityID)
+		case "decision":
+			err = p.store.DeleteDecision(ctx, entityID)
 		}
 		if err != nil {
 			return fmt.Errorf("failed to delete %s %q from store: %w", entityType, entityID, err)
@@ -185,6 +189,17 @@ func (p *Pipeline) HandleEvent(ctx context.Context, ev FileEvent) error {
 		term.ModTime = modTime
 		if err := p.store.UpsertGlossaryTerm(ctx, *term); err != nil {
 			return fmt.Errorf("failed to upsert glossary term %q: %w", entityID, err)
+		}
+
+	case "decision":
+		dec, err := parser.ParseDecision(data, entityID)
+		if err != nil {
+			return fmt.Errorf("failed to parse decision %q: %w", cleanPath, err)
+		}
+		dec.FilePath = cleanPath
+		dec.ModTime = modTime
+		if err := p.store.UpsertDecision(ctx, *dec); err != nil {
+			return fmt.Errorf("failed to upsert decision %q: %w", entityID, err)
 		}
 	}
 

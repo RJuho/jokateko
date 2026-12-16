@@ -72,12 +72,14 @@ func New(svc *service.Service, sse *SSEHub) *Server {
 	cfg := svc.Config()
 
 	s := &Server{
-		cfg:       cfg,
-		svc:       svc,
-		store:     svc.Store(),
-		sseHub:    sse,
-		columns:   cfg.Columns(),
-		startTime: time.Now(),
+		cfg:         cfg,
+		svc:         svc,
+		store:       svc.Store(),
+		sseHub:      sse,
+		columns:     cfg.Columns(),
+		startTime:   time.Now(),
+		mediaEngine: svc.Media(),
+		mediaLookup: svc.Store().FindDecisionMedia,
 	}
 
 	mux := http.NewServeMux()
@@ -155,6 +157,15 @@ func (s *Server) registerAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/glossary/{id}", s.handleGetGlossaryTerm)
 	mux.HandleFunc("POST /api/glossary", s.handleCreateGlossaryTerm)
 	mux.HandleFunc("DELETE /api/glossary/{id}", s.handleDeleteGlossaryTerm)
+
+	// Decisions
+	mux.HandleFunc("GET /api/decisions", s.handleListDecisions)
+	mux.HandleFunc("GET /api/decisions/{id}", s.handleGetDecision)
+	mux.HandleFunc("POST /api/decisions", s.handleCreateDecision)
+	mux.HandleFunc("PUT /api/decisions/{id}", s.handleUpdateDecision)
+	mux.HandleFunc("POST /api/decisions/{id}/answer", s.handleAnswerDecision)
+	mux.HandleFunc("PUT /api/decisions/{id}/status", s.handleUpdateDecisionStatus)
+	mux.HandleFunc("DELETE /api/decisions/{id}", s.handleDeleteDecision)
 
 	// Tags & Search
 	mux.HandleFunc("GET /api/tags", s.handleGetTags)

@@ -6,6 +6,7 @@ type TagCount struct {
 	TaskCount      int    `json:"task_count"`
 	MilestoneCount int    `json:"milestone_count"`
 	StrategyCount  int    `json:"strategy_count"`
+	DecisionCount  int    `json:"decision_count,omitzero"`
 }
 
 // TagList captures the list of tags returned to AI agents and Web UI clients.

@@ -9,18 +9,24 @@ import (
 )
 
 type Querier interface {
+	AddDecisionLink(ctx context.Context, arg AddDecisionLinkParams) error
 	AddEntityTag(ctx context.Context, arg AddEntityTagParams) error
 	AddTaskDependency(ctx context.Context, arg AddTaskDependencyParams) error
+	ClearDecisionLinks(ctx context.Context, decisionID string) error
 	// Tags
 	ClearEntityTags(ctx context.Context, arg ClearEntityTagsParams) error
 	// Dependencies
 	ClearTaskDependencies(ctx context.Context, taskID string) error
+	CountDecisionsByStatus(ctx context.Context) ([]CountDecisionsByStatusRow, error)
 	CountUnfinishedDependencies(ctx context.Context, taskID string) (int64, error)
+	DeleteDecision(ctx context.Context, id string) error
 	DeleteFTSEntity(ctx context.Context, arg DeleteFTSEntityParams) error
 	DeleteGlossaryTerm(ctx context.Context, id string) error
 	DeleteMilestone(ctx context.Context, id string) error
 	DeleteStrategy(ctx context.Context, id string) error
 	DeleteTask(ctx context.Context, id string) error
+	GetDecision(ctx context.Context, id string) (Decision, error)
+	GetDecisionLinks(ctx context.Context, decisionID string) ([]GetDecisionLinksRow, error)
 	GetDownstreamTasks(ctx context.Context, dependsOnTaskID string) ([]GetDownstreamTasksRow, error)
 	GetEntityTags(ctx context.Context, arg GetEntityTagsParams) ([]string, error)
 	GetGlossaryTerm(ctx context.Context, id string) (Glossary, error)
@@ -33,6 +39,9 @@ type Querier interface {
 	GetUnfinishedDependencies(ctx context.Context, taskID string) ([]GetUnfinishedDependenciesRow, error)
 	// Full-Text Search (FTS5)
 	InsertFTSEntity(ctx context.Context, arg InsertFTSEntityParams) error
+	ListDecisionMediaJSON(ctx context.Context) ([]ListDecisionMediaJSONRow, error)
+	ListDecisions(ctx context.Context) ([]Decision, error)
+	ListDecisionsLinkingTo(ctx context.Context, arg ListDecisionsLinkingToParams) ([]string, error)
 	ListGlossaryTerms(ctx context.Context) ([]Glossary, error)
 	ListMilestones(ctx context.Context) ([]Milestone, error)
 	ListStrategies(ctx context.Context) ([]Strategy, error)
@@ -40,6 +49,8 @@ type Querier interface {
 	ListTasks(ctx context.Context) ([]Task, error)
 	UpdateTaskCriteria(ctx context.Context, arg UpdateTaskCriteriaParams) error
 	UpdateTaskStatus(ctx context.Context, arg UpdateTaskStatusParams) error
+	// Decisions
+	UpsertDecision(ctx context.Context, arg UpsertDecisionParams) error
 	// Glossary
 	UpsertGlossaryTerm(ctx context.Context, arg UpsertGlossaryTermParams) error
 	// Milestones

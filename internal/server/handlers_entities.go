@@ -120,7 +120,7 @@ func (s *Server) handleCreateStrategy(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteStrategy(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if err := s.svc.DeleteStrategy(r.Context(), id); err != nil {
+	if err := s.svc.DeleteStrategy(r.Context(), id, r.URL.Query().Get("force") == "true"); err != nil {
 		writeServiceError(w, err)
 		return
 	}
@@ -175,7 +175,7 @@ func (s *Server) handleCreateGlossaryTerm(w http.ResponseWriter, r *http.Request
 
 func (s *Server) handleDeleteGlossaryTerm(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if err := s.svc.DeleteGlossaryTerm(r.Context(), id); err != nil {
+	if err := s.svc.DeleteGlossaryTerm(r.Context(), id, r.URL.Query().Get("force") == "true"); err != nil {
 		writeServiceError(w, err)
 		return
 	}

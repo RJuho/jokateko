@@ -9,6 +9,22 @@ import (
 	"context"
 )
 
+const addDecisionLink = `-- name: AddDecisionLink :exec
+INSERT OR IGNORE INTO decision_links (decision_id, target_type, target_id)
+VALUES (?, ?, ?)
+`
+
+type AddDecisionLinkParams struct {
+	DecisionID string `json:"decision_id"`
+	TargetType string `json:"target_type"`
+	TargetID   string `json:"target_id"`
+}
+
+func (q *Queries) AddDecisionLink(ctx context.Context, arg AddDecisionLinkParams) error {
+	_, err := q.db.ExecContext(ctx, addDecisionLink, arg.DecisionID, arg.TargetType, arg.TargetID)
+	return err
+}
+
 const addEntityTag = `-- name: AddEntityTag :exec
 INSERT OR IGNORE INTO entity_tags (entity_type, entity_id, tag)
 VALUES (?, ?, ?)
@@ -40,6 +56,15 @@ func (q *Queries) AddTaskDependency(ctx context.Context, arg AddTaskDependencyPa
 	return err
 }
 
+const clearDecisionLinks = `-- name: ClearDecisionLinks :exec
+DELETE FROM decision_links WHERE decision_id = ?
+`
+
+func (q *Queries) ClearDecisionLinks(ctx context.Context, decisionID string) error {
+	_, err := q.db.ExecContext(ctx, clearDecisionLinks, decisionID)
+	return err
+}
+
 const clearEntityTags = `-- name: ClearEntityTags :exec
 DELETE FROM entity_tags WHERE entity_type = ? AND entity_id = ?
 `
@@ -65,6 +90,40 @@ func (q *Queries) ClearTaskDependencies(ctx context.Context, taskID string) erro
 	return err
 }
 
+const countDecisionsByStatus = `-- name: CountDecisionsByStatus :many
+SELECT status, COUNT(*) AS count
+FROM decisions
+GROUP BY status
+`
+
+type CountDecisionsByStatusRow struct {
+	Status string `json:"status"`
+	Count  int64  `json:"count"`
+}
+
+func (q *Queries) CountDecisionsByStatus(ctx context.Context) ([]CountDecisionsByStatusRow, error) {
+	rows, err := q.db.QueryContext(ctx, countDecisionsByStatus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountDecisionsByStatusRow{}
+	for rows.Next() {
+		var i CountDecisionsByStatusRow
+		if err := rows.Scan(&i.Status, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countUnfinishedDependencies = `-- name: CountUnfinishedDependencies :one
 SELECT COUNT(*)
 FROM task_dependencies td
@@ -77,6 +136,15 @@ func (q *Queries) CountUnfinishedDependencies(ctx context.Context, taskID string
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const deleteDecision = `-- name: DeleteDecision :exec
+DELETE FROM decisions WHERE id = ?
+`
+
+func (q *Queries) DeleteDecision(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteDecision, id)
+	return err
 }
 
 const deleteFTSEntity = `-- name: DeleteFTSEntity :exec
@@ -127,6 +195,77 @@ DELETE FROM tasks WHERE id = ?
 func (q *Queries) DeleteTask(ctx context.Context, id string) error {
 	_, err := q.db.ExecContext(ctx, deleteTask, id)
 	return err
+}
+
+const getDecision = `-- name: GetDecision :one
+SELECT
+    id, title, status, priority, summary, selection_mode, asked_by, answered_by,
+    selected_options_json, options_json, question_media_json,
+    question, answer, filepath, mtime, created_at, changed_at, answered_at, resolved_at
+FROM decisions
+WHERE id = ?
+`
+
+func (q *Queries) GetDecision(ctx context.Context, id string) (Decision, error) {
+	row := q.db.QueryRowContext(ctx, getDecision, id)
+	var i Decision
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Status,
+		&i.Priority,
+		&i.Summary,
+		&i.SelectionMode,
+		&i.AskedBy,
+		&i.AnsweredBy,
+		&i.SelectedOptionsJson,
+		&i.OptionsJson,
+		&i.QuestionMediaJson,
+		&i.Question,
+		&i.Answer,
+		&i.Filepath,
+		&i.Mtime,
+		&i.CreatedAt,
+		&i.ChangedAt,
+		&i.AnsweredAt,
+		&i.ResolvedAt,
+	)
+	return i, err
+}
+
+const getDecisionLinks = `-- name: GetDecisionLinks :many
+SELECT target_type, target_id
+FROM decision_links
+WHERE decision_id = ?
+ORDER BY target_type ASC, target_id ASC
+`
+
+type GetDecisionLinksRow struct {
+	TargetType string `json:"target_type"`
+	TargetID   string `json:"target_id"`
+}
+
+func (q *Queries) GetDecisionLinks(ctx context.Context, decisionID string) ([]GetDecisionLinksRow, error) {
+	rows, err := q.db.QueryContext(ctx, getDecisionLinks, decisionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GetDecisionLinksRow{}
+	for rows.Next() {
+		var i GetDecisionLinksRow
+		if err := rows.Scan(&i.TargetType, &i.TargetID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getDownstreamTasks = `-- name: GetDownstreamTasks :many
@@ -297,7 +436,8 @@ SELECT
     tag,
     COUNT(CASE WHEN entity_type = 'task' THEN 1 END) AS task_count,
     COUNT(CASE WHEN entity_type = 'milestone' THEN 1 END) AS milestone_count,
-    COUNT(CASE WHEN entity_type = 'strategy' THEN 1 END) AS strategy_count
+    COUNT(CASE WHEN entity_type = 'strategy' THEN 1 END) AS strategy_count,
+    COUNT(CASE WHEN entity_type = 'decision' THEN 1 END) AS decision_count
 FROM entity_tags
 GROUP BY tag
 ORDER BY tag ASC
@@ -308,6 +448,7 @@ type GetTagCountsRow struct {
 	TaskCount      int64  `json:"task_count"`
 	MilestoneCount int64  `json:"milestone_count"`
 	StrategyCount  int64  `json:"strategy_count"`
+	DecisionCount  int64  `json:"decision_count"`
 }
 
 func (q *Queries) GetTagCounts(ctx context.Context) ([]GetTagCountsRow, error) {
@@ -324,6 +465,7 @@ func (q *Queries) GetTagCounts(ctx context.Context) ([]GetTagCountsRow, error) {
 			&i.TaskCount,
 			&i.MilestoneCount,
 			&i.StrategyCount,
+			&i.DecisionCount,
 		); err != nil {
 			return nil, err
 		}
@@ -456,6 +598,127 @@ func (q *Queries) InsertFTSEntity(ctx context.Context, arg InsertFTSEntityParams
 		arg.Body,
 	)
 	return err
+}
+
+const listDecisionMediaJSON = `-- name: ListDecisionMediaJSON :many
+SELECT question_media_json, options_json
+FROM decisions
+ORDER BY id ASC
+`
+
+type ListDecisionMediaJSONRow struct {
+	QuestionMediaJson string `json:"question_media_json"`
+	OptionsJson       string `json:"options_json"`
+}
+
+func (q *Queries) ListDecisionMediaJSON(ctx context.Context) ([]ListDecisionMediaJSONRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDecisionMediaJSON)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDecisionMediaJSONRow{}
+	for rows.Next() {
+		var i ListDecisionMediaJSONRow
+		if err := rows.Scan(&i.QuestionMediaJson, &i.OptionsJson); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDecisions = `-- name: ListDecisions :many
+SELECT
+    id, title, status, priority, summary, selection_mode, asked_by, answered_by,
+    selected_options_json, options_json, question_media_json,
+    question, answer, filepath, mtime, created_at, changed_at, answered_at, resolved_at
+FROM decisions
+ORDER BY id ASC
+`
+
+func (q *Queries) ListDecisions(ctx context.Context) ([]Decision, error) {
+	rows, err := q.db.QueryContext(ctx, listDecisions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Decision{}
+	for rows.Next() {
+		var i Decision
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Status,
+			&i.Priority,
+			&i.Summary,
+			&i.SelectionMode,
+			&i.AskedBy,
+			&i.AnsweredBy,
+			&i.SelectedOptionsJson,
+			&i.OptionsJson,
+			&i.QuestionMediaJson,
+			&i.Question,
+			&i.Answer,
+			&i.Filepath,
+			&i.Mtime,
+			&i.CreatedAt,
+			&i.ChangedAt,
+			&i.AnsweredAt,
+			&i.ResolvedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDecisionsLinkingTo = `-- name: ListDecisionsLinkingTo :many
+SELECT decision_id
+FROM decision_links
+WHERE target_type = ? AND target_id = ?
+ORDER BY decision_id ASC
+`
+
+type ListDecisionsLinkingToParams struct {
+	TargetType string `json:"target_type"`
+	TargetID   string `json:"target_id"`
+}
+
+func (q *Queries) ListDecisionsLinkingTo(ctx context.Context, arg ListDecisionsLinkingToParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listDecisionsLinkingTo, arg.TargetType, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var decision_id string
+		if err := rows.Scan(&decision_id); err != nil {
+			return nil, err
+		}
+		items = append(items, decision_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listGlossaryTerms = `-- name: ListGlossaryTerms :many
@@ -697,6 +960,82 @@ func (q *Queries) UpdateTaskStatus(ctx context.Context, arg UpdateTaskStatusPara
 		arg.Mtime,
 		arg.ChangedAt,
 		arg.ID,
+	)
+	return err
+}
+
+const upsertDecision = `-- name: UpsertDecision :exec
+INSERT INTO decisions (
+    id, title, status, priority, summary, selection_mode, asked_by, answered_by,
+    selected_options_json, options_json, question_media_json,
+    question, answer, filepath, mtime, created_at, changed_at, answered_at, resolved_at
+) VALUES (
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+) ON CONFLICT(id) DO UPDATE SET
+    title = excluded.title,
+    status = excluded.status,
+    priority = excluded.priority,
+    summary = excluded.summary,
+    selection_mode = excluded.selection_mode,
+    asked_by = excluded.asked_by,
+    answered_by = excluded.answered_by,
+    selected_options_json = excluded.selected_options_json,
+    options_json = excluded.options_json,
+    question_media_json = excluded.question_media_json,
+    question = excluded.question,
+    answer = excluded.answer,
+    filepath = excluded.filepath,
+    mtime = excluded.mtime,
+    created_at = excluded.created_at,
+    changed_at = excluded.changed_at,
+    answered_at = excluded.answered_at,
+    resolved_at = excluded.resolved_at
+`
+
+type UpsertDecisionParams struct {
+	ID                  string `json:"id"`
+	Title               string `json:"title"`
+	Status              string `json:"status"`
+	Priority            string `json:"priority"`
+	Summary             string `json:"summary"`
+	SelectionMode       string `json:"selection_mode"`
+	AskedBy             string `json:"asked_by"`
+	AnsweredBy          string `json:"answered_by"`
+	SelectedOptionsJson string `json:"selected_options_json"`
+	OptionsJson         string `json:"options_json"`
+	QuestionMediaJson   string `json:"question_media_json"`
+	Question            string `json:"question"`
+	Answer              string `json:"answer"`
+	Filepath            string `json:"filepath"`
+	Mtime               int64  `json:"mtime"`
+	CreatedAt           string `json:"created_at"`
+	ChangedAt           string `json:"changed_at"`
+	AnsweredAt          string `json:"answered_at"`
+	ResolvedAt          string `json:"resolved_at"`
+}
+
+// Decisions
+func (q *Queries) UpsertDecision(ctx context.Context, arg UpsertDecisionParams) error {
+	_, err := q.db.ExecContext(ctx, upsertDecision,
+		arg.ID,
+		arg.Title,
+		arg.Status,
+		arg.Priority,
+		arg.Summary,
+		arg.SelectionMode,
+		arg.AskedBy,
+		arg.AnsweredBy,
+		arg.SelectedOptionsJson,
+		arg.OptionsJson,
+		arg.QuestionMediaJson,
+		arg.Question,
+		arg.Answer,
+		arg.Filepath,
+		arg.Mtime,
+		arg.CreatedAt,
+		arg.ChangedAt,
+		arg.AnsweredAt,
+		arg.ResolvedAt,
 	)
 	return err
 }

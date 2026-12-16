@@ -86,6 +86,10 @@ func generate(modelDir string, warn io.Writer) ([]byte, error) {
 	buf.WriteString("export type Priority = string;\n\n")
 	buf.WriteString("export type MilestoneStatus = \"open\" | \"closed\";\n\n")
 	buf.WriteString("export type Tier = 1 | 2 | 3;\n\n")
+	buf.WriteString("export type MediaKind = \"image\" | \"video\";\n\n")
+	buf.WriteString("export type VideoPlayType = \"normal\" | \"autoplay-loop\";\n\n")
+	buf.WriteString("export type DecisionStatus = \"pending\" | \"answered\" | \"resolved\" | \"dismissed\";\n\n")
+	buf.WriteString("export type SelectionMode = \"none\" | \"single\" | \"multi\";\n\n")
 
 	// 2. Discover all struct types. Unexported structs are kept for embedding lookups
 	// but only exported ones are emitted, in alphabetical order.
@@ -146,6 +150,9 @@ func generate(modelDir string, warn io.Writer) ([]byte, error) {
   | "glossary.created"
   | "glossary.updated"
   | "glossary.deleted"
+  | "decision.created"
+  | "decision.updated"
+  | "decision.deleted"
   | "ping";
 
 export interface SSEEvent<T = unknown> {

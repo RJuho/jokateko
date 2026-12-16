@@ -3,7 +3,7 @@ package model
 // SearchResult represents a matched entity from full-text search queries.
 type SearchResult struct {
 	ID         string   `json:"id"`
-	Type       string   `json:"type,omitempty"` // "task", "milestone", "strategy", "glossary"
+	Type       string   `json:"type,omitempty"` // "task", "milestone", "strategy", "glossary", "decision"
 	Title      string   `json:"title"`
 	Tags       []string `json:"tags"`
 	Snippet    string   `json:"snippet"`

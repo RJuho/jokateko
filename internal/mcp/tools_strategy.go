@@ -57,7 +57,8 @@ type UpdateStrategyInput struct {
 }
 
 type DeleteStrategyInput struct {
-	ID string `json:"id" jsonschema:"required,Strategy ID or slug (e.g. architecture, pure-go-dependencies)"`
+	ID    string `json:"id" jsonschema:"required,Strategy ID or slug (e.g. architecture, pure-go-dependencies)"`
+	Force bool   `json:"force,omitempty" jsonschema:"Force deletion even if Decisions link to this strategy (removes dangling links)"`
 }
 
 func (s *Server) registerStrategyTools() {
@@ -214,7 +215,7 @@ func (s *Server) toolDeleteStrategy(ctx context.Context, _ *mcp.CallToolRequest,
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.svc.DeleteStrategy(ctx, id); err != nil {
+	if err := s.svc.DeleteStrategy(ctx, id, in.Force); err != nil {
 		return nil, nil, err
 	}
 	return nil, &DeleteEntityOutput{

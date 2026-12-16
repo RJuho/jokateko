@@ -589,12 +589,21 @@ func (s *Service) DeleteTask(ctx context.Context, id string, force bool) error {
 		}
 		return conflictf("cannot delete task %q: %d task(s) depend on it (%s). Set force=true to delete anyway", id, len(downstream), strings.Join(ids, ", "))
 	}
+	decisionRefs, err := s.checkDecisionLinksConflictLocked(ctx, "task", id, force)
+	if err != nil {
+		return err
+	}
 	for _, d := range downstream {
 		if _, err := s.updateTaskLocked(ctx, d.ID, false, func(dt *model.Task) error {
 			dt.Dependencies = slices.DeleteFunc(dt.Dependencies, func(dep string) bool { return dep == id })
 			return nil
 		}); err != nil {
 			return fmt.Errorf("failed to remove dependency %q from task %q: %w", id, d.ID, err)
+		}
+	}
+	if len(decisionRefs) > 0 {
+		if err := s.detachDecisionLinksLocked(ctx, "task", id, decisionRefs); err != nil {
+			return err
 		}
 	}
 

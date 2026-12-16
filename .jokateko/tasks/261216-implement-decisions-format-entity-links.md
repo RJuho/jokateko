@@ -1,13 +1,13 @@
 +++
 title = 'Implement Decisions format, entity links, store, validator, and REST API'
-status = 'backlog'
+status = 'in_review'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'feature']
 summary = 'Add Decisions Markdown/TOML format, cross-entity links (tasks, milestones, strategies, glossary, decisions), structured options, SQLite store, validator DEC-001..011, service, and REST/SSE API.'
 dependencies = ['261216-add-config-csp-and-paths-for-decisions-a', '261216-implement-read-only-media-engine-and-htt']
 created_at = '2026-12-16T16:40:45Z'
-changed_at = '2026-12-16T16:40:45Z'
+changed_at = '2026-12-16T17:17:47Z'
 +++
 
 ## Specification
@@ -47,8 +47,8 @@ Implement the Decisions entity format (`.jokateko/decisions/YYMMDD-slug.md`), cr
 - Populate runtime `Available` on all `question_media` and `options[*].media`, and wire `GET /api/media/{id}` lookup to resolve media referenced by indexed Decisions.
 
 ## Acceptance Criteria
-- [ ] Decisions parse, format, index in SQLite + `decision_links` + FTS5, and sync through the watcher
-- [ ] `jokateko parse` enforces `DEC-001`..`DEC-011` and reports Decisions count in healthy output
-- [ ] `internal/service` write-path guards match `jokateko parse`, and `force: true` deletes clean up Decision cross-links cleanly
-- [ ] REST endpoints and SSE events (`decision.created|updated|deleted`) work on both `Handler()` and `APIHandler()`, with runtime media `available` populated
-- [ ] `just generate` and `just lint test` pass with unit and parser fuzz tests
+- [x] Decisions parse, format, index in SQLite + `decision_links` + FTS5, and sync through the watcher
+- [x] `jokateko parse` enforces `DEC-001`..`DEC-011` and reports Decisions count in healthy output
+- [x] `internal/service` write-path guards match `jokateko parse`, and `force: true` deletes clean up Decision cross-links cleanly
+- [x] REST endpoints and SSE events (`decision.created|updated|deleted`) work on both `Handler()` and `APIHandler()`, with runtime media `available` populated
+- [x] `just generate` and `just lint test` pass with unit and parser fuzz tests

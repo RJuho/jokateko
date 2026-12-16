@@ -298,7 +298,7 @@ func TestStrategyLifecycle(t *testing.T) {
 	if len(n.Events()) != before {
 		t.Fatal("event emitted for rejected update")
 	}
-	if err := svc.DeleteStrategy(ctx, "missing"); !errors.Is(err, ErrNotFound) {
+	if err := svc.DeleteStrategy(ctx, "missing", false); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
 	}
 }
@@ -350,14 +350,14 @@ func TestGlossaryLifecycle(t *testing.T) {
 		t.Fatal("event emitted for rejected update")
 	}
 
-	if err := svc.DeleteGlossaryTerm(ctx, term.ID); err != nil {
+	if err := svc.DeleteGlossaryTerm(ctx, term.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	assertLastEvent(t, n, "glossary.deleted")
 	if _, err := os.Stat(term.FilePath); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("glossary file still exists: %v", err)
 	}
-	if err := svc.DeleteGlossaryTerm(ctx, term.ID); !errors.Is(err, ErrNotFound) {
+	if err := svc.DeleteGlossaryTerm(ctx, term.ID, false); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("delete missing: expected ErrNotFound, got %v", err)
 	}
 }
@@ -486,8 +486,8 @@ func TestDeleteEntities_RemoveFileError(t *testing.T) {
 		del  func() error
 	}{
 		{"milestone", ms.FilePath, func() error { return svc.DeleteMilestone(ctx, ms.ID, true) }},
-		{"strategy", st.FilePath, func() error { return svc.DeleteStrategy(ctx, st.ID) }},
-		{"glossary", term.FilePath, func() error { return svc.DeleteGlossaryTerm(ctx, term.ID) }},
+		{"strategy", st.FilePath, func() error { return svc.DeleteStrategy(ctx, st.ID, true) }},
+		{"glossary", term.FilePath, func() error { return svc.DeleteGlossaryTerm(ctx, term.ID, true) }},
 		{"task", task.FilePath, func() error { return svc.DeleteTask(ctx, task.ID, true) }},
 	}
 	for _, tt := range tests {

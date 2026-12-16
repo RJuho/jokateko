@@ -175,6 +175,10 @@ func (s *Service) DeleteMilestone(ctx context.Context, id string, force bool) er
 	if !force && ms.TotalTasks > 0 {
 		return conflictf("cannot delete milestone %q: %d task(s) are assigned to it. Set force=true to delete anyway", id, ms.TotalTasks)
 	}
+	decisionRefs, err := s.checkDecisionLinksConflictLocked(ctx, "milestone", id, force)
+	if err != nil {
+		return err
+	}
 	assigned, err := s.store.ListTasks(ctx, model.FilterCriteria{Milestone: id})
 	if err != nil {
 		return fmt.Errorf("failed to list tasks of milestone %q: %w", id, err)
@@ -185,6 +189,11 @@ func (s *Service) DeleteMilestone(ctx context.Context, id string, force bool) er
 			return nil
 		}); err != nil {
 			return fmt.Errorf("failed to detach task %q from milestone %q: %w", a.ID, id, err)
+		}
+	}
+	if len(decisionRefs) > 0 {
+		if err := s.detachDecisionLinksLocked(ctx, "milestone", id, decisionRefs); err != nil {
+			return err
 		}
 	}
 	if err := s.removeEntityFile("milestone", ms.FilePath); err != nil {
@@ -304,13 +313,18 @@ func (s *Service) UpdateStrategy(ctx context.Context, id string, fn func(st *mod
 	return st, nil
 }
 
-// DeleteStrategy removes a strategy file and its index entry.
-func (s *Service) DeleteStrategy(ctx context.Context, id string) error {
+// DeleteStrategy removes a strategy file and its index entry. Unless force is set,
+// it refuses to delete a strategy that Decisions link to; with force, those links
+// are removed atomically before deletion.
+func (s *Service) DeleteStrategy(ctx context.Context, id string, force bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	st, err := s.GetStrategy(ctx, id)
 	if err != nil {
+		return err
+	}
+	if err := s.checkAndDetachDecisionLinksLocked(ctx, "strategy", id, force); err != nil {
 		return err
 	}
 	if err := s.removeEntityFile("strategy", st.FilePath); err != nil {
@@ -412,13 +426,18 @@ func (s *Service) UpdateGlossaryTerm(ctx context.Context, id string, fn func(ter
 	return term, nil
 }
 
-// DeleteGlossaryTerm removes a glossary term file and its index entry.
-func (s *Service) DeleteGlossaryTerm(ctx context.Context, id string) error {
+// DeleteGlossaryTerm removes a glossary term file and its index entry. Unless force is set,
+// it refuses to delete a term that Decisions link to; with force, those links are
+// removed atomically before deletion.
+func (s *Service) DeleteGlossaryTerm(ctx context.Context, id string, force bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	term, err := s.GetGlossaryTerm(ctx, id)
 	if err != nil {
+		return err
+	}
+	if err := s.checkAndDetachDecisionLinksLocked(ctx, "glossary", id, force); err != nil {
 		return err
 	}
 	if err := s.removeEntityFile("glossary term", term.FilePath); err != nil {

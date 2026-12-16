@@ -160,7 +160,7 @@ func TestMutations_Notify(t *testing.T) {
 	if _, err := svc.CreateMilestone(ctx, NewMilestone{Title: "MVP"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.DeleteStrategy(ctx, "zero-cgo"); err != nil {
+	if err := svc.DeleteStrategy(ctx, "zero-cgo", false); err != nil {
 		t.Fatal(err)
 	}
 

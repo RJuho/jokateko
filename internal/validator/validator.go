@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/RJuho/jokateko/internal/config"
+	"github.com/RJuho/jokateko/internal/media"
 )
 
 // ValidationResult summarizes the findings of the validation engine.
@@ -18,6 +19,7 @@ type ValidationResult struct {
 	MilestoneCount int
 	StrategyCount  int
 	GlossaryCount  int
+	DecisionCount  int
 	ColumnCount    int
 	ConfigFile     string
 }
@@ -99,7 +101,8 @@ func (r *ValidationResult) FormatReport() string {
 	fmt.Fprintf(&sb, "  ✓ Tasks: %d files parsed (0 errors, 0 cycle conflicts)\n", r.TaskCount)
 	fmt.Fprintf(&sb, "  ✓ Milestones: %d files parsed\n", r.MilestoneCount)
 	fmt.Fprintf(&sb, "  ✓ Strategies: %d guidelines validated\n", r.StrategyCount)
-	fmt.Fprintf(&sb, "  ✓ Glossary: %d terms validated (0 errors)\n\n", r.GlossaryCount)
+	fmt.Fprintf(&sb, "  ✓ Glossary: %d terms validated (0 errors)\n", r.GlossaryCount)
+	fmt.Fprintf(&sb, "  ✓ Decisions: %d files parsed\n\n", r.DecisionCount)
 	sb.WriteString("Project is healthy. Exiting with code 0.")
 
 	return sb.String()
@@ -195,20 +198,27 @@ func ValidateWorkspace(workspaceDir string) (*ValidationResult, error) {
 	msDir := filepath.Join(workspaceDir, ".jokateko", "milestones")
 	stratDir := filepath.Join(workspaceDir, ".jokateko", "strategies")
 	glossDir := filepath.Join(workspaceDir, ".jokateko", "glossary")
+	decisionsDir := filepath.Join(workspaceDir, ".jokateko", "decisions")
+	var mediaDir string
 
 	if cfg != nil {
+		dirs := cfg.ResolveDirs(workspaceDir)
 		if cfg.Paths.Tasks != "" {
-			tasksDir = filepath.Join(workspaceDir, cfg.Paths.Tasks)
+			tasksDir = dirs.Tasks
 		}
 		if cfg.Paths.Milestones != "" {
-			msDir = filepath.Join(workspaceDir, cfg.Paths.Milestones)
+			msDir = dirs.Milestones
 		}
 		if cfg.Paths.Strategies != "" {
-			stratDir = filepath.Join(workspaceDir, cfg.Paths.Strategies)
+			stratDir = dirs.Strategies
 		}
 		if cfg.Paths.Glossary != "" {
-			glossDir = filepath.Join(workspaceDir, cfg.Paths.Glossary)
+			glossDir = dirs.Glossary
 		}
+		if cfg.Paths.Decisions != "" {
+			decisionsDir = dirs.Decisions
+		}
+		mediaDir = dirs.Media
 	}
 
 	// 2. Pre-scan entity slugs
@@ -230,6 +240,36 @@ func ValidateWorkspace(workspaceDir string) (*ValidationResult, error) {
 			if !e.IsDir() && filepath.Ext(e.Name()) == ".md" && !strings.HasPrefix(e.Name(), ".") {
 				slug := strings.TrimSuffix(e.Name(), ".md")
 				milestoneSlugs[slug] = true
+			}
+		}
+	}
+
+	strategySlugs := make(map[string]bool)
+	if entries, err := os.ReadDir(stratDir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && filepath.Ext(e.Name()) == ".md" && !strings.HasPrefix(e.Name(), ".") {
+				slug := strings.TrimSuffix(e.Name(), ".md")
+				strategySlugs[slug] = true
+			}
+		}
+	}
+
+	glossarySlugs := make(map[string]bool)
+	if entries, err := os.ReadDir(glossDir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && filepath.Ext(e.Name()) == ".md" && !strings.HasPrefix(e.Name(), ".") {
+				slug := strings.TrimSuffix(e.Name(), ".md")
+				glossarySlugs[slug] = true
+			}
+		}
+	}
+
+	allDecisionSlugs := make(map[string]bool)
+	if entries, err := os.ReadDir(decisionsDir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() && filepath.Ext(e.Name()) == ".md" && !strings.HasPrefix(e.Name(), ".") {
+				slug := strings.TrimSuffix(e.Name(), ".md")
+				allDecisionSlugs[slug] = true
 			}
 		}
 	}
@@ -359,6 +399,45 @@ func ValidateWorkspace(workspaceDir string) (*ValidationResult, error) {
 					glossaryTitles[lowerTitle] = path
 				}
 			}
+		}
+	}
+
+	// 8. Validate Decisions
+	mediaCfg := config.Default(workspaceDir).Media
+	if cfg != nil {
+		mediaCfg = cfg.Media
+	}
+	decCtx := DecisionContext{
+		Config:           cfg,
+		AllTaskSlugs:     allTaskSlugs,
+		MilestoneSlugs:   milestoneSlugs,
+		StrategySlugs:    strategySlugs,
+		GlossarySlugs:    glossarySlugs,
+		AllDecisionSlugs: allDecisionSlugs,
+		AllowedTags:      allowedTags,
+		MediaEngine:      media.New(workspaceDir, mediaDir, mediaCfg),
+	}
+
+	if entries, err := os.ReadDir(decisionsDir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() || filepath.Ext(e.Name()) != ".md" || strings.HasPrefix(e.Name(), ".") {
+				continue
+			}
+			res.DecisionCount++
+			path := filepath.Join(decisionsDir, e.Name())
+			data, err := os.ReadFile(path)
+			if err != nil {
+				res.Diagnostics = append(res.Diagnostics, Diagnostic{
+					RuleID:   "DEC-002",
+					Severity: SeverityError,
+					File:     path,
+					Message:  fmt.Sprintf("Failed to read file: %v", err),
+				})
+				continue
+			}
+
+			_, diags := ValidateDecision(path, data, decCtx)
+			res.Diagnostics = append(res.Diagnostics, diags...)
 		}
 	}
 

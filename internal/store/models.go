@@ -4,6 +4,34 @@
 
 package store
 
+type Decision struct {
+	ID                  string `json:"id"`
+	Title               string `json:"title"`
+	Status              string `json:"status"`
+	Priority            string `json:"priority"`
+	Summary             string `json:"summary"`
+	SelectionMode       string `json:"selection_mode"`
+	AskedBy             string `json:"asked_by"`
+	AnsweredBy          string `json:"answered_by"`
+	SelectedOptionsJson string `json:"selected_options_json"`
+	OptionsJson         string `json:"options_json"`
+	QuestionMediaJson   string `json:"question_media_json"`
+	Question            string `json:"question"`
+	Answer              string `json:"answer"`
+	Filepath            string `json:"filepath"`
+	Mtime               int64  `json:"mtime"`
+	CreatedAt           string `json:"created_at"`
+	ChangedAt           string `json:"changed_at"`
+	AnsweredAt          string `json:"answered_at"`
+	ResolvedAt          string `json:"resolved_at"`
+}
+
+type DecisionLink struct {
+	DecisionID string `json:"decision_id"`
+	TargetType string `json:"target_type"`
+	TargetID   string `json:"target_id"`
+}
+
 type EntityTag struct {
 	EntityType string `json:"entity_type"`
 	EntityID   string `json:"entity_id"`

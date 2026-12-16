@@ -171,6 +171,82 @@ ORDER BY id ASC;
 -- name: DeleteGlossaryTerm :exec
 DELETE FROM glossary WHERE id = ?;
 
+-- Decisions
+-- name: UpsertDecision :exec
+INSERT INTO decisions (
+    id, title, status, priority, summary, selection_mode, asked_by, answered_by,
+    selected_options_json, options_json, question_media_json,
+    question, answer, filepath, mtime, created_at, changed_at, answered_at, resolved_at
+) VALUES (
+    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+) ON CONFLICT(id) DO UPDATE SET
+    title = excluded.title,
+    status = excluded.status,
+    priority = excluded.priority,
+    summary = excluded.summary,
+    selection_mode = excluded.selection_mode,
+    asked_by = excluded.asked_by,
+    answered_by = excluded.answered_by,
+    selected_options_json = excluded.selected_options_json,
+    options_json = excluded.options_json,
+    question_media_json = excluded.question_media_json,
+    question = excluded.question,
+    answer = excluded.answer,
+    filepath = excluded.filepath,
+    mtime = excluded.mtime,
+    created_at = excluded.created_at,
+    changed_at = excluded.changed_at,
+    answered_at = excluded.answered_at,
+    resolved_at = excluded.resolved_at;
+
+-- name: GetDecision :one
+SELECT
+    id, title, status, priority, summary, selection_mode, asked_by, answered_by,
+    selected_options_json, options_json, question_media_json,
+    question, answer, filepath, mtime, created_at, changed_at, answered_at, resolved_at
+FROM decisions
+WHERE id = ?;
+
+-- name: ListDecisions :many
+SELECT
+    id, title, status, priority, summary, selection_mode, asked_by, answered_by,
+    selected_options_json, options_json, question_media_json,
+    question, answer, filepath, mtime, created_at, changed_at, answered_at, resolved_at
+FROM decisions
+ORDER BY id ASC;
+
+-- name: DeleteDecision :exec
+DELETE FROM decisions WHERE id = ?;
+
+-- name: CountDecisionsByStatus :many
+SELECT status, COUNT(*) AS count
+FROM decisions
+GROUP BY status;
+
+-- name: ClearDecisionLinks :exec
+DELETE FROM decision_links WHERE decision_id = ?;
+
+-- name: AddDecisionLink :exec
+INSERT OR IGNORE INTO decision_links (decision_id, target_type, target_id)
+VALUES (?, ?, ?);
+
+-- name: GetDecisionLinks :many
+SELECT target_type, target_id
+FROM decision_links
+WHERE decision_id = ?
+ORDER BY target_type ASC, target_id ASC;
+
+-- name: ListDecisionsLinkingTo :many
+SELECT decision_id
+FROM decision_links
+WHERE target_type = ? AND target_id = ?
+ORDER BY decision_id ASC;
+
+-- name: ListDecisionMediaJSON :many
+SELECT question_media_json, options_json
+FROM decisions
+ORDER BY id ASC;
+
 -- Tags
 -- name: ClearEntityTags :exec
 DELETE FROM entity_tags WHERE entity_type = ? AND entity_id = ?;
@@ -190,7 +266,8 @@ SELECT
     tag,
     COUNT(CASE WHEN entity_type = 'task' THEN 1 END) AS task_count,
     COUNT(CASE WHEN entity_type = 'milestone' THEN 1 END) AS milestone_count,
-    COUNT(CASE WHEN entity_type = 'strategy' THEN 1 END) AS strategy_count
+    COUNT(CASE WHEN entity_type = 'strategy' THEN 1 END) AS strategy_count,
+    COUNT(CASE WHEN entity_type = 'decision' THEN 1 END) AS decision_count
 FROM entity_tags
 GROUP BY tag
 ORDER BY tag ASC;

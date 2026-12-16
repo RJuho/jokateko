@@ -7,7 +7,7 @@ import (
 	"github.com/RJuho/jokateko/internal/model"
 )
 
-// GetTagCounts aggregates usage metrics for all tags across tasks, milestones, and strategies.
+// GetTagCounts aggregates usage metrics for all tags across tasks, milestones, strategies, and decisions.
 func (s *Store) GetTagCounts(ctx context.Context) ([]model.TagCount, error) {
 	s.RLock()
 	defer s.RUnlock()
@@ -24,6 +24,7 @@ func (s *Store) GetTagCounts(ctx context.Context) ([]model.TagCount, error) {
 			TaskCount:      int(row.TaskCount),
 			MilestoneCount: int(row.MilestoneCount),
 			StrategyCount:  int(row.StrategyCount),
+			DecisionCount:  int(row.DecisionCount),
 		})
 	}
 

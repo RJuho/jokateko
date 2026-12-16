@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/RJuho/jokateko/internal/config"
+	"github.com/RJuho/jokateko/internal/media"
+	"github.com/RJuho/jokateko/internal/model"
 	"github.com/RJuho/jokateko/internal/store"
 	"github.com/RJuho/jokateko/internal/writer"
 )
@@ -74,6 +76,7 @@ type Service struct {
 	store        *store.Store
 	writer       *writer.Writer
 	notifier     Notifier
+	media        *media.Engine
 
 	mu  sync.Mutex
 	now func() time.Time
@@ -84,13 +87,15 @@ func New(cfg *config.Config, workspaceDir string, st *store.Store, wr *writer.Wr
 	if cfg == nil {
 		cfg = config.Default(workspaceDir)
 	}
+	dirs := cfg.ResolveDirs(workspaceDir)
 	return &Service{
 		cfg:          cfg,
 		workspaceDir: workspaceDir,
-		dirs:         cfg.ResolveDirs(workspaceDir),
+		dirs:         dirs,
 		store:        st,
 		writer:       wr,
 		notifier:     notifier,
+		media:        media.New(workspaceDir, dirs.Media, cfg.Media),
 		now:          time.Now,
 	}
 }
@@ -106,6 +111,32 @@ func (s *Service) Dirs() config.Dirs { return s.dirs }
 
 // Store returns the backing in-memory store, for read-only queries.
 func (s *Service) Store() *store.Store { return s.store }
+
+// Media returns the read-only media engine configured for the workspace.
+func (s *Service) Media() *media.Engine { return s.media }
+
+// PopulateDecisionMediaAvailability computes runtime Available flags for all
+// media descriptors on a Decision.
+func (s *Service) PopulateDecisionMediaAvailability(d *model.Decision) {
+	if d == nil {
+		return
+	}
+	for i := range d.QuestionMedia {
+		d.QuestionMedia[i].Available = s.media != nil && s.media.ResolveAvailability(d.QuestionMedia[i])
+	}
+	for i := range d.Options {
+		for j := range d.Options[i].Media {
+			d.Options[i].Media[j].Available = s.media != nil && s.media.ResolveAvailability(d.Options[i].Media[j])
+		}
+	}
+}
+
+// PopulateDecisionsMediaAvailability computes runtime Available flags for every Decision in slice.
+func (s *Service) PopulateDecisionsMediaAvailability(decisions []model.Decision) {
+	for i := range decisions {
+		s.PopulateDecisionMediaAvailability(&decisions[i])
+	}
+}
 
 func (s *Service) notify(eventType string, payload any) {
 	if s.notifier != nil {

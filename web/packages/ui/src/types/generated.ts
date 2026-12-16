@@ -7,6 +7,14 @@ export type MilestoneStatus = "open" | "closed";
 
 export type Tier = 1 | 2 | 3;
 
+export type MediaKind = "image" | "video";
+
+export type VideoPlayType = "normal" | "autoplay-loop";
+
+export type DecisionStatus = "pending" | "answered" | "resolved" | "dismissed";
+
+export type SelectionMode = "none" | "single" | "multi";
+
 export interface BoardConfig {
   columns: Column[];
   editable_states?: string[];
@@ -56,6 +64,81 @@ export interface ColumnState {
   count: number;
 }
 
+export interface Decision {
+  id: string;
+  title: string;
+  status: DecisionStatus;
+  priority: Priority;
+  summary: string;
+  selection_mode: SelectionMode;
+  asked_by?: string;
+  answered_by?: string;
+  selected_options?: string[];
+  options?: DecisionOption[];
+  tasks?: string[];
+  milestones?: string[];
+  strategies?: string[];
+  glossary?: string[];
+  decisions?: string[];
+  linked_by_decisions?: string[];
+  tags: string[];
+  question_media?: MediaDescriptor[];
+  question?: string;
+  question_html?: string;
+  answer?: string;
+  answer_html?: string;
+  file_path?: string;
+  mod_time?: string;
+  created_at?: string;
+  changed_at?: string;
+  answered_at?: string;
+  resolved_at?: string;
+}
+
+export interface DecisionFilter {
+  status?: DecisionStatus;
+  task?: string;
+  milestone?: string;
+  strategy?: string;
+  glossary?: string;
+  decision?: string;
+  tag?: string;
+  priority?: Priority;
+}
+
+export interface DecisionFrontmatter {
+  title: string;
+  status: DecisionStatus;
+  priority?: Priority;
+  summary: string;
+  selection_mode?: SelectionMode;
+  asked_by?: string;
+  answered_by?: string;
+  selected_options?: string[];
+  tasks?: string[];
+  milestones?: string[];
+  strategies?: string[];
+  glossary?: string[];
+  decisions?: string[];
+  tags?: string[];
+  created_at?: string;
+  changed_at?: string;
+  answered_at?: string;
+  resolved_at?: string;
+  question_media?: MediaDescriptor[];
+  options?: DecisionOption[];
+}
+
+export interface DecisionOption {
+  id: string;
+  label: string;
+  recommended?: boolean;
+  current?: boolean;
+  description?: string;
+  description_html?: string;
+  media?: MediaDescriptor[];
+}
+
 export interface FilterCriteria {
   status?: string;
   milestone?: string;
@@ -83,6 +166,19 @@ export interface GlossaryTerm {
 
 export interface MCPConfig {
   instructions?: string;
+}
+
+export interface MediaDescriptor {
+  id: string;
+  kind: MediaKind;
+  mime: string;
+  filename: string;
+  size: number;
+  sha256: string;
+  alt: string;
+  play_type?: VideoPlayType;
+  source_path?: string;
+  available: boolean;
 }
 
 export interface Milestone {
@@ -181,6 +277,7 @@ export interface TagCount {
   task_count: number;
   milestone_count: number;
   strategy_count: number;
+  decision_count?: number;
 }
 
 export interface TagList {
@@ -247,6 +344,9 @@ export type SSEEventType =
   | "glossary.created"
   | "glossary.updated"
   | "glossary.deleted"
+  | "decision.created"
+  | "decision.updated"
+  | "decision.deleted"
   | "ping";
 
 export interface SSEEvent<T = unknown> {

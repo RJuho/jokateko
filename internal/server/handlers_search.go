@@ -35,6 +35,8 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 		results, err = s.store.SearchStrategies(ctx, q, tag, limit)
 	case "glossary":
 		results, err = s.store.SearchGlossary(ctx, q, tag, limit)
+	case "decision":
+		results, err = s.store.SearchDecisions(ctx, q, tag, limit)
 	default:
 		results, err = s.store.SearchAll(ctx, q, tag, limit)
 	}

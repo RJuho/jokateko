@@ -56,6 +56,40 @@ CREATE TABLE IF NOT EXISTS glossary (
     mtime INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS decisions (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    selection_mode TEXT NOT NULL DEFAULT 'none',
+    asked_by TEXT NOT NULL DEFAULT '',
+    answered_by TEXT NOT NULL DEFAULT '',
+    selected_options_json TEXT NOT NULL DEFAULT '[]',
+    options_json TEXT NOT NULL DEFAULT '[]',
+    question_media_json TEXT NOT NULL DEFAULT '[]',
+    question TEXT NOT NULL DEFAULT '',
+    answer TEXT NOT NULL DEFAULT '',
+    filepath TEXT NOT NULL DEFAULT '',
+    mtime INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT '',
+    changed_at TEXT NOT NULL DEFAULT '',
+    answered_at TEXT NOT NULL DEFAULT '',
+    resolved_at TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_decisions_status ON decisions(status);
+CREATE INDEX IF NOT EXISTS idx_decisions_priority ON decisions(priority);
+
+CREATE TABLE IF NOT EXISTS decision_links (
+    decision_id TEXT NOT NULL,
+    target_type TEXT NOT NULL, -- 'task', 'milestone', 'strategy', 'glossary', 'decision'
+    target_id TEXT NOT NULL,
+    PRIMARY KEY (decision_id, target_type, target_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_decision_links_target ON decision_links(target_type, target_id);
+
 CREATE TABLE IF NOT EXISTS task_dependencies (
     task_id TEXT NOT NULL,
     depends_on_task_id TEXT NOT NULL,
@@ -65,7 +99,7 @@ CREATE TABLE IF NOT EXISTS task_dependencies (
 CREATE INDEX IF NOT EXISTS idx_task_deps_dep ON task_dependencies(depends_on_task_id);
 
 CREATE TABLE IF NOT EXISTS entity_tags (
-    entity_type TEXT NOT NULL, -- 'task', 'milestone', 'strategy', 'glossary'
+    entity_type TEXT NOT NULL, -- 'task', 'milestone', 'strategy', 'glossary', 'decision'
     entity_id TEXT NOT NULL,
     tag TEXT NOT NULL,
     PRIMARY KEY (entity_type, entity_id, tag)

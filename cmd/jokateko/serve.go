@@ -78,7 +78,7 @@ func cmdServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		fmt.Fprintf(stderr, format+"\n", args...)
 	}
 	stopPipeline, err := watcher.StartPipeline(ctx, st, sc, svc.Dirs(), func(e watcher.IngestEvent) {
-		broadcastIngest(ctx, sse, st, e)
+		broadcastIngest(ctx, sse, svc, e)
 	}, logf)
 	if err != nil {
 		logf("warning: %v", err)
@@ -118,12 +118,13 @@ func cmdServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 
 // broadcastIngest forwards an externally made file change to Web UI clients,
 // sending the freshly indexed entity when it can be loaded.
-func broadcastIngest(ctx context.Context, sse *server.SSEHub, st *store.Store, e watcher.IngestEvent) {
+func broadcastIngest(ctx context.Context, sse *server.SSEHub, svc *service.Service, e watcher.IngestEvent) {
 	if e.Op == watcher.OpDelete {
 		sse.Broadcast(e.EntityType+".deleted", map[string]string{"id": e.EntityID})
 		return
 	}
 
+	st := svc.Store()
 	eventName := e.EntityType + ".updated"
 	var (
 		payload any
@@ -138,6 +139,13 @@ func broadcastIngest(ctx context.Context, sse *server.SSEHub, st *store.Store, e
 		payload, err = st.GetStrategy(ctx, e.EntityID)
 	case "glossary":
 		payload, err = st.GetGlossaryTerm(ctx, e.EntityID)
+	case "decision":
+		dec, getErr := st.GetDecision(ctx, e.EntityID)
+		err = getErr
+		if getErr == nil {
+			svc.PopulateDecisionMediaAvailability(&dec)
+			payload = dec
+		}
 	}
 	if payload == nil || err != nil {
 		payload = map[string]string{"id": e.EntityID}
