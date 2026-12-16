@@ -210,6 +210,7 @@ export const SnapshotSchema = v.object({
 	milestones: v.array(MilestoneSchema),
 	strategies: v.array(StrategySchema),
 	glossary: v.array(GlossaryTermSchema),
+	decisions: v.optional(v.array(DecisionSchema), []),
 })
 
 export const ColumnStateSchema = v.object({

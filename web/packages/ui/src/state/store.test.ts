@@ -72,6 +72,28 @@ describe('Solid 2.0 State Store', () => {
 			milestones: [],
 			strategies: [],
 			glossary: [],
+			decisions: [
+				{
+					id: '261216-snap-b',
+					title: 'Snapshot Decision B',
+					status: 'answered',
+					priority: 'medium',
+					summary: 'Second static decision',
+					selection_mode: 'single',
+					tasks: ['t-1'],
+					tags: ['ui'],
+				},
+				{
+					id: '261216-snap-a',
+					title: 'Snapshot Decision A',
+					status: 'pending',
+					priority: 'high',
+					summary: 'First static decision',
+					selection_mode: 'single',
+					tasks: ['t-1'],
+					tags: ['frontend'],
+				},
+			],
 		})
 		flush()
 
@@ -79,6 +101,14 @@ describe('Solid 2.0 State Store', () => {
 		assert.equal(config().project.name, 'Snapshot Board')
 		assert.equal(tasks().length, 1)
 		assert.equal(tasks()[0].title, 'First Task')
+		assert.deepEqual(
+			decisions().map((d) => d.id),
+			['261216-snap-a', '261216-snap-b'],
+		)
+		assert.equal(pendingDecisionsCount(), 1)
+		assert.equal(decisionsLinkedTo('task', 't-1').length, 2)
+		setDecisions([])
+		flush()
 	})
 
 	it('upserts and removes tasks reactively', () => {

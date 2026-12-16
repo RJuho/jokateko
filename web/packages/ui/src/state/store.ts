@@ -428,6 +428,7 @@ const {
 	peekMilestones,
 	peekStrategies,
 	peekGlossary,
+	peekDecisions,
 	peekActiveTaskDetailId,
 	peekActiveTaskEditId,
 	peekActiveDecisionId,
@@ -524,6 +525,7 @@ export function getCurrentSnapshot(): Snapshot {
 		milestones: peekMilestones(),
 		strategies: peekStrategies(),
 		glossary: peekGlossary(),
+		decisions: peekDecisions(),
 	}
 }
 
@@ -553,7 +555,7 @@ export function initFromSnapshot(
 	setMilestones(snapshot.milestones)
 	setStrategies(snapshot.strategies)
 	setGlossary(snapshot.glossary)
-	setDecisions([])
+	setDecisions(sortDecisionsById(snapshot.decisions ?? []))
 	setValidationWarnings(warnings)
 	setConnectionStatus('connected')
 }

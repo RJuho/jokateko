@@ -240,6 +240,7 @@ export interface Snapshot {
   milestones: Milestone[];
   strategies: Strategy[];
   glossary: GlossaryTerm[];
+  decisions?: Decision[];
 }
 
 export interface SnapshotConfig {

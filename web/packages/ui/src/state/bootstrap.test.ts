@@ -73,6 +73,66 @@ describe('Bootstrap Loader & Error Boundary', () => {
 		assert.notEqual(result.snapshot, null)
 		assert.equal(result.snapshot?.config.project.name, 'Test Project')
 		assert.equal(result.snapshot?.tasks[0].priority, 'medium') // default value applied
+		assert.deepEqual(result.snapshot?.decisions, []) // defaults to [] when omitted
+	})
+
+	it('boots into Static mode and preserves exported decisions without embedded media', () => {
+		const staticSnapshot = {
+			config: {
+				project: { name: 'Offline Export', description: '' },
+				board: {
+					columns: [{ id: 'c1', name: 'Col 1', color: '#123456' }],
+				},
+			},
+			tasks: [],
+			milestones: [],
+			strategies: [],
+			glossary: [],
+			decisions: [
+				{
+					id: '261216-exported-choice',
+					title: 'Choose layout',
+					status: 'answered',
+					priority: 'high',
+					summary: 'Static decision summary',
+					selection_mode: 'single',
+					selected_options: ['opt-a'],
+					options: [
+						{
+							id: 'opt-a',
+							label: 'Swiss Grid',
+							recommended: true,
+						},
+					],
+					question_media: [
+						{
+							id: '261216-0123456789abcdef.webp',
+							kind: 'image',
+							mime: 'image/webp',
+							filename: 'grid.webp',
+							size: 8192,
+							sha256: '0123456789abcdef',
+							alt: 'Grid layout wireframe',
+							available: false,
+						},
+					],
+					answer: 'Use Swiss Grid.',
+					answer_html: '<p>Use Swiss Grid.</p>',
+					tags: ['ui'],
+				},
+			],
+		}
+
+		const doc = createMockDocument(JSON.stringify(staticSnapshot))
+		const result = bootstrap(doc, { checkStorage: false })
+		assert.equal(result.mode, 'static')
+		assert.deepEqual(result.warnings, [])
+		assert.equal(result.snapshot?.decisions.length, 1)
+		assert.equal(result.snapshot?.decisions[0].id, '261216-exported-choice')
+		assert.equal(
+			result.snapshot?.decisions[0].question_media?.[0].available,
+			false,
+		)
 	})
 
 	it('boots into Static mode when snapshot text mentions the placeholder token', () => {

@@ -115,6 +115,56 @@ describe('Valibot Models', () => {
 
 		const result = v.safeParse(SnapshotSchema, rawSnapshot)
 		assert.equal(result.success, true)
+		if (result.success) {
+			assert.deepEqual(result.output.decisions, [])
+		}
+	})
+
+	it('validates a Snapshot payload containing decisions with unavailable static media', () => {
+		const rawSnapshot: SnapshotInput = {
+			config: {
+				project: { name: 'Static Export', description: '' },
+				board: { columns: [{ id: 'backlog', name: 'Backlog', color: '#999' }] },
+			},
+			tasks: [],
+			milestones: [],
+			strategies: [],
+			glossary: [],
+			decisions: [
+				{
+					id: '261216-static-dec',
+					title: 'Static Decision',
+					status: 'pending',
+					priority: 'high',
+					summary: 'Exported offline decision',
+					selection_mode: 'single',
+					question_media: [
+						{
+							id: '261216-0123456789abcdef.webp',
+							kind: 'image',
+							mime: 'image/webp',
+							filename: 'mockup.webp',
+							size: 12000,
+							sha256: '0123456789abcdef',
+							alt: 'Mockup not bundled in static HTML',
+							available: false,
+						},
+					],
+					tags: ['ui'],
+				},
+			],
+		}
+
+		const result = v.safeParse(SnapshotSchema, rawSnapshot)
+		assert.equal(result.success, true)
+		if (result.success) {
+			assert.equal(result.output.decisions.length, 1)
+			assert.equal(result.output.decisions[0].id, '261216-static-dec')
+			assert.equal(
+				result.output.decisions[0].question_media?.[0].available,
+				false,
+			)
+		}
 	})
 
 	it('validates live REST BoardState payload', () => {

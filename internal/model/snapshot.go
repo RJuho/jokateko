@@ -71,4 +71,5 @@ type Snapshot struct {
 	Milestones []Milestone    `json:"milestones"`
 	Strategies []Strategy     `json:"strategies"`
 	Glossary   []GlossaryTerm `json:"glossary"`
+	Decisions  []Decision     `json:"decisions,omitempty"`
 }

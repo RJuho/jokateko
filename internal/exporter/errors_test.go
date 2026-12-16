@@ -48,8 +48,8 @@ func TestBuildSnapshot_NilConfigUsesDefaults(t *testing.T) {
 	if len(snap.Config.Board.Columns) != len(def.Board.Columns) {
 		t.Errorf("expected %d default columns, got %d", len(def.Board.Columns), len(snap.Config.Board.Columns))
 	}
-	if snap.Tasks == nil || snap.Milestones == nil || snap.Strategies == nil || snap.Glossary == nil {
-		t.Error("empty entity lists must be non-nil so they serialize as []")
+	if snap.Tasks == nil || snap.Milestones == nil || snap.Strategies == nil || snap.Glossary == nil || snap.Decisions == nil {
+		t.Error("empty entity lists must be non-nil so they serialize cleanly")
 	}
 	if snap.Config.Build.Time == "" {
 		t.Error("expected build time to be set")
@@ -66,6 +66,7 @@ func TestBuildSnapshot_StoreErrors(t *testing.T) {
 		{"milestones table missing", dropTable("milestones"), "failed to list milestones"},
 		{"strategies table missing", dropTable("strategies"), "failed to list strategies"},
 		{"glossary table missing", dropTable("glossary"), "failed to list glossary terms"},
+		{"decisions table missing", dropTable("decisions"), "failed to list decisions"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

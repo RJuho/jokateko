@@ -3412,4 +3412,5 @@ export const sampleSnapshot: Snapshot = {
 			body: 'Prevents taxonomy drift and typographical errors in task organization.',
 		},
 	],
+	decisions: [],
 }

@@ -1,13 +1,13 @@
 +++
 title = 'Add Decisions support to static HTML export without embedded media'
-status = 'backlog'
+status = 'in_review'
 priority = 'medium'
 milestone = '261216-decisions-pwa'
 tags = ['backend', 'build', 'feature', 'frontend']
 summary = 'Include read-only Decisions in jokateko build static HTML snapshots with zero embedded media (clean alt-text cards offline).'
 dependencies = ['261216-implement-decisions-format-entity-links', '261216-implement-decisions-web-ui-media-viewer']
 created_at = '2026-12-16T16:41:14Z'
-changed_at = '2026-12-16T16:41:14Z'
+changed_at = '2026-12-16T17:41:59Z'
 +++
 
 ## Specification
@@ -24,7 +24,7 @@ Support Decisions in static HTML snapshots (`jokateko build`) as read-only recor
 - Hide `DecisionComposer` in static/read-only mode while showing the selected options and answer comment read-only.
 
 ## Acceptance Criteria
-- [ ] `model.Snapshot` and `exporter.BuildSnapshot` include Decisions with `Available = false` on all media descriptors and zero embedded binary/base64 media
-- [ ] Static HTML snapshots render Decisions read-only with `alt`-text cards and hide the Answer Composer
-- [ ] Static export with `--mermaidjs=none` keeps Mermaid blocks as raw code blocks
-- [ ] `just check` passes with Go exporter and Web unit tests
+- [x] `model.Snapshot` and `exporter.BuildSnapshot` include Decisions with `Available = false` on all media descriptors and zero embedded binary/base64 media
+- [x] Static HTML snapshots render Decisions read-only with `alt`-text cards and hide the Answer Composer
+- [x] Static export with `--mermaidjs=none` keeps Mermaid blocks as raw code blocks
+- [x] `just check` passes with Go exporter and Web unit tests

@@ -57,6 +57,26 @@ func BuildSnapshot(ctx context.Context, cfg *config.Config, st *store.Store) (*m
 		glossary = []model.GlossaryTerm{}
 	}
 
+	decisions, err := st.ListDecisions(ctx, model.DecisionFilter{})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list decisions for snapshot: %w", err)
+	}
+	if decisions == nil {
+		decisions = []model.Decision{}
+	}
+	// Static exports do not embed binary media or serve media routes.
+	// Clear Available on each media descriptor so the UI shows offline fallback cards.
+	for i := range decisions {
+		for j := range decisions[i].QuestionMedia {
+			decisions[i].QuestionMedia[j].Available = false
+		}
+		for j := range decisions[i].Options {
+			for k := range decisions[i].Options[j].Media {
+				decisions[i].Options[j].Media[k].Available = false
+			}
+		}
+	}
+
 	vInfo := version.Get()
 	branch, commit := resolveGitInfo(".")
 	if commit == "" && vInfo.Commit != "none" {
@@ -99,6 +119,7 @@ func BuildSnapshot(ctx context.Context, cfg *config.Config, st *store.Store) (*m
 		Milestones: milestones,
 		Strategies: strategies,
 		Glossary:   glossary,
+		Decisions:  decisions,
 	}
 
 	return snap, nil
