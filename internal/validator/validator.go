@@ -114,6 +114,34 @@ func configRuleID(msg string) string {
 	return "CFG-001"
 }
 
+// appendConfigDiagnostics extracts individual validation errors from err and
+// appends one diagnostic per rule violation.
+func appendConfigDiagnostics(res *ValidationResult, cfgPath string, err error) {
+	type multiError interface {
+		error
+		Unwrap() []error
+	}
+	if multi, ok := errors.AsType[multiError](err); ok {
+		for _, singleErr := range multi.Unwrap() {
+			msg := singleErr.Error()
+			res.Diagnostics = append(res.Diagnostics, Diagnostic{
+				RuleID:   configRuleID(msg),
+				Severity: SeverityError,
+				File:     cfgPath,
+				Message:  msg,
+			})
+		}
+		return
+	}
+	msg := err.Error()
+	res.Diagnostics = append(res.Diagnostics, Diagnostic{
+		RuleID:   configRuleID(msg),
+		Severity: SeverityError,
+		File:     cfgPath,
+		Message:  msg,
+	})
+}
+
 // ValidateWorkspace scans the workspace directory, parses configuration and markdown files,
 // checks references, evaluates DAG cycle detection, and aggregates all diagnostics.
 func ValidateWorkspace(workspaceDir string) (*ValidationResult, error) {
@@ -132,12 +160,7 @@ func ValidateWorkspace(workspaceDir string) (*ValidationResult, error) {
 		res.ConfigFile = cfgPath
 		loadedCfg, loadErr := config.Load(workspaceDir)
 		if loadErr != nil {
-			res.Diagnostics = append(res.Diagnostics, Diagnostic{
-				RuleID:   "CFG-001",
-				Severity: SeverityError,
-				File:     cfgPath,
-				Message:  fmt.Sprintf("Failed to load config: %v", loadErr),
-			})
+			appendConfigDiagnostics(res, cfgPath, loadErr)
 		} else {
 			cfg = loadedCfg
 		}
@@ -149,27 +172,7 @@ func ValidateWorkspace(workspaceDir string) (*ValidationResult, error) {
 	if cfg != nil {
 		res.ColumnCount = len(cfg.Board.Columns)
 		if err := config.Validate(cfg, workspaceDir); err != nil {
-			type unwrapMulti interface {
-				Unwrap() []error
-			}
-			if u, ok := err.(unwrapMulti); ok {
-				for _, singleErr := range u.Unwrap() {
-					msg := singleErr.Error()
-					res.Diagnostics = append(res.Diagnostics, Diagnostic{
-						RuleID:   configRuleID(msg),
-						Severity: SeverityError,
-						File:     cfgPath,
-						Message:  msg,
-					})
-				}
-			} else {
-				res.Diagnostics = append(res.Diagnostics, Diagnostic{
-					RuleID:   "CFG-001",
-					Severity: SeverityError,
-					File:     cfgPath,
-					Message:  err.Error(),
-				})
-			}
+			appendConfigDiagnostics(res, cfgPath, err)
 		}
 	}
 

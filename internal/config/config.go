@@ -23,6 +23,7 @@ type Config struct {
 	Priorities   []model.PriorityConfig `toml:"priorities"`
 	Strategies   StrategiesConfig       `toml:"strategies"`
 	Tags         TagsConfig             `toml:"tags"`
+	Media        MediaConfig            `toml:"media"`
 	MCP          MCPConfig              `toml:"mcp"`
 	Translations map[string]string      `toml:"translations"`
 }
@@ -74,6 +75,8 @@ type PathsConfig struct {
 	Milestones string `toml:"milestones"`
 	Strategies string `toml:"strategies"`
 	Glossary   string `toml:"glossary"`
+	Decisions  string `toml:"decisions"`
+	Media      string `toml:"media"`
 	Export     string `toml:"export"`
 }
 
@@ -101,6 +104,7 @@ type CSPConfig struct {
 	StyleSrcElem []string `toml:"style_src_elem"`
 	StyleSrcAttr []string `toml:"style_src_attr"`
 	ImgSrc       []string `toml:"img_src"`
+	MediaSrc     []string `toml:"media_src"`
 	ConnectSrc   []string `toml:"connect_src"`
 	FontSrc      []string `toml:"font_src"`
 }
@@ -130,6 +134,39 @@ type TagsConfig struct {
 	EnforceAllowed bool     `toml:"enforce_allowed"`
 }
 
+// MediaConfig configures limits, safe MIME types, source directory rules, and
+// agent guidance for read-only media serving in Decisions.
+type MediaConfig struct {
+	MaxImageBytes        int64    `toml:"max_image_bytes"`
+	MaxVideoBytes        int64    `toml:"max_video_bytes"`
+	AllowedMIMETypes     []string `toml:"allowed_mime_types"`
+	AllowedSourceDirs    []string `toml:"allowed_source_dirs"`
+	AllowGitWorktrees    bool     `toml:"allow_git_worktrees"`
+	MissingMediaSeverity string   `toml:"missing_media_severity"`
+	AgentGuidance        string   `toml:"agent_guidance"`
+}
+
+var safeMediaMIMETypes = []string{
+	"image/png",
+	"image/jpeg",
+	"image/webp",
+	"image/gif",
+	"video/mp4",
+	"video/webm",
+}
+
+// SafeMediaMIMETypes returns a copy of the hardcoded safe MIME allowlist for
+// Decisions media serving.
+func SafeMediaMIMETypes() []string {
+	return slices.Clone(safeMediaMIMETypes)
+}
+
+// IsSafeMediaMIME reports whether mimeType is in the hardcoded safe media
+// allowlist. Input is trimmed and compared case-insensitively.
+func IsSafeMediaMIME(mimeType string) bool {
+	return slices.Contains(safeMediaMIMETypes, strings.ToLower(strings.TrimSpace(mimeType)))
+}
+
 // MCPConfig defines Model Context Protocol settings for AI agents.
 type MCPConfig struct {
 	// Enabled serves /api/mcp and allows `jokateko mcp`; false turns both off.
@@ -139,20 +176,24 @@ type MCPConfig struct {
 }
 
 // Dirs holds the absolute entity directory paths of a workspace.
+// Media stays empty when no repository media path is configured.
 type Dirs struct {
 	Tasks      string
 	Milestones string
 	Strategies string
 	Glossary   string
+	Decisions  string
+	Media      string
 }
 
-// All returns the entity directories in a stable order.
+// All returns the Markdown entity directories in a stable order.
+// Optional binary Media is excluded because it is not watched as Markdown.
 func (d Dirs) All() []string {
-	return []string{d.Tasks, d.Milestones, d.Strategies, d.Glossary}
+	return []string{d.Tasks, d.Milestones, d.Strategies, d.Glossary, d.Decisions}
 }
 
 // ResolveDirs returns the configured entity directories resolved against workspaceDir.
-// Absolute paths are kept as-is.
+// Absolute paths are kept as-is. Media stays empty when Paths.Media is blank.
 func (c *Config) ResolveDirs(workspaceDir string) Dirs {
 	resolve := func(p string) string {
 		if filepath.IsAbs(p) {
@@ -160,11 +201,17 @@ func (c *Config) ResolveDirs(workspaceDir string) Dirs {
 		}
 		return filepath.Join(workspaceDir, p)
 	}
+	var mediaDir string
+	if trimmed := strings.TrimSpace(c.Paths.Media); trimmed != "" {
+		mediaDir = resolve(trimmed)
+	}
 	return Dirs{
 		Tasks:      resolve(c.Paths.Tasks),
 		Milestones: resolve(c.Paths.Milestones),
 		Strategies: resolve(c.Paths.Strategies),
 		Glossary:   resolve(c.Paths.Glossary),
+		Decisions:  resolve(c.Paths.Decisions),
+		Media:      mediaDir,
 	}
 }
 

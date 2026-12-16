@@ -31,7 +31,8 @@ func TestMergeConfigEmptyRawKeepsDefaults(t *testing.T) {
 		Description: &empty,
 		Project:     &rawProjectConfig{Name: &empty, Description: &empty},
 		Paths: &rawPathsConfig{
-			Tasks: &empty, Milestones: &empty, Strategies: &empty, Glossary: &empty, Export: &empty,
+			Tasks: &empty, Milestones: &empty, Strategies: &empty, Glossary: &empty,
+			Decisions: &empty, Media: &empty, Export: &empty,
 		},
 		Server: &rawServerConfig{
 			Host:     &empty,
@@ -40,6 +41,7 @@ func TestMergeConfigEmptyRawKeepsDefaults(t *testing.T) {
 		Board:        &rawBoardConfig{DefaultCreateState: &empty},
 		Strategies:   &rawStrategiesConfig{},
 		Tags:         &rawTagsConfig{},
+		Media:        &rawMediaConfig{},
 		MCP:          &rawMCPConfig{},
 		Translations: map[string]string{"board": "", "search": "  "},
 	}
@@ -102,12 +104,27 @@ func TestMergeConfigOverrideMatrix(t *testing.T) {
 		{
 			name: "all paths",
 			raw: rawConfig{Paths: &rawPathsConfig{
-				Tasks: new("t"), Milestones: new("m"), Strategies: new("s"), Glossary: new("g"), Export: new("e.html"),
+				Tasks: new("t"), Milestones: new("m"), Strategies: new("s"), Glossary: new("g"),
+				Decisions: new("d"), Media: new(" .jokateko/media "), Export: new("e.html"),
 			}},
 			check: func(t *testing.T, c *Config) {
-				want := PathsConfig{Tasks: "t", Milestones: "m", Strategies: "s", Glossary: "g", Export: "e.html"}
+				want := PathsConfig{
+					Tasks: "t", Milestones: "m", Strategies: "s", Glossary: "g",
+					Decisions: "d", Media: ".jokateko/media", Export: "e.html",
+				}
 				if c.Paths != want {
 					t.Errorf("paths = %+v, want %+v", c.Paths, want)
+				}
+			},
+		},
+		{
+			name: "explicit empty paths.media resets non-empty media path",
+			raw:  rawConfig{Paths: &rawPathsConfig{Media: new("")}},
+			check: func(t *testing.T, c *Config) {
+				c.Paths.Media = ".jokateko/media"
+				mergeConfig(c, &rawConfig{Paths: &rawPathsConfig{Media: new("")}})
+				if c.Paths.Media != "" {
+					t.Errorf("paths.media = %q, want empty", c.Paths.Media)
 				}
 			},
 		},
@@ -128,6 +145,7 @@ func TestMergeConfigOverrideMatrix(t *testing.T) {
 						StyleSrcElem: []string{"se"},
 						StyleSrcAttr: []string{"sa"},
 						ImgSrc:       []string{"i"},
+						MediaSrc:     []string{"ms"},
 						ConnectSrc:   []string{"c"},
 						FontSrc:      []string{"f"},
 					},
@@ -144,7 +162,7 @@ func TestMergeConfigOverrideMatrix(t *testing.T) {
 				want := CSPConfig{
 					DefaultSrc: []string{"d"}, ScriptSrc: []string{"s"}, StyleSrc: []string{"st"},
 					StyleSrcElem: []string{"se"}, StyleSrcAttr: []string{"sa"}, ImgSrc: []string{"i"},
-					ConnectSrc: []string{"c"}, FontSrc: []string{"f"},
+					MediaSrc: []string{"ms"}, ConnectSrc: []string{"c"}, FontSrc: []string{"f"},
 				}
 				if !reflect.DeepEqual(s.Security.CSP, want) {
 					t.Errorf("csp = %+v, want %+v", s.Security.CSP, want)
@@ -241,6 +259,43 @@ func TestMergeConfigOverrideMatrix(t *testing.T) {
 			check: func(t *testing.T, c *Config) {
 				if !slices.Equal(c.Tags.Allowed, []string{"x"}) || c.Tags.EnforceAllowed {
 					t.Errorf("tags = %+v", c.Tags)
+				}
+			},
+		},
+		{
+			name: "media",
+			raw: rawConfig{Media: &rawMediaConfig{
+				MaxImageBytes:        new(int64(1024)),
+				MaxVideoBytes:        new(int64(4096)),
+				AllowedMIMETypes:     new([]string{"image/webp", "video/mp4"}),
+				AllowedSourceDirs:    new([]string{"../worktrees", "/tmp/shots"}),
+				AllowGitWorktrees:    new(true),
+				MissingMediaSeverity: new(" WARNING "),
+				AgentGuidance:        new(""),
+			}},
+			check: func(t *testing.T, c *Config) {
+				want := MediaConfig{
+					MaxImageBytes:        1024,
+					MaxVideoBytes:        4096,
+					AllowedMIMETypes:     []string{"image/webp", "video/mp4"},
+					AllowedSourceDirs:    []string{"../worktrees", "/tmp/shots"},
+					AllowGitWorktrees:    true,
+					MissingMediaSeverity: "warning",
+					AgentGuidance:        "",
+				}
+				if !reflect.DeepEqual(c.Media, want) {
+					t.Errorf("media = %+v, want %+v", c.Media, want)
+				}
+			},
+		},
+		{
+			name: "media explicit empty allowed_mime_types replaces defaults",
+			raw: rawConfig{Media: &rawMediaConfig{
+				AllowedMIMETypes: new([]string{}),
+			}},
+			check: func(t *testing.T, c *Config) {
+				if len(c.Media.AllowedMIMETypes) != 0 {
+					t.Errorf("allowed_mime_types = %v, want empty", c.Media.AllowedMIMETypes)
 				}
 			},
 		},

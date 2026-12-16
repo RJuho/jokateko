@@ -34,14 +34,22 @@ type Pipeline struct {
 
 // NewPipeline creates an ingestion pipeline for the given store, suppression cache, and entity directories.
 func NewPipeline(st *store.Store, sc *writer.SuppressionCache, dirs config.Dirs) *Pipeline {
+	cleanDir := func(p string) string {
+		if strings.TrimSpace(p) == "" {
+			return ""
+		}
+		return filepath.Clean(p)
+	}
 	return &Pipeline{
 		store:         st,
 		suppressCache: sc,
 		dirs: config.Dirs{
-			Tasks:      filepath.Clean(dirs.Tasks),
-			Milestones: filepath.Clean(dirs.Milestones),
-			Strategies: filepath.Clean(dirs.Strategies),
-			Glossary:   filepath.Clean(dirs.Glossary),
+			Tasks:      cleanDir(dirs.Tasks),
+			Milestones: cleanDir(dirs.Milestones),
+			Strategies: cleanDir(dirs.Strategies),
+			Glossary:   cleanDir(dirs.Glossary),
+			Decisions:  cleanDir(dirs.Decisions),
+			Media:      cleanDir(dirs.Media),
 		},
 	}
 }

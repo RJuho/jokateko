@@ -72,6 +72,7 @@ func testDirs(root string) config.Dirs {
 		Milestones: filepath.Join(root, "milestones"),
 		Strategies: filepath.Join(root, "strategies"),
 		Glossary:   filepath.Join(root, "glossary"),
+		Decisions:  filepath.Join(root, "decisions"),
 	}
 }
 

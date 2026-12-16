@@ -24,6 +24,10 @@ tasks = ".jokateko/tasks"
 milestones = ".jokateko/milestones"
 strategies = ".jokateko/strategies"
 glossary = ".jokateko/glossary"
+decisions = ".jokateko/decisions"
+# Empty by default so binary media stays out of Git. Set a workspace path to opt
+# into storing copies inside the repository.
+media = ""
 export = "dist-kanban/index.html"
 
 [server]
@@ -45,7 +49,8 @@ script_src = ["'self'"]
 style_src = ["'self'"]
 style_src_elem = ["'self'", "'unsafe-inline'"]
 style_src_attr = ["'unsafe-inline'"]
-img_src = ["'self'", "data:"]
+img_src = ["'self'", "data:", "blob:"]
+media_src = ["'self'", "blob:"]
 connect_src = ["'self'"]
 font_src = ["'self'"]
 
@@ -172,6 +177,29 @@ allowed = [
   "infra"
 ]
 enforce_allowed = true
+
+# ------------------------------------------------------------------------------
+# Decisions Media Serving
+# ------------------------------------------------------------------------------
+[media]
+max_image_bytes = 20971520
+max_video_bytes = 209715200
+allowed_mime_types = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "video/mp4",
+  "video/webm"
+]
+allowed_source_dirs = []
+allow_git_worktrees = false
+missing_media_severity = "ignore"
+agent_guidance = """
+Preferred media formats for Decisions (cross-browser and Safari compatible):
+- Images: Prefer WebP (image/webp) for compact size. Always write clear, descriptive alt text because local media files are ephemeral and may not exist later.
+- Video: Prefer MP4 (video/mp4) with H.264 video (yuv420p pixel format), AAC audio, and the moov atom at the start of the file (faststart, e.g. ffmpeg -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart) for Safari playback and HTTP Range streaming.
+"""
 
 # ------------------------------------------------------------------------------
 # Model Context Protocol (MCP) for AI Agents

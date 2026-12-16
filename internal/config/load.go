@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -107,6 +108,7 @@ type rawConfig struct {
 	Strategies   *rawStrategiesConfig   `toml:"strategies"`
 	Tiers        []model.TierConfig     `toml:"tiers"`
 	Tags         *rawTagsConfig         `toml:"tags"`
+	Media        *rawMediaConfig        `toml:"media"`
 	MCP          *rawMCPConfig          `toml:"mcp"`
 	Translations map[string]string      `toml:"translations"`
 }
@@ -122,6 +124,8 @@ type rawPathsConfig struct {
 	Milestones *string `toml:"milestones"`
 	Strategies *string `toml:"strategies"`
 	Glossary   *string `toml:"glossary"`
+	Decisions  *string `toml:"decisions"`
+	Media      *string `toml:"media"`
 	Export     *string `toml:"export"`
 }
 
@@ -146,6 +150,7 @@ type rawCSPConfig struct {
 	StyleSrcElem []string `toml:"style_src_elem"`
 	StyleSrcAttr []string `toml:"style_src_attr"`
 	ImgSrc       []string `toml:"img_src"`
+	MediaSrc     []string `toml:"media_src"`
 	ConnectSrc   []string `toml:"connect_src"`
 	FontSrc      []string `toml:"font_src"`
 }
@@ -165,6 +170,16 @@ type rawStrategiesConfig struct {
 type rawTagsConfig struct {
 	Allowed        []string `toml:"allowed"`
 	EnforceAllowed *bool    `toml:"enforce_allowed"`
+}
+
+type rawMediaConfig struct {
+	MaxImageBytes        *int64    `toml:"max_image_bytes"`
+	MaxVideoBytes        *int64    `toml:"max_video_bytes"`
+	AllowedMIMETypes     *[]string `toml:"allowed_mime_types"`
+	AllowedSourceDirs    *[]string `toml:"allowed_source_dirs"`
+	AllowGitWorktrees    *bool     `toml:"allow_git_worktrees"`
+	MissingMediaSeverity *string   `toml:"missing_media_severity"`
+	AgentGuidance        *string   `toml:"agent_guidance"`
 }
 
 type rawMCPConfig struct {
@@ -217,6 +232,12 @@ func mergeConfig(target *Config, raw *rawConfig) {
 		if raw.Paths.Glossary != nil && *raw.Paths.Glossary != "" {
 			target.Paths.Glossary = *raw.Paths.Glossary
 		}
+		if raw.Paths.Decisions != nil && *raw.Paths.Decisions != "" {
+			target.Paths.Decisions = *raw.Paths.Decisions
+		}
+		if raw.Paths.Media != nil {
+			target.Paths.Media = strings.TrimSpace(*raw.Paths.Media)
+		}
 		if raw.Paths.Export != nil && *raw.Paths.Export != "" {
 			target.Paths.Export = *raw.Paths.Export
 		}
@@ -261,6 +282,9 @@ func mergeConfig(target *Config, raw *rawConfig) {
 				}
 				if len(raw.Server.Security.CSP.ImgSrc) > 0 {
 					target.Server.Security.CSP.ImgSrc = raw.Server.Security.CSP.ImgSrc
+				}
+				if len(raw.Server.Security.CSP.MediaSrc) > 0 {
+					target.Server.Security.CSP.MediaSrc = raw.Server.Security.CSP.MediaSrc
 				}
 				if len(raw.Server.Security.CSP.ConnectSrc) > 0 {
 					target.Server.Security.CSP.ConnectSrc = raw.Server.Security.CSP.ConnectSrc
@@ -318,6 +342,31 @@ func mergeConfig(target *Config, raw *rawConfig) {
 		}
 		if raw.Tags.EnforceAllowed != nil {
 			target.Tags.EnforceAllowed = *raw.Tags.EnforceAllowed
+		}
+	}
+
+	// Media section
+	if raw.Media != nil {
+		if raw.Media.MaxImageBytes != nil {
+			target.Media.MaxImageBytes = *raw.Media.MaxImageBytes
+		}
+		if raw.Media.MaxVideoBytes != nil {
+			target.Media.MaxVideoBytes = *raw.Media.MaxVideoBytes
+		}
+		if raw.Media.AllowedMIMETypes != nil {
+			target.Media.AllowedMIMETypes = slices.Clone(*raw.Media.AllowedMIMETypes)
+		}
+		if raw.Media.AllowedSourceDirs != nil {
+			target.Media.AllowedSourceDirs = slices.Clone(*raw.Media.AllowedSourceDirs)
+		}
+		if raw.Media.AllowGitWorktrees != nil {
+			target.Media.AllowGitWorktrees = *raw.Media.AllowGitWorktrees
+		}
+		if raw.Media.MissingMediaSeverity != nil {
+			target.Media.MissingMediaSeverity = strings.ToLower(strings.TrimSpace(*raw.Media.MissingMediaSeverity))
+		}
+		if raw.Media.AgentGuidance != nil {
+			target.Media.AgentGuidance = *raw.Media.AgentGuidance
 		}
 	}
 

@@ -3,6 +3,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,6 +72,40 @@ func TestDefaultConfig(t *testing.T) {
 
 	if !cfg.MCP.Enabled {
 		t.Error("expected MCP to be enabled by default")
+	}
+
+	if cfg.Paths.Decisions != ".jokateko/decisions" {
+		t.Errorf("expected default paths.decisions '.jokateko/decisions', got %q", cfg.Paths.Decisions)
+	}
+	if cfg.Paths.Media != "" {
+		t.Errorf("expected default paths.media to be empty, got %q", cfg.Paths.Media)
+	}
+	if !slices.Equal(cfg.Server.Security.CSP.ImgSrc, []string{"'self'", "data:", "blob:"}) {
+		t.Errorf("unexpected default csp.img_src: %v", cfg.Server.Security.CSP.ImgSrc)
+	}
+	if !slices.Equal(cfg.Server.Security.CSP.MediaSrc, []string{"'self'", "blob:"}) {
+		t.Errorf("unexpected default csp.media_src: %v", cfg.Server.Security.CSP.MediaSrc)
+	}
+	if cfg.Media.MaxImageBytes != 20971520 {
+		t.Errorf("expected default media.max_image_bytes 20971520, got %d", cfg.Media.MaxImageBytes)
+	}
+	if cfg.Media.MaxVideoBytes != 209715200 {
+		t.Errorf("expected default media.max_video_bytes 209715200, got %d", cfg.Media.MaxVideoBytes)
+	}
+	if !slices.Equal(cfg.Media.AllowedMIMETypes, config.SafeMediaMIMETypes()) {
+		t.Errorf("unexpected default media.allowed_mime_types: %v", cfg.Media.AllowedMIMETypes)
+	}
+	if len(cfg.Media.AllowedSourceDirs) != 0 {
+		t.Errorf("expected empty default media.allowed_source_dirs, got %v", cfg.Media.AllowedSourceDirs)
+	}
+	if cfg.Media.AllowGitWorktrees {
+		t.Error("expected default media.allow_git_worktrees to be false")
+	}
+	if cfg.Media.MissingMediaSeverity != "ignore" {
+		t.Errorf("expected default media.missing_media_severity 'ignore', got %q", cfg.Media.MissingMediaSeverity)
+	}
+	if !strings.Contains(cfg.Media.AgentGuidance, "WebP") || !strings.Contains(cfg.Media.AgentGuidance, "faststart") {
+		t.Errorf("expected default media.agent_guidance to mention WebP and faststart, got %q", cfg.Media.AgentGuidance)
 	}
 
 	if cfg.Translations["sort_by"] != "Sort" {
@@ -822,11 +857,16 @@ func TestGenerateCommentedConfig(t *testing.T) {
 	expectedCommented := []string{
 		"# [paths]",
 		"# tasks = ",
+		"# decisions = ",
+		"# media = ",
 		"# [server]",
 		"# host = ",
 		"# port = ",
+		"# media_src = ",
 		"# [[board.columns]]",
 		"# [tags]",
+		"# [media]",
+		"# agent_guidance = ",
 		"# [mcp]",
 		"# enabled = ",
 	}
@@ -874,6 +914,12 @@ func TestGenerateCommentedConfig(t *testing.T) {
 	}
 	if !strings.Contains(cfg.MCP.Instructions, "Jokateko manages tasks") {
 		t.Errorf("expected default MCP instructions to be inherited, got: %q", cfg.MCP.Instructions)
+	}
+	if cfg.Paths.Decisions != ".jokateko/decisions" || cfg.Paths.Media != "" {
+		t.Errorf("expected default decision/media paths to be inherited, got decisions=%q media=%q", cfg.Paths.Decisions, cfg.Paths.Media)
+	}
+	if !strings.Contains(cfg.Media.AgentGuidance, "WebP") {
+		t.Errorf("expected default media.agent_guidance to be inherited, got: %q", cfg.Media.AgentGuidance)
 	}
 }
 
@@ -1069,6 +1115,225 @@ func TestValidateBoardCreatablePolicies(t *testing.T) {
 		err := config.Validate(cfg, root)
 		if err == nil || !strings.Contains(err.Error(), "board.default_create_state \"unknown_column\" is not a defined column") {
 			t.Errorf("expected error for unknown default_create_state, got: %v", err)
+		}
+	})
+}
+
+func TestValidateDecisionsAndMedia(t *testing.T) {
+	root := t.TempDir()
+
+	t.Run("CFG-005: decisions path escaping root", func(t *testing.T) {
+		cfg := config.Default(root)
+		cfg.Paths.Decisions = "../outside-decisions"
+		err := config.Validate(cfg, root)
+		if err == nil || !strings.Contains(err.Error(), "CFG-005") || !strings.Contains(err.Error(), "paths.decisions") {
+			t.Errorf("expected CFG-005 for paths.decisions, got: %v", err)
+		}
+	})
+
+	t.Run("paths.decisions empty is rejected", func(t *testing.T) {
+		cfg := config.Default(root)
+		cfg.Paths.Decisions = ""
+		err := config.Validate(cfg, root)
+		if err == nil || !strings.Contains(err.Error(), "paths.decisions") {
+			t.Errorf("expected error for empty paths.decisions, got: %v", err)
+		}
+	})
+
+	t.Run("paths.media empty and in-root are valid; escaping root fails CFG-005", func(t *testing.T) {
+		cfg := config.Default(root)
+		cfg.Paths.Media = ""
+		if err := config.Validate(cfg, root); err != nil {
+			t.Errorf("empty paths.media must be valid, got: %v", err)
+		}
+
+		cfg.Paths.Media = ".jokateko/media"
+		if err := config.Validate(cfg, root); err != nil {
+			t.Errorf("in-root paths.media must be valid, got: %v", err)
+		}
+
+		cfg.Paths.Media = "../../outside-media"
+		err := config.Validate(cfg, root)
+		if err == nil || !strings.Contains(err.Error(), "CFG-005") || !strings.Contains(err.Error(), "paths.media") {
+			t.Errorf("expected CFG-005 for escaping paths.media, got: %v", err)
+		}
+	})
+
+	t.Run("CFG-012: media size limits", func(t *testing.T) {
+		for _, val := range []int64{0, -1} {
+			cfg := config.Default(root)
+			cfg.Media.MaxImageBytes = val
+			err := config.Validate(cfg, root)
+			if err == nil || !strings.Contains(err.Error(), "CFG-012") {
+				t.Errorf("max_image_bytes=%d: expected CFG-012, got: %v", val, err)
+			}
+
+			cfg = config.Default(root)
+			cfg.Media.MaxVideoBytes = val
+			err = config.Validate(cfg, root)
+			if err == nil || !strings.Contains(err.Error(), "CFG-012") {
+				t.Errorf("max_video_bytes=%d: expected CFG-012, got: %v", val, err)
+			}
+		}
+	})
+
+	t.Run("CFG-012: missing_media_severity", func(t *testing.T) {
+		for _, sev := range []string{"ignore", "warning", "error", " WARNING "} {
+			cfg := config.Default(root)
+			cfg.Media.MissingMediaSeverity = sev
+			if err := config.Validate(cfg, root); err != nil {
+				t.Errorf("severity %q: unexpected error: %v", sev, err)
+			}
+		}
+		for _, sev := range []string{"", "warn", "fatal"} {
+			cfg := config.Default(root)
+			cfg.Media.MissingMediaSeverity = sev
+			err := config.Validate(cfg, root)
+			if err == nil || !strings.Contains(err.Error(), "CFG-012") {
+				t.Errorf("severity %q: expected CFG-012, got: %v", sev, err)
+			}
+		}
+	})
+
+	t.Run("CFG-012: allowed_mime_types allowlist and duplicates", func(t *testing.T) {
+		cfg := config.Default(root)
+		cfg.Media.AllowedMIMETypes = nil
+		if err := config.Validate(cfg, root); err == nil || !strings.Contains(err.Error(), "CFG-012") {
+			t.Errorf("empty allowed_mime_types: expected CFG-012, got: %v", err)
+		}
+
+		for _, bad := range []string{"image/svg+xml", "text/html", "application/javascript", ""} {
+			cfg := config.Default(root)
+			cfg.Media.AllowedMIMETypes = []string{"image/png", bad}
+			err := config.Validate(cfg, root)
+			if err == nil || !strings.Contains(err.Error(), "CFG-012") {
+				t.Errorf("disallowed MIME %q: expected CFG-012, got: %v", bad, err)
+			}
+		}
+
+		cfg = config.Default(root)
+		cfg.Media.AllowedMIMETypes = []string{"image/webp", " IMAGE/WEBP "}
+		if err := config.Validate(cfg, root); err == nil || !strings.Contains(err.Error(), "CFG-012") || !strings.Contains(err.Error(), "duplicate") {
+			t.Errorf("duplicate MIME: expected CFG-012 duplicate error, got: %v", err)
+		}
+
+		cfg = config.Default(root)
+		cfg.Media.AllowedMIMETypes = []string{"image/webp", "video/mp4"}
+		if err := config.Validate(cfg, root); err != nil {
+			t.Errorf("safe subset must be valid, got: %v", err)
+		}
+	})
+
+	t.Run("CFG-012: allowed_source_dirs allows external paths and rejects blank entries", func(t *testing.T) {
+		cfg := config.Default(root)
+		cfg.Media.AllowedSourceDirs = []string{"../worktrees", "/tmp/shots"}
+		if err := config.Validate(cfg, root); err != nil {
+			t.Errorf("external allowed_source_dirs must be valid, got: %v", err)
+		}
+
+		cfg.Media.AllowedSourceDirs = []string{"/tmp/shots", "   "}
+		if err := config.Validate(cfg, root); err == nil || !strings.Contains(err.Error(), "CFG-012") {
+			t.Errorf("blank allowed_source_dirs entry: expected CFG-012, got: %v", err)
+		}
+	})
+}
+
+func TestLoadMediaConfigTOML(t *testing.T) {
+	writeCfg := func(t *testing.T, body string) string {
+		t.Helper()
+		dir := t.TempDir()
+		jokDir := filepath.Join(dir, ".jokateko")
+		if err := os.MkdirAll(jokDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(jokDir, "config.toml"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+
+	t.Run("partial override preserves defaults and allows external source dirs", func(t *testing.T) {
+		dir := writeCfg(t, `
+[paths]
+decisions = "docs/decisions"
+media = ".jokateko/media"
+
+[server.security.csp]
+media_src = ["'self'"]
+
+[media]
+max_image_bytes = 5242880
+allowed_source_dirs = ["../worktrees", "/tmp/shots"]
+allow_git_worktrees = true
+missing_media_severity = " Warning "
+`)
+		cfg, err := config.Load(dir)
+		if err != nil {
+			t.Fatalf("Load failed: %v", err)
+		}
+		if cfg.Paths.Decisions != "docs/decisions" || cfg.Paths.Media != ".jokateko/media" {
+			t.Errorf("paths = %+v", cfg.Paths)
+		}
+		if !slices.Equal(cfg.Server.Security.CSP.MediaSrc, []string{"'self'"}) {
+			t.Errorf("csp.media_src = %v", cfg.Server.Security.CSP.MediaSrc)
+		}
+		if cfg.Media.MaxImageBytes != 5242880 {
+			t.Errorf("max_image_bytes = %d", cfg.Media.MaxImageBytes)
+		}
+		if cfg.Media.MaxVideoBytes != 209715200 {
+			t.Errorf("omitted max_video_bytes should keep default, got %d", cfg.Media.MaxVideoBytes)
+		}
+		if !slices.Equal(cfg.Media.AllowedMIMETypes, config.SafeMediaMIMETypes()) {
+			t.Errorf("omitted allowed_mime_types should keep defaults, got %v", cfg.Media.AllowedMIMETypes)
+		}
+		if !slices.Equal(cfg.Media.AllowedSourceDirs, []string{"../worktrees", "/tmp/shots"}) {
+			t.Errorf("allowed_source_dirs = %v", cfg.Media.AllowedSourceDirs)
+		}
+		if !cfg.Media.AllowGitWorktrees {
+			t.Error("expected allow_git_worktrees = true")
+		}
+		if cfg.Media.MissingMediaSeverity != "warning" {
+			t.Errorf("missing_media_severity = %q, want 'warning'", cfg.Media.MissingMediaSeverity)
+		}
+		if !strings.Contains(cfg.Media.AgentGuidance, "WebP") {
+			t.Errorf("omitted agent_guidance should keep default, got %q", cfg.Media.AgentGuidance)
+		}
+	})
+
+	t.Run("explicit empty agent_guidance disables default guidance", func(t *testing.T) {
+		dir := writeCfg(t, `
+[media]
+agent_guidance = ""
+allowed_source_dirs = []
+`)
+		cfg, err := config.Load(dir)
+		if err != nil {
+			t.Fatalf("Load failed: %v", err)
+		}
+		if cfg.Media.AgentGuidance != "" {
+			t.Errorf("agent_guidance = %q, want empty", cfg.Media.AgentGuidance)
+		}
+		if len(cfg.Media.AllowedSourceDirs) != 0 {
+			t.Errorf("allowed_source_dirs = %v, want empty", cfg.Media.AllowedSourceDirs)
+		}
+	})
+
+	t.Run("explicit empty allowed_mime_types fails Load with CFG-012", func(t *testing.T) {
+		dir := writeCfg(t, `
+[media]
+allowed_mime_types = []
+`)
+		if _, err := config.Load(dir); err == nil || !strings.Contains(err.Error(), "CFG-012") {
+			t.Errorf("expected CFG-012 error, got: %v", err)
+		}
+	})
+
+	t.Run("explicit SVG or HTML MIME type fails Load with CFG-012", func(t *testing.T) {
+		for _, bad := range []string{"image/svg+xml", "text/html"} {
+			dir := writeCfg(t, "[media]\nallowed_mime_types = [\""+bad+"\"]\n")
+			if _, err := config.Load(dir); err == nil || !strings.Contains(err.Error(), "CFG-012") {
+				t.Errorf("MIME %q: expected CFG-012 error, got: %v", bad, err)
+			}
 		}
 	})
 }

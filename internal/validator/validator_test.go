@@ -364,3 +364,68 @@ tags = []
 		t.Error("expected STR-003 invalid tier diagnostic")
 	}
 }
+
+func TestValidateWorkspaceConfigRuleIDs(t *testing.T) {
+	t.Run("CFG-012 surfaces via ValidateWorkspace", func(t *testing.T) {
+		wsDir := t.TempDir()
+		jokDir := filepath.Join(wsDir, ".jokateko")
+		if err := os.MkdirAll(jokDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cfgTOML := `version = "0"
+
+[media]
+max_image_bytes = 0
+missing_media_severity = "invalid"
+allowed_mime_types = ["image/svg+xml"]
+`
+		if err := os.WriteFile(filepath.Join(jokDir, "config.toml"), []byte(cfgTOML), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := validator.ValidateWorkspace(wsDir)
+		if err != nil {
+			t.Fatalf("ValidateWorkspace failed: %v", err)
+		}
+		var cfg012Count int
+		for _, d := range res.Diagnostics {
+			if d.RuleID == "CFG-012" {
+				cfg012Count++
+			}
+		}
+		if cfg012Count < 3 {
+			t.Errorf("expected at least 3 CFG-012 diagnostics, got %d: %+v", cfg012Count, res.Diagnostics)
+		}
+	})
+
+	t.Run("CFG-005 surfaces for escaping decisions and media paths", func(t *testing.T) {
+		wsDir := t.TempDir()
+		jokDir := filepath.Join(wsDir, ".jokateko")
+		if err := os.MkdirAll(jokDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cfgTOML := `version = "0"
+
+[paths]
+decisions = "../outside-decisions"
+media = "../outside-media"
+`
+		if err := os.WriteFile(filepath.Join(jokDir, "config.toml"), []byte(cfgTOML), 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		res, err := validator.ValidateWorkspace(wsDir)
+		if err != nil {
+			t.Fatalf("ValidateWorkspace failed: %v", err)
+		}
+		var cfg005Count int
+		for _, d := range res.Diagnostics {
+			if d.RuleID == "CFG-005" {
+				cfg005Count++
+			}
+		}
+		if cfg005Count != 2 {
+			t.Errorf("expected 2 CFG-005 diagnostics, got %d: %+v", cfg005Count, res.Diagnostics)
+		}
+	})
+}

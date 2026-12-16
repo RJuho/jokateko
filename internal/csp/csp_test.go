@@ -15,7 +15,8 @@ func TestBuild(t *testing.T) {
 		ScriptSrc:    []string{"'self'"},
 		StyleSrc:     []string{"'self'"},
 		StyleSrcAttr: []string{"'unsafe-inline'"},
-		ImgSrc:       []string{"'self'", "data:"},
+		ImgSrc:       []string{"'self'", "data:", "blob:"},
+		MediaSrc:     []string{"'self'", "blob:"},
 	}
 	scriptHash, styleHash := csp.WebAssetHashes()
 	if !strings.HasPrefix(scriptHash, "'sha256-") || !strings.HasPrefix(styleHash, "'sha256-") {
@@ -27,7 +28,8 @@ func TestBuild(t *testing.T) {
 		"script-src 'self' " + scriptHash + " https://cdn.example/x.js 'sha384-abc'; " +
 		"style-src 'self' " + styleHash + "; " +
 		"style-src-attr 'unsafe-inline'; " +
-		"img-src 'self' data:"
+		"img-src 'self' data: blob:; " +
+		"media-src 'self' blob:"
 	if got != want {
 		t.Errorf("Build =\n%q\nwant\n%q", got, want)
 	}
@@ -38,5 +40,15 @@ func TestBuild(t *testing.T) {
 	cfg.Enabled = false
 	if got := csp.Build(cfg, "'sha384-abc'"); got != "" {
 		t.Errorf("disabled policy = %q, want empty", got)
+	}
+}
+
+func TestBuildDefaultConfig(t *testing.T) {
+	policy := csp.Build(config.Default("").Server.Security.CSP)
+	if !strings.Contains(policy, "img-src 'self' data: blob:") {
+		t.Errorf("default policy missing updated img-src: %q", policy)
+	}
+	if !strings.Contains(policy, "media-src 'self' blob:") {
+		t.Errorf("default policy missing media-src: %q", policy)
 	}
 }

@@ -77,11 +77,18 @@ func TestCLI_InitAndParseCycle(t *testing.T) {
 		filepath.Join(tempDir, ".jokateko", "milestones"),
 		filepath.Join(tempDir, ".jokateko", "strategies"),
 		filepath.Join(tempDir, ".jokateko", "glossary"),
+		filepath.Join(tempDir, ".jokateko", "decisions"),
 	}
 	for _, p := range expectedPaths {
 		if _, err := os.Stat(p); os.IsNotExist(err) {
 			t.Errorf("expected path %q to exist after init", p)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(tempDir, ".jokateko", "media")); !os.IsNotExist(err) {
+		t.Errorf("init must not create a .jokateko/media directory, stat err = %v", err)
+	}
+	if !strings.Contains(stdout.String(), ".jokateko/{tasks,milestones,strategies,glossary,decisions}") {
+		t.Errorf("expected init stdout to list decisions directory, got:\n%s", stdout.String())
 	}
 
 	// Verify that the generated config.toml has only [project] active and other sections commented
@@ -93,8 +100,9 @@ func TestCLI_InitAndParseCycle(t *testing.T) {
 	if !strings.Contains(cfgStr, `name = "CLI Project"`) {
 		t.Errorf("expected generated config.toml to contain project name, got:\n%s", cfgStr)
 	}
-	if !strings.Contains(cfgStr, "# [server]") || !strings.Contains(cfgStr, "# [[board.columns]]") {
-		t.Errorf("expected [server] and [[board.columns]] sections to be commented out, got:\n%s", cfgStr)
+	if !strings.Contains(cfgStr, "# [server]") || !strings.Contains(cfgStr, "# [[board.columns]]") ||
+		!strings.Contains(cfgStr, "# [media]") || !strings.Contains(cfgStr, "# agent_guidance = ") {
+		t.Errorf("expected [server], [[board.columns]], and [media] sections to be commented out, got:\n%s", cfgStr)
 	}
 
 	// 2. Run 'parse' on initialized project

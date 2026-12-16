@@ -51,6 +51,7 @@ func Build(cfg config.CSPConfig, extraScriptSrc ...string) string {
 	addDirective("style-src-elem", cfg.StyleSrcElem)
 	addDirective("style-src-attr", cfg.StyleSrcAttr)
 	addDirective("img-src", cfg.ImgSrc)
+	addDirective("media-src", cfg.MediaSrc)
 	addDirective("connect-src", cfg.ConnectSrc)
 	addDirective("font-src", cfg.FontSrc)
 

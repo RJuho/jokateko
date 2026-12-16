@@ -13,11 +13,12 @@ import (
 )
 
 var (
-	tagRegex            = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	localeRe            = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
-	hexColorRe          = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
-	validSortByFields   = []string{"default", "priority", "target_at", "changed_at", "created_at", "title", "id"}
-	validSortDirections = []string{"asc", "desc"}
+	tagRegex             = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	localeRe             = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+	hexColorRe           = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+	validSortByFields    = []string{"default", "priority", "target_at", "changed_at", "created_at", "title", "id"}
+	validSortDirections  = []string{"asc", "desc"}
+	validMediaSeverities = []string{"ignore", "warning", "error"}
 )
 
 // Validate validates the configuration against all invariants and specification rules.
@@ -141,6 +142,7 @@ func Validate(cfg *Config, rootPath string) error {
 		{"paths.milestones", cfg.Paths.Milestones},
 		{"paths.strategies", cfg.Paths.Strategies},
 		{"paths.glossary", cfg.Paths.Glossary},
+		{"paths.decisions", cfg.Paths.Decisions},
 		{"paths.export", cfg.Paths.Export},
 	}
 
@@ -151,6 +153,11 @@ func Validate(cfg *Config, rootPath string) error {
 		}
 		if err := validatePathWithinRoot(cleanRoot, pc.path); err != nil {
 			errs = append(errs, fmt.Errorf("CFG-005: %s (%q) invalid: %w", pc.name, pc.path, err))
+		}
+	}
+	if strings.TrimSpace(cfg.Paths.Media) != "" {
+		if err := validatePathWithinRoot(cleanRoot, cfg.Paths.Media); err != nil {
+			errs = append(errs, fmt.Errorf("CFG-005: paths.media (%q) invalid: %w", cfg.Paths.Media, err))
 		}
 	}
 
@@ -182,6 +189,38 @@ func Validate(cfg *Config, rootPath string) error {
 	for _, key := range slices.Sorted(maps.Keys(cfg.Translations)) {
 		if !known[key] {
 			errs = append(errs, fmt.Errorf("CFG-010: unknown translation key %q in [translations]", key))
+		}
+	}
+
+	// CFG-012: Media serving limits, severity, safe MIME allowlist, and source dirs
+	if cfg.Media.MaxImageBytes <= 0 {
+		errs = append(errs, fmt.Errorf("CFG-012: media.max_image_bytes must be positive; got %d", cfg.Media.MaxImageBytes))
+	}
+	if cfg.Media.MaxVideoBytes <= 0 {
+		errs = append(errs, fmt.Errorf("CFG-012: media.max_video_bytes must be positive; got %d", cfg.Media.MaxVideoBytes))
+	}
+	severity := strings.ToLower(strings.TrimSpace(cfg.Media.MissingMediaSeverity))
+	if !slices.Contains(validMediaSeverities, severity) {
+		errs = append(errs, fmt.Errorf("CFG-012: media.missing_media_severity %q is invalid; expected one of %v", cfg.Media.MissingMediaSeverity, validMediaSeverities))
+	}
+	if len(cfg.Media.AllowedMIMETypes) == 0 {
+		errs = append(errs, errors.New("CFG-012: media.allowed_mime_types must contain at least one allowed MIME type"))
+	}
+	seenMIMEs := make(map[string]bool, len(cfg.Media.AllowedMIMETypes))
+	for _, rawMIME := range cfg.Media.AllowedMIMETypes {
+		mime := strings.ToLower(strings.TrimSpace(rawMIME))
+		if !IsSafeMediaMIME(mime) {
+			errs = append(errs, fmt.Errorf("CFG-012: media.allowed_mime_types contains disallowed MIME type %q; allowed values are %v", rawMIME, safeMediaMIMETypes))
+			continue
+		}
+		if seenMIMEs[mime] {
+			errs = append(errs, fmt.Errorf("CFG-012: duplicate MIME type %q in media.allowed_mime_types", mime))
+		}
+		seenMIMEs[mime] = true
+	}
+	for i, dir := range cfg.Media.AllowedSourceDirs {
+		if strings.TrimSpace(dir) == "" {
+			errs = append(errs, fmt.Errorf("CFG-012: media.allowed_source_dirs at index %d must not be empty", i))
 		}
 	}
 

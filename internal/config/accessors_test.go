@@ -18,6 +18,8 @@ func TestDirsAllAndResolveDirs(t *testing.T) {
 		Milestones: "ms",
 		Strategies: filepath.Join("docs", "strategies"),
 		Glossary:   "",
+		Decisions:  filepath.Join(".jokateko", "decisions"),
+		Media:      "",
 	}}
 	ws := filepath.Join(string(filepath.Separator), "workspace")
 
@@ -27,14 +29,67 @@ func TestDirsAllAndResolveDirs(t *testing.T) {
 		Milestones: filepath.Join(ws, "ms"),
 		Strategies: filepath.Join(ws, "docs", "strategies"),
 		Glossary:   ws,
+		Decisions:  filepath.Join(ws, ".jokateko", "decisions"),
+		Media:      "",
 	}
 	if dirs != want {
 		t.Errorf("ResolveDirs = %+v, want %+v", dirs, want)
 	}
 
 	all := dirs.All()
-	if !slices.Equal(all, []string{want.Tasks, want.Milestones, want.Strategies, want.Glossary}) {
-		t.Errorf("All() = %v, not in stable Tasks/Milestones/Strategies/Glossary order", all)
+	if !slices.Equal(all, []string{want.Tasks, want.Milestones, want.Strategies, want.Glossary, want.Decisions}) {
+		t.Errorf("All() = %v, not in stable Tasks/Milestones/Strategies/Glossary/Decisions order", all)
+	}
+
+	t.Run("non-empty media path resolves and stays out of All()", func(t *testing.T) {
+		cfgWithMedia := &config.Config{Paths: config.PathsConfig{
+			Tasks:      ".jokateko/tasks",
+			Milestones: ".jokateko/milestones",
+			Strategies: ".jokateko/strategies",
+			Glossary:   ".jokateko/glossary",
+			Decisions:  ".jokateko/decisions",
+			Media:      ".jokateko/media",
+		}}
+		d := cfgWithMedia.ResolveDirs(ws)
+		wantMedia := filepath.Join(ws, ".jokateko", "media")
+		if d.Media != wantMedia {
+			t.Errorf("Dirs.Media = %q, want %q", d.Media, wantMedia)
+		}
+		if slices.Contains(d.All(), d.Media) {
+			t.Errorf("Dirs.All() must exclude Media: %v", d.All())
+		}
+	})
+
+	t.Run("whitespace-only media path stays empty", func(t *testing.T) {
+		cfgBlank := &config.Config{Paths: config.PathsConfig{Media: "   "}}
+		if got := cfgBlank.ResolveDirs(ws).Media; got != "" {
+			t.Errorf("Dirs.Media = %q, want empty", got)
+		}
+	})
+}
+
+func TestSafeMediaMIMEHelpers(t *testing.T) {
+	safe := config.SafeMediaMIMETypes()
+	want := []string{"image/png", "image/jpeg", "image/webp", "image/gif", "video/mp4", "video/webm"}
+	if !slices.Equal(safe, want) {
+		t.Fatalf("SafeMediaMIMETypes() = %v, want %v", safe, want)
+	}
+
+	// Mutating the returned slice must not affect subsequent calls.
+	safe[0] = "image/svg+xml"
+	if !config.IsSafeMediaMIME("image/png") || config.IsSafeMediaMIME("image/svg+xml") {
+		t.Error("mutating SafeMediaMIMETypes() return value corrupted internal allowlist")
+	}
+
+	for _, mime := range []string{"image/png", " IMAGE/WEBP ", "Video/MP4"} {
+		if !config.IsSafeMediaMIME(mime) {
+			t.Errorf("IsSafeMediaMIME(%q) = false, want true", mime)
+		}
+	}
+	for _, mime := range []string{"", "image/svg+xml", "text/html", "application/javascript"} {
+		if config.IsSafeMediaMIME(mime) {
+			t.Errorf("IsSafeMediaMIME(%q) = true, want false", mime)
+		}
 	}
 }
 

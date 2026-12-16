@@ -5,9 +5,9 @@ priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'dependencies', 'feature', 'frontend', 'security']
 summary = 'Build standalone Vite PWA at jokateko.dev/ (GitHub Pages) with landing/connect screen and opt-in pure-Go WebRTC P2P transport (STUN/optional TURN).'
-dependencies = ['261216-implement-decisions-and-streaming-media']
+dependencies = ['261216-verify-decisions-e2e-accessibility-secur']
 created_at = '2026-12-16T11:06:39Z'
-changed_at = '2026-12-16T11:16:14Z'
+changed_at = '2026-12-16T16:41:33Z'
 +++
 
 ## Specification
