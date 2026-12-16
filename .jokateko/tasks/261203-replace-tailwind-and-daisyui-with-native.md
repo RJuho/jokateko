@@ -1,12 +1,12 @@
 +++
 title = 'Replace Tailwind and daisyUI with native CSS'
-status = 'in_review'
+status = 'done'
 priority = 'medium'
 tags = ['css', 'dependencies', 'frontend', 'refactor']
-summary = 'Remove Tailwind CSS, daisyUI, @tailwindcss/typography and bun-plugin-tailwind from the Web UI and use native, cascade-layered CSS, with native <dialog> and the Popover API. Keep Preact. Plan and research are in task 261201-drop-tailwind-and-daisyui-for-vanilla-cs.'
+summary = 'Replaced Tailwind CSS and daisyUI with cascade-layered native CSS, native dialog and Popover API, and Swiss Grid + Liquid Glass design system; verified across all unit, E2E, Lighthouse, and security gates and merged into main.'
 dependencies = ['261201-drop-tailwind-and-daisyui-for-vanilla-cs']
 created_at = '2026-12-03T08:36:13Z'
-changed_at = '2026-12-09T18:20:35Z'
+changed_at = '2026-12-16T08:03:52Z'
 +++
 
 ## Specification
@@ -206,3 +206,12 @@ Final CSS compression, deduplication & dead-code cleanup complete:
 - Added short semantic border tokens (--b, --b-sub, --b-strong) replacing 158 repeated border declarations, stripped 55 redundant border-radius/box-shadow defaults (moved form control border-radius: 0 and button margin: 0 into reset.css), and consolidated repeated component selectors.
 - Reduced inlined CSS by -16.2 KB (-16.5%) from 98.4 KB to 82.2 KB raw (13.2 KB gz), a -49.4% raw / -45.5% gz reduction vs Tailwind CSS v4 + daisyUI v5 (162.3 KB / 24.2 KB gz). Final single-file web/dist/index.html is 281.3 KB raw / 71.8 KB gz (-24.5% raw / -14.2% gz vs 372.8 KB / 83.7 KB gz).
 - Final pre-commit verification: just lint test PASS, typecheck PASS, 101/101 web unit tests PASS, Biome PASS (0 errors/warnings), 65/65 Playwright E2E PASS, 11/11 Lighthouse routes PASS (100 Accessibility, 100 Best Practices, 100 SEO, 99-100 Performance), security-reviewer CLEAR (0 blockers, 0 majors, 0 vulns). Installed via just install.
+
+## Completion Summary
+- **Completed At:** 2026-12-16T08:03:52Z
+
+### What Was Done
+Removed tailwindcss, daisyui, @tailwindcss/typography, and related tooling; implemented cascade-layered native CSS in web/src/styles/ with three themes (winter, sunset, black) and system default, native <dialog> modals with focus return, and Popover API dropdowns; documented the design system in strategy web-ui-design-system and verified 100/100 Lighthouse Accessibility across all 11 routes.
+
+### Why / Rationale
+Reduce Web UI bundle size and npm supply-chain surface while using Baseline native web platform features for long-term maintainability.
