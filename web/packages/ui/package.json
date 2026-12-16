@@ -11,7 +11,7 @@
 		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
-		"@lucide/solid": "1.89.0",
+		"@lucide/solid": "1.91.0",
 		"@solidjs/web": "2.0.5",
 		"mermaid": "^12.4.1",
 		"solid-js": "2.0.5",
