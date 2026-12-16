@@ -1,13 +1,13 @@
 +++
 title = 'Implement read-only media engine and HTTP Range API'
-status = 'backlog'
+status = 'in_review'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'feature', 'security']
 summary = 'Implement read-only internal/media engine (strict allow list, magic-byte sniffing, worktree opt-in) and GET /api/media/{id} HTTP 206 Range endpoint.'
 dependencies = ['261216-add-config-csp-and-paths-for-decisions-a']
 created_at = '2026-12-16T16:40:30Z'
-changed_at = '2026-12-16T16:40:30Z'
+changed_at = '2026-12-16T17:04:49Z'
 +++
 
 ## Specification
@@ -37,8 +37,8 @@ Implement the half-duplex (read-only) binary media engine in `internal/media` an
 - Serve with `http.ServeContent` (`206 Partial Content` Range seeking, `304 Not Modified`, `ETag`, `Cache-Control: public, max-age=31536000, immutable`, `X-Content-Type-Options: nosniff`, `Content-Disposition: inline`). Return clean `404` JSON (`code: "media_missing"`) when missing.
 
 ## Acceptance Criteria
-- [ ] `internal/model/media.go` defines `MediaKind`, `VideoPlayType`, and `MediaDescriptor` (with `toml:"-"` on `Available`)
-- [ ] `internal/media` enforces default project-folder-only allow list, opt-in `allowed_source_dirs`, opt-in `allow_git_worktrees`, symlink containment, magic-byte MIME validation (blocking SVG/HTML), and per-kind byte caps
-- [ ] `GET /api/media/{id}` serves `206 Partial Content` byte ranges with `ETag` and `nosniff`, and returns clean `404` when media is missing or unreferenced
-- [ ] No `POST /api/media` route exists and existing JSON-only `POST`/`PUT` middleware stays intact
-- [ ] Go unit, security, and fuzz tests in `internal/media` and `internal/server` pass (`just lint test` and `security-reviewer` clean)
+- [x] `internal/model/media.go` defines `MediaKind`, `VideoPlayType`, and `MediaDescriptor` (with `toml:"-"` on `Available`)
+- [x] `internal/media` enforces default project-folder-only allow list, opt-in `allowed_source_dirs`, opt-in `allow_git_worktrees`, symlink containment, magic-byte MIME validation (blocking SVG/HTML), and per-kind byte caps
+- [x] `GET /api/media/{id}` serves `206 Partial Content` byte ranges with `ETag` and `nosniff`, and returns clean `404` when media is missing or unreferenced
+- [x] No `POST /api/media` route exists and existing JSON-only `POST`/`PUT` middleware stays intact
+- [x] Go unit, security, and fuzz tests in `internal/media` and `internal/server` pass (`just lint test` and `security-reviewer` clean)

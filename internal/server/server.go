@@ -11,34 +11,59 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/RJuho/jokateko/internal/config"
 	"github.com/RJuho/jokateko/internal/csp"
+	"github.com/RJuho/jokateko/internal/media"
 	"github.com/RJuho/jokateko/internal/model"
 	"github.com/RJuho/jokateko/internal/service"
 	"github.com/RJuho/jokateko/internal/store"
 	"github.com/RJuho/jokateko/web"
 )
 
+// MediaLookup resolves a media ID to a referenced MediaDescriptor.
+// Returning false blocks probing of unreferenced workspace files.
+type MediaLookup func(ctx context.Context, id string) (model.MediaDescriptor, bool)
+
 // Server encapsulates the HTTP daemon, REST API endpoints, and live SSE event hub.
 type Server struct {
-	cfg        *config.Config
-	svc        *service.Service
-	store      *store.Store
-	sseHub     *SSEHub
-	columns    []model.Column
-	startTime  time.Time
-	httpServer *http.Server
-	listener   net.Listener
-	handler    http.Handler
-	apiHandler http.Handler
-	mcpHandler http.Handler
+	cfg         *config.Config
+	svc         *service.Service
+	store       *store.Store
+	sseHub      *SSEHub
+	columns     []model.Column
+	startTime   time.Time
+	httpServer  *http.Server
+	listener    net.Listener
+	handler     http.Handler
+	apiHandler  http.Handler
+	mcpHandler  http.Handler
+	mediaMu     sync.RWMutex
+	mediaEngine *media.Engine
+	mediaLookup MediaLookup
 }
 
 // SetMCPHandler configures an optional Model Context Protocol HTTP/SSE handler mounted at /api/mcp.
 func (s *Server) SetMCPHandler(h http.Handler) {
 	s.mcpHandler = h
+}
+
+// SetMedia configures the read-only media engine and referenced-media lookup callback.
+func (s *Server) SetMedia(engine *media.Engine, lookup MediaLookup) {
+	s.mediaMu.Lock()
+	s.mediaEngine = engine
+	s.mediaLookup = lookup
+	s.mediaMu.Unlock()
+}
+
+func (s *Server) getMedia() (*media.Engine, MediaLookup) {
+	s.mediaMu.RLock()
+	engine := s.mediaEngine
+	lookup := s.mediaLookup
+	s.mediaMu.RUnlock()
+	return engine, lookup
 }
 
 // New creates and configures a new Server instance. Mutations go through svc;
@@ -134,6 +159,9 @@ func (s *Server) registerAPIRoutes(mux *http.ServeMux) {
 	// Tags & Search
 	mux.HandleFunc("GET /api/tags", s.handleGetTags)
 	mux.HandleFunc("GET /api/search", s.handleSearch)
+
+	// Media (read-only Range endpoint; upload routes do not exist)
+	mux.HandleFunc("GET /api/media/{id}", s.handleGetMedia)
 }
 
 // maxRequestBody caps JSON request bodies accepted by the REST API.
