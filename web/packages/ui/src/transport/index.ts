@@ -15,7 +15,6 @@ export {
 export type {
 	JokatekoTransport,
 	MediaDescriptor,
-	MediaUploadHandle,
 	TransportMode,
 	TransportResponse,
 } from './types'

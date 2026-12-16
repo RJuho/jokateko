@@ -1,9 +1,5 @@
 import { assertValidMediaId } from './mediaId'
-import type {
-	JokatekoTransport,
-	MediaUploadHandle,
-	TransportResponse,
-} from './types'
+import type { JokatekoTransport, TransportResponse } from './types'
 
 export const SSE_EVENT_TYPES = [
 	'task.created',
@@ -18,6 +14,9 @@ export const SSE_EVENT_TYPES = [
 	'glossary.created',
 	'glossary.updated',
 	'glossary.deleted',
+	'decision.created',
+	'decision.updated',
+	'decision.deleted',
 ] as const
 
 export interface HttpTransportOptions {
@@ -206,14 +205,6 @@ export function createHttpTransport(
 		resolveMediaUrl(mediaId: string): string {
 			const safeId = assertValidMediaId(mediaId)
 			return `${normalizedBase}/api/media/${encodeURIComponent(safeId)}`
-		},
-
-		uploadMedia(_file: File | Blob, _filename: string): MediaUploadHandle {
-			return {
-				progress: () => 0,
-				abort: () => {},
-				done: Promise.reject(new Error('Media upload not yet implemented')),
-			}
 		},
 	}
 }

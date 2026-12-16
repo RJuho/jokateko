@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import {
+	DecisionSchema,
 	GlossaryTermSchema,
 	MilestoneSchema,
 	StrategySchema,
@@ -8,13 +9,16 @@ import {
 import { createHttpTransport, getTransport } from '../transport'
 import {
 	fetchLiveBoard,
+	fetchLiveDecisions,
 	fetchLiveEntities,
 	fetchLiveMilestones,
+	removeDecision,
 	removeGlossaryTerm,
 	removeMilestone,
 	removeStrategy,
 	removeTask,
 	setConnectionStatus,
+	upsertDecision,
 	upsertGlossaryTerm,
 	upsertMilestone,
 	upsertStrategy,
@@ -142,6 +146,19 @@ function handleTransportEvent(type: string, payload: unknown): void {
 			}
 			break
 		}
+		case 'decision.created':
+		case 'decision.updated':
+			handleDecisionPayload(payload)
+			break
+		case 'decision.deleted': {
+			const res = v.safeParse(EntityIdSchema, payload)
+			if (res.success) {
+				removeDecision(res.output.id)
+			} else {
+				fetchLiveDecisions()
+			}
+			break
+		}
 	}
 }
 
@@ -179,5 +196,14 @@ function handleGlossaryPayload(payload: unknown): void {
 		upsertGlossaryTerm(res.output)
 	} else {
 		fetchLiveEntities()
+	}
+}
+
+function handleDecisionPayload(payload: unknown): void {
+	const res = v.safeParse(DecisionSchema, payload)
+	if (res.success) {
+		upsertDecision(res.output)
+	} else {
+		fetchLiveDecisions()
 	}
 }

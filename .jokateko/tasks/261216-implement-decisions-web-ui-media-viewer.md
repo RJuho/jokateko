@@ -1,13 +1,13 @@
 +++
 title = 'Implement Decisions Web UI, media viewer, and cross-links'
-status = 'backlog'
+status = 'in_review'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['feature', 'frontend', 'ui']
 summary = 'Build shared @jokateko/ui Decisions view, read-only MediaGallery (lightbox, normal/autoplay-loop video, missing-media cards), single/multi-select Answer Composer, and entity cross-links.'
-dependencies = ['261216-implement-read-only-media-engine-and-htt', '261216-implement-decisions-format-entity-links']
+dependencies = ['261216-implement-decisions-format-entity-links', '261216-implement-read-only-media-engine-and-htt']
 created_at = '2026-12-16T16:41:07Z'
-changed_at = '2026-12-16T16:41:07Z'
+changed_at = '2026-12-16T17:37:08Z'
 +++
 
 ## Specification
@@ -39,8 +39,8 @@ Build the shared Decisions UI, half-duplex media viewer, single/multi-select Ans
 - Add `data-testid` attributes on all interactive elements.
 
 ## Acceptance Criteria
-- [ ] `JokatekoTransport` drops unused `uploadMedia`, handles `decision.*` SSE events, and Valibot schemas pass `types/drift.ts`
-- [ ] Decisions view renders `#decisions` and `#decision/<id>`, single/multi-select option cards with coexisting `Recommended` and `Already done / Works like this` badges, active-only Mermaid composer, and cross-links across Tasks, Milestones, Strategies, Glossary, and Decisions
-- [ ] `MediaGallery` renders image lightbox, HTTP 206 Range videos (`normal` and muted `autoplay-loop` honoring `prefers-reduced-motion`), and clean `alt`-text missing-media cards without broken icons
-- [ ] All i18n keys match across `i18n.ts` and `default.toml`, and `web/apps/embedded/` remains strictly non-PWA
-- [ ] `just ui-gate` and `just lint test` pass
+- [x] `JokatekoTransport` drops unused `uploadMedia`, handles `decision.*` SSE events, and Valibot schemas pass `types/drift.ts`
+- [x] Decisions view renders `#decisions` and `#decision/<id>`, single/multi-select option cards with coexisting `Recommended` and `Already done / Works like this` badges, active-only Mermaid composer, and cross-links across Tasks, Milestones, Strategies, Glossary, and Decisions
+- [x] `MediaGallery` renders image lightbox, HTTP 206 Range videos (`normal` and muted `autoplay-loop` honoring `prefers-reduced-motion`), and clean `alt`-text missing-media cards without broken icons
+- [x] All i18n keys match across `i18n.ts` and `default.toml`, and `web/apps/embedded/` remains strictly non-PWA
+- [x] `just ui-gate` and `just lint test` pass

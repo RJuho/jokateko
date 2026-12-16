@@ -13,12 +13,10 @@ export interface MediaDescriptor {
 	filename: string
 	size: number
 	sha256: string
-}
-
-export interface MediaUploadHandle {
-	progress: () => number
-	abort: () => void
-	done: Promise<MediaDescriptor>
+	alt: string
+	play_type?: 'normal' | 'autoplay-loop'
+	source_path?: string
+	available: boolean
 }
 
 export interface JokatekoTransport {
@@ -35,5 +33,4 @@ export interface JokatekoTransport {
 		onReconnect: () => void,
 	): () => void
 	resolveMediaUrl(mediaId: string): string
-	uploadMedia(file: File | Blob, filename: string): MediaUploadHandle
 }

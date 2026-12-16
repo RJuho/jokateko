@@ -5,6 +5,7 @@ import { CalendarView } from './components/calendar/CalendarView'
 import { FilterBar } from './components/common/FilterBar'
 import { Header } from './components/common/Header'
 import { ValidationBanner } from './components/common/ValidationBanner'
+import { DecisionsView } from './components/decisions/DecisionsView'
 import { GlossaryView } from './components/glossary/GlossaryView'
 import { AboutModal } from './components/modal/AboutModal'
 import { ColumnDetailModal } from './components/modal/ColumnDetailModal'
@@ -121,6 +122,12 @@ export function App(props: AppProps) {
 					<Match when={activeTab() === 'glossary'}>
 						<div class='jk-shell-scroll'>
 							<GlossaryView />
+						</div>
+					</Match>
+
+					<Match when={activeTab() === 'decisions'}>
+						<div class='jk-shell-scroll'>
+							<DecisionsView />
 						</div>
 					</Match>
 				</Switch>

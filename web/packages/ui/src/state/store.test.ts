@@ -2,21 +2,34 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { flush } from 'solid-js'
 import {
+	type JokatekoTransport,
+	resetTransport,
+	setTransport,
+} from '../transport'
+import {
+	activeDecisionId,
 	activeSortMode,
 	allTags,
+	answerDecision,
 	columnSortModes,
 	columnTasks,
 	config,
 	configuredPriorities,
 	configuredTiers,
+	decisions,
+	decisionsLinkedTo,
 	filteredTasks,
 	getColumnSortMode,
 	initFromSnapshot,
 	mode,
+	pendingDecisionsCount,
+	removeDecision,
 	removeTask,
 	resetFilters,
+	setActiveDecisionId,
 	setColumnSortMode,
 	setConfig,
+	setDecisions,
 	setMilestoneFilter,
 	setSearchQuery,
 	setSortMode,
@@ -25,6 +38,8 @@ import {
 	togglePriorityFilter,
 	toggleStateFilter,
 	toggleTagFilter,
+	updateDecisionStatus,
+	upsertDecision,
 	upsertTask,
 } from './store'
 
@@ -540,5 +555,132 @@ describe('Solid 2.0 State Store', () => {
 		assert.deepEqual(columnSortModes(), {})
 		assert.equal(getColumnSortMode('backlog'), 'default')
 		assert.equal(getColumnSortMode('ready'), 'default')
+	})
+
+	it('manages decisions, pending count, cross-entity links, and mutations', async () => {
+		setDecisions([])
+		flush()
+		assert.equal(pendingDecisionsCount(), 0)
+
+		upsertDecision({
+			id: '261216-b-decision',
+			title: 'Second Decision',
+			status: 'answered',
+			priority: 'medium',
+			summary: 'Answered choice',
+			selection_mode: 'single',
+			tasks: ['t-1'],
+			milestones: ['m-1'],
+			strategies: ['s-1'],
+			glossary: ['g-1'],
+			decisions: ['261216-a-decision'],
+			tags: ['api'],
+		})
+		upsertDecision({
+			id: '261216-a-decision',
+			title: 'First Decision',
+			status: 'pending',
+			priority: 'high',
+			summary: 'Pending choice',
+			selection_mode: 'multi',
+			tasks: ['t-1'],
+			linked_by_decisions: ['261216-b-decision'],
+			tags: ['ui'],
+		})
+		flush()
+
+		// Sorted deterministically by ID ascending
+		assert.deepEqual(
+			decisions().map((d) => d.id),
+			['261216-a-decision', '261216-b-decision'],
+		)
+		assert.equal(pendingDecisionsCount(), 1)
+		assert.equal(decisionsLinkedTo('task', 't-1').length, 2)
+		assert.equal(decisionsLinkedTo('milestone', 'm-1').length, 1)
+		assert.equal(decisionsLinkedTo('strategy', 's-1').length, 1)
+		assert.equal(decisionsLinkedTo('glossary', 'g-1').length, 1)
+		assert.deepEqual(
+			decisionsLinkedTo('decision', '261216-a-decision').map((d) => d.id),
+			['261216-b-decision'],
+		)
+		assert.deepEqual(
+			decisionsLinkedTo('decision', '261216-b-decision').map((d) => d.id),
+			['261216-a-decision'],
+		)
+
+		// Test answerDecision and updateDecisionStatus through custom transport
+		const calls: Array<{ method: string; path: string; body: unknown }> = []
+		const fakeTransport: JokatekoTransport = {
+			mode: 'live',
+			async request(method, path, body) {
+				calls.push({ method, path, body })
+				if (path.endsWith('/answer')) {
+					return {
+						ok: true,
+						status: 200,
+						data: {
+							id: '261216-a-decision',
+							title: 'First Decision',
+							status: 'answered',
+							priority: 'high',
+							summary: 'Pending choice',
+							selection_mode: 'multi',
+							selected_options: ['opt-1'],
+							answer: 'Looks good',
+							tags: ['ui'],
+						} as never,
+					}
+				}
+				return {
+					ok: true,
+					status: 200,
+					data: {
+						id: '261216-a-decision',
+						title: 'First Decision',
+						status: 'dismissed',
+						priority: 'high',
+						summary: 'Pending choice',
+						selection_mode: 'multi',
+						tags: ['ui'],
+					} as never,
+				}
+			},
+			subscribe: () => () => {},
+			resolveMediaUrl: (id) => `/api/media/${id}`,
+		}
+
+		setTransport(fakeTransport)
+		try {
+			const answered = await answerDecision('261216-a-decision', {
+				selected_options: ['opt-1'],
+				answer: 'Looks good',
+			})
+			flush()
+			assert.equal(answered.status, 'answered')
+			assert.equal(pendingDecisionsCount(), 0)
+			assert.equal(calls[0].method, 'POST')
+			assert.equal(calls[0].path, '/api/decisions/261216-a-decision/answer')
+
+			const dismissed = await updateDecisionStatus('261216-a-decision', {
+				status: 'dismissed',
+			})
+			flush()
+			assert.equal(dismissed.status, 'dismissed')
+			assert.equal(calls[1].method, 'PUT')
+			assert.equal(calls[1].path, '/api/decisions/261216-a-decision/status')
+		} finally {
+			resetTransport()
+		}
+
+		// Removing active decision clears activeDecisionId
+		setActiveDecisionId('261216-a-decision')
+		flush()
+		removeDecision('261216-a-decision')
+		flush()
+		assert.equal(activeDecisionId(), null)
+		assert.equal(decisions().length, 1)
+
+		setDecisions([])
+		flush()
 	})
 })

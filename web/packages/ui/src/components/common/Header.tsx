@@ -9,6 +9,7 @@ import {
 } from 'solid-js'
 import { navigateTo } from '../../router'
 import type {
+	Decision,
 	GlossaryTerm,
 	Milestone,
 	Strategy,
@@ -17,16 +18,18 @@ import type {
 import {
 	activeTab,
 	config,
+	decisions,
 	filters,
 	glossary,
 	milestones,
 	openAboutModal,
+	pendingDecisionsCount,
 	setSearchQuery,
 	strategies,
 	type Tab,
 	tasks,
 } from '../../state/store'
-import { t } from '../../utils/i18n'
+import { t, tf } from '../../utils/i18n'
 import {
 	measureInputCaretX,
 	setGlassSearchCaret,
@@ -37,7 +40,7 @@ import { ThemeToggle } from './ThemeToggle'
 
 interface SearchResultItem {
 	id: string
-	type: 'task' | 'strategy' | 'glossary' | 'milestone'
+	type: 'task' | 'strategy' | 'glossary' | 'milestone' | 'decision'
 	tab: Tab
 	title: string
 	snippet: string
@@ -51,6 +54,7 @@ function computeSearchResults(
 	allStrategies: Strategy[],
 	allGlossary: GlossaryTerm[],
 	allMilestones: Milestone[],
+	allDecisions: Decision[],
 ): {
 	currentPageResults: SearchResultItem[]
 	otherPagesResults: SearchResultItem[]
@@ -105,6 +109,17 @@ function computeSearchResults(
 			badge: m.status === 'closed' ? 'Closed' : 'Milestone',
 		}))
 
+	const decisionResults: SearchResultItem[] = allDecisions
+		.filter((d) => matchesQuery(d, q))
+		.map((d) => ({
+			id: d.id,
+			type: 'decision',
+			tab: 'decisions',
+			title: d.title,
+			snippet: d.summary || d.question || d.id,
+			badge: d.status,
+		}))
+
 	let currentPageAll: SearchResultItem[] = []
 	let otherPagesAll: SearchResultItem[] = []
 
@@ -112,18 +127,37 @@ function computeSearchResults(
 		currentPageAll = taskResults
 		otherPagesAll = [
 			...milestoneResults,
+			...decisionResults,
 			...strategyResults,
 			...glossaryResults,
 		]
 	} else if (currentTab === 'calendar') {
 		currentPageAll = [...taskResults, ...milestoneResults]
-		otherPagesAll = [...strategyResults, ...glossaryResults]
+		otherPagesAll = [...decisionResults, ...strategyResults, ...glossaryResults]
 	} else if (currentTab === 'strategies') {
 		currentPageAll = strategyResults
-		otherPagesAll = [...taskResults, ...milestoneResults, ...glossaryResults]
+		otherPagesAll = [
+			...taskResults,
+			...milestoneResults,
+			...decisionResults,
+			...glossaryResults,
+		]
+	} else if (currentTab === 'decisions') {
+		currentPageAll = decisionResults
+		otherPagesAll = [
+			...taskResults,
+			...milestoneResults,
+			...strategyResults,
+			...glossaryResults,
+		]
 	} else {
 		currentPageAll = glossaryResults
-		otherPagesAll = [...taskResults, ...milestoneResults, ...strategyResults]
+		otherPagesAll = [
+			...taskResults,
+			...milestoneResults,
+			...decisionResults,
+			...strategyResults,
+		]
 	}
 
 	return {
@@ -153,6 +187,7 @@ export function Header() {
 		() => [
 			{ id: 'board', label: t('board'), testId: 'nav-tab-board' },
 			{ id: 'calendar', label: t('calendar'), testId: 'nav-tab-calendar' },
+			{ id: 'decisions', label: t('decisions'), testId: 'nav-decisions' },
 			{
 				id: 'strategies',
 				label: t('strategies'),
@@ -170,6 +205,7 @@ export function Header() {
 			strategies(),
 			glossary(),
 			milestones(),
+			decisions(),
 		),
 	)
 
@@ -274,6 +310,8 @@ export function Header() {
 			navigateTo(`strategy/${item.id}`)
 		} else if (item.type === 'glossary') {
 			navigateTo(`glossary/${item.id}`)
+		} else if (item.type === 'decision') {
+			navigateTo(`decision/${item.id}`)
 		} else if (item.type === 'milestone') {
 			setSearchQuery('')
 			if (searchInputEl) {
@@ -305,7 +343,26 @@ export function Header() {
 								data-variant='cell'
 								aria-current={activeTab() === tab.id ? 'page' : undefined}
 							>
-								{tab.label}
+								<span>{tab.label}</span>
+								<Show
+									when={tab.id === 'decisions' && pendingDecisionsCount() > 0}
+								>
+									<span
+										class='jk-badge jk-nav-badge'
+										data-variant='warning'
+										data-size='xs'
+										data-shape='pill'
+										aria-hidden='true'
+										data-testid='nav-decisions-badge'
+									>
+										{pendingDecisionsCount()}
+									</span>
+									<span class='jk-sr-only'>
+										{tf('arial_pending_decisions_count', {
+											count: pendingDecisionsCount(),
+										})}
+									</span>
+								</Show>
 							</button>
 						)}
 					</For>
@@ -537,7 +594,26 @@ export function Header() {
 									data-variant='cell'
 									aria-current={activeTab() === tab.id ? 'page' : undefined}
 								>
-									{tab.label}
+									<span>{tab.label}</span>
+									<Show
+										when={tab.id === 'decisions' && pendingDecisionsCount() > 0}
+									>
+										<span
+											class='jk-badge jk-nav-badge'
+											data-variant='warning'
+											data-size='xs'
+											data-shape='pill'
+											aria-hidden='true'
+											data-testid='nav-decisions-badge'
+										>
+											{pendingDecisionsCount()}
+										</span>
+										<span class='jk-sr-only'>
+											{tf('arial_pending_decisions_count', {
+												count: pendingDecisionsCount(),
+											})}
+										</span>
+									</Show>
 								</button>
 							)}
 						</For>

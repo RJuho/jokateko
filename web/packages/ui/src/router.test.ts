@@ -9,16 +9,19 @@ import {
 	updateDocumentTitle,
 } from './router'
 import {
+	activeDecisionId,
 	activeGlossaryId,
 	activeStrategyId,
 	activeTab,
 	activeTaskDetailId,
 	filters,
 	initFromSnapshot,
+	setActiveDecisionId,
 	setActiveGlossaryId,
 	setActiveStrategyId,
 	setActiveTab,
 	setActiveTaskDetailId,
+	setDecisions,
 	setMilestoneFilter,
 } from './state/store'
 
@@ -51,6 +54,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#'), {
@@ -59,6 +63,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#board'), {
@@ -67,6 +72,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#strategies'), {
@@ -75,6 +81,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#glossary'), {
@@ -83,17 +90,28 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
+			calendarPeriod: null,
+		})
+		assert.deepEqual(parseHash('#decisions'), {
+			tab: 'decisions',
+			milestoneId: null,
+			taskId: null,
+			strategyId: null,
+			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 	})
 
-	it('parses task, milestone, strategy, and glossary routes accurately', () => {
+	it('parses task, milestone, strategy, glossary, and decision routes accurately', () => {
 		assert.deepEqual(parseHash('#task/260901-user-auth'), {
 			tab: 'board',
 			milestoneId: null,
 			taskId: '260901-user-auth',
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#/task/260901-user-auth'), {
@@ -102,6 +120,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: '260901-user-auth',
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#milestone/m1-mvp-release'), {
@@ -110,6 +129,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#/milestone/m1-mvp-release'), {
@@ -118,6 +138,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#strategy/strat-arch-01'), {
@@ -126,6 +147,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: 'strat-arch-01',
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#/strategy/strat-arch-01'), {
@@ -134,6 +156,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: 'strat-arch-01',
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#glossary/term-tasks-as-code'), {
@@ -142,6 +165,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: 'term-tasks-as-code',
+			decisionId: null,
 			calendarPeriod: null,
 		})
 		assert.deepEqual(parseHash('#/glossary/term-tasks-as-code'), {
@@ -150,6 +174,25 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: 'term-tasks-as-code',
+			decisionId: null,
+			calendarPeriod: null,
+		})
+		assert.deepEqual(parseHash('#decision/261216-choose-theme'), {
+			tab: 'decisions',
+			milestoneId: null,
+			taskId: null,
+			strategyId: null,
+			glossaryId: null,
+			decisionId: '261216-choose-theme',
+			calendarPeriod: null,
+		})
+		assert.deepEqual(parseHash('#/decision/261216-choose-theme'), {
+			tab: 'decisions',
+			milestoneId: null,
+			taskId: null,
+			strategyId: null,
+			glossaryId: null,
+			decisionId: '261216-choose-theme',
 			calendarPeriod: null,
 		})
 	})
@@ -211,6 +254,31 @@ describe('Router & URL Anchor Parser', () => {
 			mockDocument.title,
 			'Implement OAuth2 and Session Authentication · Jokateko Kanban',
 		)
+
+		// 8. Decisions tab and specific decision title
+		setActiveTaskDetailId(null)
+		setMilestoneFilter(null)
+		setDecisions([
+			{
+				id: '261216-choose-theme',
+				title: 'Pick Default Theme',
+				status: 'pending',
+				priority: 'medium',
+				summary: 'Choose default color palette',
+				selection_mode: 'single',
+				tags: [],
+			},
+		])
+		setActiveTab('decisions')
+		setActiveDecisionId(null)
+		flush()
+		updateDocumentTitle()
+		assert.equal(mockDocument.title, 'Decisions · Jokateko Kanban')
+
+		setActiveDecisionId('261216-choose-theme')
+		flush()
+		updateDocumentTitle()
+		assert.equal(mockDocument.title, 'Pick Default Theme · Jokateko Kanban')
 	})
 
 	it('syncs state accurately from hash', () => {
@@ -275,6 +343,19 @@ describe('Router & URL Anchor Parser', () => {
 		flush()
 		assert.equal(activeTab(), 'calendar')
 		assert.equal(activeTaskDetailId(), '260901-user-auth')
+
+		// decisions navigation
+		mockLocation.hash = '#decisions'
+		syncFromHash()
+		flush()
+		assert.equal(activeTab(), 'decisions')
+		assert.equal(activeDecisionId(), null)
+
+		mockLocation.hash = '#decision/261216-choose-theme'
+		syncFromHash()
+		flush()
+		assert.equal(activeTab(), 'decisions')
+		assert.equal(activeDecisionId(), '261216-choose-theme')
 	})
 
 	it('parses calendar routes with periods, tasks, and milestones', () => {
@@ -284,6 +365,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 
@@ -293,6 +375,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: '2026-09',
 		})
 
@@ -302,6 +385,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: '2026-W36',
 		})
 
@@ -311,6 +395,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: 'task-abc',
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: '2026-09',
 		})
 
@@ -320,6 +405,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: 'task-xyz',
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		})
 
@@ -329,6 +415,7 @@ describe('Router & URL Anchor Parser', () => {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: '2026-09',
 		})
 	})

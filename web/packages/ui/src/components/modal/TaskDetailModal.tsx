@@ -6,6 +6,7 @@ import {
 	activeTab,
 	activeTaskDetailId,
 	config,
+	decisionsLinkedTo,
 	filters,
 	mode,
 	removeTask,
@@ -24,6 +25,7 @@ import { t, tf, uiLocale } from '../../utils/i18n'
 import { isDoneStatus } from '../../utils/status'
 import { PriorityBadge, TagBadge, TargetDateBadge } from '../common/Badge'
 import { Modal } from '../common/Modal'
+import { DecisionStatusBadge } from '../decisions/DecisionStatusBadge'
 
 /**
  * Locally edited body: server-rendered body_html no longer matches, so drop it
@@ -296,6 +298,10 @@ function TaskDetailDialog(props: {
 		() =>
 			Boolean(props.task.body_html)
 			|| Boolean(props.task.body && props.task.body.trim() !== ''),
+	)
+
+	const linkedDecisions = createMemo(() =>
+		decisionsLinkedTo('task', props.task.id),
 	)
 
 	return (
@@ -681,6 +687,38 @@ function TaskDetailDialog(props: {
 								}}
 							</For>
 						</ul>
+					</div>
+				</Show>
+
+				<Show when={linkedDecisions().length > 0}>
+					<div
+						class='jk-task-detail-decisions'
+						data-testid='task-linked-decisions'
+					>
+						<div class='jk-task-detail-bar jk-task-detail-bar-top'>
+							<h3 class='jk-section-label jk-task-detail-bar-label'>
+								{t('decision_linked_decisions')}
+							</h3>
+						</div>
+						<div class='jk-entity-decisions-chips'>
+							<For each={linkedDecisions()} keyed={(d) => d.id}>
+								{(dec) => (
+									<button
+										type='button'
+										class='jk-decision-link-chip jk-glass-cell'
+										onClick={() => {
+											setActiveTaskDetailId(null)
+											navigateTo(`decision/${dec().id}`)
+										}}
+										title={tf('arial_open_decision', { title: dec().title })}
+										data-testid={`task-linked-decision-${dec().id}`}
+									>
+										<DecisionStatusBadge status={dec().status} />
+										<span class='jk-truncate'>{dec().title}</span>
+									</button>
+								)}
+							</For>
+						</div>
 					</div>
 				</Show>
 			</div>

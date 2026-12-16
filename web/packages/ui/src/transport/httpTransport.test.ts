@@ -307,11 +307,15 @@ describe('createHttpTransport', () => {
 		}
 	})
 
-	it('validates media IDs, resolves media URLs, and exposes Phase 1 uploadMedia stub', async () => {
+	it('validates media IDs strictly and resolves read-only media URLs', () => {
 		const sameOrigin = createHttpTransport()
 		assert.equal(
-			sameOrigin.resolveMediaUrl('img_01-final.png'),
-			'/api/media/img_01-final.png',
+			sameOrigin.resolveMediaUrl('261216-0123456789abcdef.webp'),
+			'/api/media/261216-0123456789abcdef.webp',
+		)
+		assert.equal(
+			sameOrigin.resolveMediaUrl('img-01-final.png'),
+			'/api/media/img-01-final.png',
 		)
 
 		const remote = createHttpTransport('https://daemon.local/')
@@ -326,8 +330,15 @@ describe('createHttpTransport', () => {
 			'..',
 			'a/b',
 			'a\\b',
-			'../secret',
+			'../secret.png',
 			'a b.png',
+			'UPPER.png',
+			'img_01.png',
+			'-leading-dash.png',
+			'noext',
+			'a.x',
+			'a.toolongext',
+			'two.dots.png',
 		]) {
 			assert.throws(
 				() => sameOrigin.resolveMediaUrl(badId),
@@ -336,10 +347,9 @@ describe('createHttpTransport', () => {
 			)
 		}
 
-		const handle = sameOrigin.uploadMedia(new Blob(['hi']), 'hi.txt')
-		assert.equal(handle.progress(), 0)
-		handle.abort()
-		await assert.rejects(handle.done, /Media upload not yet implemented/)
+		assert.ok(SSE_EVENT_TYPES.includes('decision.created'))
+		assert.ok(SSE_EVENT_TYPES.includes('decision.updated'))
+		assert.ok(SSE_EVENT_TYPES.includes('decision.deleted'))
 	})
 })
 
@@ -366,10 +376,18 @@ describe('transport registry and local transports', () => {
 		assert.equal(staticRes.ok, false)
 		assert.equal(staticRes.status, 501)
 		assert.equal(
-			staticT.resolveMediaUrl('photo_1.png'),
-			'./assets/media/photo_1.png',
+			staticT.resolveMediaUrl('photo-1.png'),
+			'./assets/media/photo-1.png',
 		)
-		for (const badId of ['', '.', '..', 'a/b', 'a\\b']) {
+		for (const badId of [
+			'',
+			'.',
+			'..',
+			'a/b',
+			'a\\b',
+			'Photo.PNG',
+			'a_b.png',
+		]) {
 			assert.throws(() => staticT.resolveMediaUrl(badId), /Invalid media ID/)
 		}
 		const staticUnsub = staticT.subscribe(
@@ -378,10 +396,6 @@ describe('transport registry and local transports', () => {
 			() => {},
 		)
 		staticUnsub()
-		await assert.rejects(
-			staticT.uploadMedia(new Blob([]), 'a.png').done,
-			/not supported in static mode/,
-		)
 
 		const clientT = createClientTransport()
 		assert.equal(clientT.mode, 'client')
@@ -389,12 +403,8 @@ describe('transport registry and local transports', () => {
 		assert.equal(clientRes.ok, false)
 		assert.equal(clientRes.status, 501)
 		assert.equal(clientT.resolveMediaUrl('a.png'), './media/a.png')
-		for (const badId of ['', '.', '..', 'a/b', 'a\\b']) {
+		for (const badId of ['', '.', '..', 'a/b', 'a\\b', 'A.png']) {
 			assert.throws(() => clientT.resolveMediaUrl(badId), /Invalid media ID/)
 		}
-		await assert.rejects(
-			clientT.uploadMedia(new Blob([]), 'a.png').done,
-			/not supported in client mode/,
-		)
 	})
 })

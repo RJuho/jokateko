@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
+import { flush } from 'solid-js'
 import { startSSE, stopSSE } from './sse'
+import { decisions, setDecisions } from './store'
 
 type Listener = (e: { data: string }) => void
 
@@ -55,6 +57,47 @@ describe('SSE live sync', () => {
 
 		assert.ok(fetched.includes('/api/board'))
 		assert.ok(fetched.includes('/api/milestones'))
+		assert.ok(fetched.includes('/api/decisions'))
+	})
+
+	it('handles decision.created, decision.updated, and decision.deleted SSE events', () => {
+		setDecisions([])
+		flush()
+
+		startSSE()
+		const es = FakeEventSource.last as FakeEventSource
+
+		es.emit('decision.created', {
+			id: '261216-sse-dec',
+			title: 'SSE Decision',
+			status: 'pending',
+			priority: 'high',
+			summary: 'Live question',
+			selection_mode: 'single',
+			tags: ['ui'],
+		})
+		flush()
+		assert.equal(decisions().length, 1)
+		assert.equal(decisions()[0].status, 'pending')
+
+		es.emit('decision.updated', {
+			id: '261216-sse-dec',
+			title: 'SSE Decision',
+			status: 'answered',
+			priority: 'high',
+			summary: 'Live question',
+			selection_mode: 'single',
+			answer: 'Confirmed',
+			tags: ['ui'],
+		})
+		flush()
+		assert.equal(decisions().length, 1)
+		assert.equal(decisions()[0].status, 'answered')
+		assert.equal(decisions()[0].answer, 'Confirmed')
+
+		es.emit('decision.deleted', { id: '261216-sse-dec' })
+		flush()
+		assert.equal(decisions().length, 0)
 	})
 
 	it('coalesces task events into a single milestone refetch', async () => {

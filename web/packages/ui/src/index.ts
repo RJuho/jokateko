@@ -15,7 +15,6 @@ export {
 	type HttpTransportOptions,
 	type JokatekoTransport,
 	type MediaDescriptor,
-	type MediaUploadHandle,
 	resetTransport,
 	SSE_EVENT_TYPES,
 	setTransport,

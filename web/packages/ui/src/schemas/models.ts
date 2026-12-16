@@ -6,6 +6,73 @@ export const MilestoneStatusSchema = v.picklist(['open', 'closed'])
 
 export const TierSchema = v.union([v.number(), v.string()])
 
+export const MediaKindSchema = v.picklist(['image', 'video'])
+
+export const VideoPlayTypeSchema = v.picklist(['normal', 'autoplay-loop'])
+
+export const MediaDescriptorSchema = v.object({
+	id: v.string(),
+	kind: MediaKindSchema,
+	mime: v.string(),
+	filename: v.string(),
+	size: v.number(),
+	sha256: v.string(),
+	alt: v.string(),
+	play_type: v.optional(VideoPlayTypeSchema),
+	source_path: v.optional(v.string()),
+	available: v.optional(v.boolean(), false),
+})
+
+export const DecisionStatusSchema = v.picklist([
+	'pending',
+	'answered',
+	'resolved',
+	'dismissed',
+])
+
+export const SelectionModeSchema = v.picklist(['none', 'single', 'multi'])
+
+export const DecisionOptionSchema = v.object({
+	id: v.string(),
+	label: v.string(),
+	recommended: v.optional(v.boolean()),
+	current: v.optional(v.boolean()),
+	description: v.optional(v.string()),
+	description_html: v.optional(v.string()),
+	media: v.optional(v.array(MediaDescriptorSchema)),
+})
+
+export const DecisionSchema = v.object({
+	id: v.string(),
+	title: v.string(),
+	status: v.optional(DecisionStatusSchema, 'pending'),
+	priority: v.optional(PrioritySchema, 'medium'),
+	summary: v.optional(v.string(), ''),
+	selection_mode: v.optional(SelectionModeSchema, 'none'),
+	asked_by: v.optional(v.string()),
+	answered_by: v.optional(v.string()),
+	selected_options: v.optional(v.array(v.string())),
+	options: v.optional(v.array(DecisionOptionSchema)),
+	tasks: v.optional(v.array(v.string())),
+	milestones: v.optional(v.array(v.string())),
+	strategies: v.optional(v.array(v.string())),
+	glossary: v.optional(v.array(v.string())),
+	decisions: v.optional(v.array(v.string())),
+	linked_by_decisions: v.optional(v.array(v.string())),
+	tags: v.optional(v.array(v.string()), []),
+	question_media: v.optional(v.array(MediaDescriptorSchema)),
+	question: v.optional(v.string()),
+	question_html: v.optional(v.string()),
+	answer: v.optional(v.string()),
+	answer_html: v.optional(v.string()),
+	file_path: v.optional(v.string()),
+	mod_time: v.optional(v.string()),
+	created_at: v.optional(v.string()),
+	changed_at: v.optional(v.string()),
+	answered_at: v.optional(v.string()),
+	resolved_at: v.optional(v.string()),
+})
+
 export const ColumnSchema = v.object({
 	id: v.string(),
 	name: v.string(),
@@ -174,6 +241,14 @@ export type PriorityConfig = v.InferOutput<typeof PriorityConfigSchema>
 export type TierConfig = v.InferOutput<typeof TierConfigSchema>
 export type MilestoneStatus = v.InferOutput<typeof MilestoneStatusSchema>
 export type Tier = v.InferOutput<typeof TierSchema>
+export type MediaKind = v.InferOutput<typeof MediaKindSchema>
+export type VideoPlayType = v.InferOutput<typeof VideoPlayTypeSchema>
+export type MediaDescriptor = v.InferOutput<typeof MediaDescriptorSchema>
+export type DecisionStatus = v.InferOutput<typeof DecisionStatusSchema>
+export type SelectionMode = v.InferOutput<typeof SelectionModeSchema>
+export type DecisionOption = v.InferOutput<typeof DecisionOptionSchema>
+export type Decision = v.InferOutput<typeof DecisionSchema>
+export type DecisionInput = v.InferInput<typeof DecisionSchema>
 export type Column = v.InferOutput<typeof ColumnSchema>
 export type Task = v.InferOutput<typeof TaskSchema>
 export type Milestone = v.InferOutput<typeof MilestoneSchema>

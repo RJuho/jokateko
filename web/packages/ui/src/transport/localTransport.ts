@@ -1,9 +1,5 @@
 import { assertValidMediaId } from './mediaId'
-import type {
-	JokatekoTransport,
-	MediaUploadHandle,
-	TransportResponse,
-} from './types'
+import type { JokatekoTransport, TransportResponse } from './types'
 
 function createLocalTransport(
 	mode: 'static' | 'client',
@@ -31,16 +27,6 @@ function createLocalTransport(
 		resolveMediaUrl(mediaId: string): string {
 			const encoded = encodeURIComponent(assertValidMediaId(mediaId))
 			return normalizedBase ? `${normalizedBase}/${encoded}` : encoded
-		},
-
-		uploadMedia(_file: File | Blob, _filename: string): MediaUploadHandle {
-			return {
-				progress: () => 0,
-				abort: () => {},
-				done: Promise.reject(
-					new Error(`Media upload is not supported in ${mode} mode`),
-				),
-			}
 		},
 	}
 }

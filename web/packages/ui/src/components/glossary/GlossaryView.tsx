@@ -1,13 +1,19 @@
 import { Check, Link } from '@lucide/solid'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
 import { navigateTo } from '../../router'
-import { activeGlossaryId, filters, glossary } from '../../state/store'
+import {
+	activeGlossaryId,
+	decisionsLinkedTo,
+	filters,
+	glossary,
+} from '../../state/store'
 import { isDarkTheme } from '../../state/theme'
 import { CopyButton, CopyIdButton } from '../../ui/CopyButton'
 import { MarkdownContent } from '../../ui/MarkdownContent'
 import { t, tf } from '../../utils/i18n'
 import { matchesQuery, normalizeQuery } from '../../utils/search'
 import { TagBadge } from '../common/Badge'
+import { DecisionStatusBadge } from '../decisions/DecisionStatusBadge'
 
 export function GlossaryView() {
 	const [openedTermIds, setOpenedTermIds] = createSignal<Set<string>>(new Set())
@@ -99,6 +105,9 @@ export function GlossaryView() {
 										&& item.body !== item.summary)
 								)
 							})
+							const linkedDecisions = createMemo(() =>
+								decisionsLinkedTo('glossary', term().id),
+							)
 
 							return (
 								<div
@@ -173,7 +182,37 @@ export function GlossaryView() {
 										</div>
 									</Show>
 
-									{/* Row 4: Flush Lowercase Tags Strip */}
+									{/* Row 4: Linked Decisions Chips */}
+									<Show when={linkedDecisions().length > 0}>
+										<div
+											class='jk-entity-decisions-bar'
+											data-testid={`glossary-linked-decisions-${term().id}`}
+										>
+											<span class='jk-section-label jk-entity-decisions-label'>
+												{t('decision_linked_decisions')}
+											</span>
+											<div class='jk-decision-link-chips'>
+												<For each={linkedDecisions()} keyed={(d) => d.id}>
+													{(dec) => (
+														<button
+															type='button'
+															class='jk-decision-link-chip jk-glass-cell'
+															onClick={() => navigateTo(`decision/${dec().id}`)}
+															title={tf('arial_open_decision', {
+																title: dec().title,
+															})}
+															data-testid={`glossary-linked-decision-${term().id}-${dec().id}`}
+														>
+															<DecisionStatusBadge status={dec().status} />
+															<span class='jk-truncate'>{dec().title}</span>
+														</button>
+													)}
+												</For>
+											</div>
+										</div>
+									</Show>
+
+									{/* Row 5: Flush Lowercase Tags Strip */}
 									<Show when={term().tags && term().tags.length > 0}>
 										<div class='jk-glossary-tags no-scrollbar'>
 											<For each={term().tags}>

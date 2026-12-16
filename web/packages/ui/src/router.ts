@@ -1,5 +1,6 @@
 import { createEffect, createRoot, runWithOwner } from 'solid-js'
 import {
+	activeDecisionId,
 	activeGlossaryId,
 	activeStrategyId,
 	activeTab,
@@ -7,11 +8,13 @@ import {
 	calendarCurrentDate,
 	calendarViewMode,
 	config,
+	decisions,
 	filters,
 	glossary,
 	milestones,
 	peekCalendarCurrentDate,
 	peekCalendarViewMode,
+	setActiveDecisionId,
 	setActiveGlossaryId,
 	setActiveStrategyId,
 	setActiveTab,
@@ -41,6 +44,7 @@ export interface RouteState {
 	taskId: string | null
 	strategyId: string | null
 	glossaryId: string | null
+	decisionId: string | null
 	calendarPeriod: string | null
 }
 
@@ -58,6 +62,8 @@ export interface RouteState {
  * - #strategy/<id> -> { tab: 'strategies', strategyId: '<id>', ... }
  * - #glossary -> { tab: 'glossary', ... }
  * - #glossary/<id> -> { tab: 'glossary', glossaryId: '<id>', ... }
+ * - #decisions -> { tab: 'decisions', ... }
+ * - #decision/<id> -> { tab: 'decisions', decisionId: '<id>', ... }
  * - #milestone/<id> -> { tab: 'board', milestoneId: '<id>', ... }
  * - #task/<id> -> { tab: 'board', taskId: '<id>', ... }
  */
@@ -73,6 +79,7 @@ export function parseHash(hash: string): RouteState {
 				taskId: null,
 				strategyId: null,
 				glossaryId: null,
+				decisionId: null,
 				calendarPeriod: null,
 			}
 		}
@@ -104,6 +111,7 @@ export function parseHash(hash: string): RouteState {
 			taskId,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: period,
 		}
 	}
@@ -116,6 +124,7 @@ export function parseHash(hash: string): RouteState {
 			taskId: taskId || null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		}
 	}
@@ -128,6 +137,7 @@ export function parseHash(hash: string): RouteState {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		}
 	}
@@ -140,6 +150,7 @@ export function parseHash(hash: string): RouteState {
 			taskId: null,
 			strategyId: strategyId || null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		}
 	}
@@ -152,6 +163,20 @@ export function parseHash(hash: string): RouteState {
 			taskId: null,
 			strategyId: null,
 			glossaryId: glossaryId || null,
+			decisionId: null,
+			calendarPeriod: null,
+		}
+	}
+
+	if (raw.startsWith('decision/')) {
+		const decisionId = raw.slice(9).trim()
+		return {
+			tab: 'decisions',
+			milestoneId: null,
+			taskId: null,
+			strategyId: null,
+			glossaryId: null,
+			decisionId: decisionId || null,
 			calendarPeriod: null,
 		}
 	}
@@ -163,6 +188,7 @@ export function parseHash(hash: string): RouteState {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		}
 	}
@@ -174,6 +200,19 @@ export function parseHash(hash: string): RouteState {
 			taskId: null,
 			strategyId: null,
 			glossaryId: null,
+			decisionId: null,
+			calendarPeriod: null,
+		}
+	}
+
+	if (raw === 'decisions') {
+		return {
+			tab: 'decisions',
+			milestoneId: null,
+			taskId: null,
+			strategyId: null,
+			glossaryId: null,
+			decisionId: null,
 			calendarPeriod: null,
 		}
 	}
@@ -185,6 +224,7 @@ export function parseHash(hash: string): RouteState {
 		taskId: null,
 		strategyId: null,
 		glossaryId: null,
+		decisionId: null,
 		calendarPeriod: null,
 	}
 }
@@ -233,6 +273,18 @@ function computeDocumentTitle(): string {
 			return `${glossId} · ${projectName}`
 		}
 		return `Glossary · ${projectName}`
+	}
+
+	if (tab === 'decisions') {
+		const decId = activeDecisionId()
+		if (decId) {
+			const dec = decisions().find((item) => item.id === decId)
+			if (dec?.title) {
+				return `${dec.title} · ${projectName}`
+			}
+			return `${decId} · ${projectName}`
+		}
+		return `Decisions · ${projectName}`
 	}
 
 	if (tab === 'calendar') {
@@ -302,6 +354,9 @@ export function syncFromHash(): void {
 
 	// Apply active glossary
 	setActiveGlossaryId(route.glossaryId || null)
+
+	// Apply active decision
+	setActiveDecisionId(route.decisionId || null)
 }
 
 /**

@@ -8,6 +8,9 @@ import {
 import * as v from 'valibot'
 import {
 	BoardStateSchema,
+	type Decision,
+	DecisionSchema,
+	type DecisionStatus,
 	GlossaryTermSchema,
 	MilestoneSchema,
 	type Priority,
@@ -25,7 +28,13 @@ import { DONE_STATUS } from '../utils/status'
 import type { AppMode } from './bootstrap'
 import { saveStateToStorage } from './storage'
 
-export type Tab = 'board' | 'strategies' | 'glossary' | 'calendar'
+export type Tab = 'board' | 'strategies' | 'glossary' | 'calendar' | 'decisions'
+export type DecisionEntityType =
+	| 'task'
+	| 'milestone'
+	| 'strategy'
+	| 'glossary'
+	| 'decision'
 export type { SortMode }
 
 /** Version shown when the build carries no release version (dev builds). */
@@ -162,6 +171,9 @@ const storeState = createRoot(() => {
 	const [glossary, setGlossary, peekGlossary] = createStoreSignal<
 		Snapshot['glossary']
 	>([])
+	const [decisions, setDecisions, peekDecisions] = createStoreSignal<
+		Decision[]
+	>([])
 	const [validationWarnings, setValidationWarnings] = createSignal<string[]>([])
 	const [connectionStatus, setConnectionStatus] = createSignal<
 		'connected' | 'connecting' | 'disconnected'
@@ -204,6 +216,8 @@ const storeState = createRoot(() => {
 	const [activeGlossaryId, setActiveGlossaryId] = createSignal<string | null>(
 		null,
 	)
+	const [activeDecisionId, setActiveDecisionId, peekActiveDecisionId] =
+		createStoreSignal<string | null>(null)
 	const [calendarViewMode, setCalendarViewMode, peekCalendarViewMode] =
 		createStoreSignal<'month' | 'week'>('month')
 	const [calendarCurrentDate, setCalendarCurrentDate, peekCalendarCurrentDate] =
@@ -320,9 +334,18 @@ const storeState = createRoot(() => {
 				tagSet.add(tag)
 			}
 		}
+		for (const d of decisions()) {
+			for (const tag of d.tags || []) {
+				tagSet.add(tag)
+			}
+		}
 
 		return Array.from(tagSet).sort()
 	})
+
+	const pendingDecisionsCount = createMemo(
+		() => decisions().filter((d) => d.status === 'pending').length,
+	)
 
 	return {
 		mode,
@@ -347,6 +370,10 @@ const storeState = createRoot(() => {
 		glossary,
 		setGlossary,
 		peekGlossary,
+		decisions,
+		setDecisions,
+		peekDecisions,
+		pendingDecisionsCount,
 		validationWarnings,
 		setValidationWarnings,
 		connectionStatus,
@@ -379,6 +406,9 @@ const storeState = createRoot(() => {
 		setActiveStrategyId,
 		activeGlossaryId,
 		setActiveGlossaryId,
+		activeDecisionId,
+		setActiveDecisionId,
+		peekActiveDecisionId,
 		calendarViewMode,
 		setCalendarViewMode,
 		peekCalendarViewMode,
@@ -400,6 +430,7 @@ const {
 	peekGlossary,
 	peekActiveTaskDetailId,
 	peekActiveTaskEditId,
+	peekActiveDecisionId,
 } = storeState
 
 export const {
@@ -419,6 +450,9 @@ export const {
 	setStrategies,
 	glossary,
 	setGlossary,
+	decisions,
+	setDecisions,
+	pendingDecisionsCount,
 	validationWarnings,
 	setValidationWarnings,
 	connectionStatus,
@@ -449,6 +483,8 @@ export const {
 	setActiveStrategyId,
 	activeGlossaryId,
 	setActiveGlossaryId,
+	activeDecisionId,
+	setActiveDecisionId,
 	calendarViewMode,
 	setCalendarViewMode,
 	peekCalendarViewMode,
@@ -517,6 +553,7 @@ export function initFromSnapshot(
 	setMilestones(snapshot.milestones)
 	setStrategies(snapshot.strategies)
 	setGlossary(snapshot.glossary)
+	setDecisions([])
 	setValidationWarnings(warnings)
 	setConnectionStatus('connected')
 }
@@ -599,6 +636,57 @@ export function upsertGlossaryTerm(term: Snapshot['glossary'][number]): void {
 export function removeGlossaryTerm(id: string): void {
 	setGlossary((prev) => prev.filter((g) => g.id !== id))
 	persistCurrentState()
+}
+
+function sortDecisionsById(items: Decision[]): Decision[] {
+	return [...items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+export function upsertDecision(decision: Decision): void {
+	setDecisions((prev) => {
+		const idx = prev.findIndex((d) => d.id === decision.id)
+		if (idx >= 0) {
+			const updated = [...prev]
+			updated[idx] = decision
+			return sortDecisionsById(updated)
+		}
+		return sortDecisionsById([...prev, decision])
+	})
+}
+
+export function removeDecision(id: string): void {
+	setDecisions((prev) => prev.filter((d) => d.id !== id))
+	if (peekActiveDecisionId() === id) {
+		setActiveDecisionId(null)
+	}
+}
+
+export function decisionsLinkedTo(
+	type: DecisionEntityType,
+	id: string,
+): Decision[] {
+	const all = decisions()
+	if (type === 'task') {
+		return all.filter((d) => d.tasks?.includes(id) ?? false)
+	}
+	if (type === 'milestone') {
+		return all.filter((d) => d.milestones?.includes(id) ?? false)
+	}
+	if (type === 'strategy') {
+		return all.filter((d) => d.strategies?.includes(id) ?? false)
+	}
+	if (type === 'glossary') {
+		return all.filter((d) => d.glossary?.includes(id) ?? false)
+	}
+	const self = all.find((d) => d.id === id)
+	return all.filter(
+		(d) =>
+			d.id !== id
+			&& ((d.decisions?.includes(id) ?? false)
+				|| (d.linked_by_decisions?.includes(id) ?? false)
+				|| (self?.decisions?.includes(d.id) ?? false)
+				|| (self?.linked_by_decisions?.includes(d.id) ?? false)),
+	)
 }
 
 export function setSearchQuery(q: string): void {
@@ -716,11 +804,70 @@ export async function fetchLiveMilestones(): Promise<void> {
 	}
 }
 
+export async function fetchLiveDecisions(): Promise<void> {
+	try {
+		const decRes = await getTransport().request('GET', '/api/decisions')
+		if (decRes.ok) {
+			const parsed = v.safeParse(v.array(DecisionSchema), decRes.data)
+			if (parsed.success) {
+				setDecisions(sortDecisionsById(parsed.output))
+			}
+		}
+	} catch (err) {
+		console.warn('Failed to fetch live decisions:', err)
+	}
+}
+
+export async function answerDecision(
+	id: string,
+	input: {
+		selected_options?: string[]
+		answer?: string
+		answered_by?: string
+	},
+): Promise<Decision> {
+	const res = await getTransport().request<Decision & { error?: string }>(
+		'POST',
+		`/api/decisions/${encodeURIComponent(id)}/answer`,
+		input,
+	)
+	if (!res.ok) {
+		throw new Error(res.data?.error || `HTTP ${res.status}`)
+	}
+	const parsed = v.safeParse(DecisionSchema, res.data)
+	if (!parsed.success) {
+		throw new Error('Invalid decision response from server')
+	}
+	upsertDecision(parsed.output)
+	return parsed.output
+}
+
+export async function updateDecisionStatus(
+	id: string,
+	input: { status: DecisionStatus; note?: string },
+): Promise<Decision> {
+	const res = await getTransport().request<Decision & { error?: string }>(
+		'PUT',
+		`/api/decisions/${encodeURIComponent(id)}/status`,
+		input,
+	)
+	if (!res.ok) {
+		throw new Error(res.data?.error || `HTTP ${res.status}`)
+	}
+	const parsed = v.safeParse(DecisionSchema, res.data)
+	if (!parsed.success) {
+		throw new Error('Invalid decision response from server')
+	}
+	upsertDecision(parsed.output)
+	return parsed.output
+}
+
 export async function fetchLiveEntities(): Promise<void> {
 	try {
 		const transport = getTransport()
-		const [, stratRes, glossRes] = await Promise.all([
+		const [, , stratRes, glossRes] = await Promise.all([
 			fetchLiveMilestones(),
+			fetchLiveDecisions(),
 			transport.request('GET', '/api/strategies'),
 			transport.request('GET', '/api/glossary'),
 		])
