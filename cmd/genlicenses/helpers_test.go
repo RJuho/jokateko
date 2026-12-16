@@ -211,3 +211,89 @@ func TestHarvestNpmLicenses(t *testing.T) {
 		t.Error("expected error when package.json is missing")
 	}
 }
+
+func TestHarvestNpmLicensesWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"package.json": `{"name": "jokateko-web"}`,
+		"packages/ui/package.json": `{
+			"name": "@jokateko/ui",
+			"dependencies": {
+				"solid-js": "2.0.5",
+				"hoisted-pkg": "^1.0.0",
+				"@jokateko/transport": "workspace:*",
+				"local-internal": "workspace:^0.1.0"
+			}
+		}`,
+		"apps/embedded/package.json": `{
+			"name": "@jokateko/embedded",
+			"dependencies": {
+				"@jokateko/ui": "workspace:*",
+				"solid-js": "2.0.5",
+				"mermaid": "^12.0.0"
+			}
+		}`,
+		"apps/pwa/package.json": `{
+			"name": "@jokateko/pwa",
+			"dependencies": {
+				"pwa-only": "^1.0.0"
+			}
+		}`,
+		// Package-local solid-js takes precedence over root node_modules/solid-js.
+		"packages/ui/node_modules/solid-js/package.json": `{"version": "2.0.5", "license": "MIT", "repository": "solidjs/solid"}`,
+		"packages/ui/node_modules/solid-js/LICENSE":      "MIT License (local)",
+		"node_modules/solid-js/package.json":             `{"version": "1.0.0", "license": "MIT"}`,
+		"node_modules/solid-js/LICENSE":                  "MIT License (root)",
+		// Hoisted package falls back to root web/node_modules.
+		"node_modules/hoisted-pkg/package.json": `{"version": "1.2.3", "license": "ISC"}`,
+		"node_modules/hoisted-pkg/LICENSE":      "ISC License",
+		// Embedded app local dependency.
+		"apps/embedded/node_modules/mermaid/package.json": `{"version": "12.0.0", "license": "MIT"}`,
+		// Workspace/internal/pwa packages should never be harvested even if present.
+		"packages/ui/node_modules/@jokateko/transport/package.json": `{"version": "0.0.0", "license": "MIT"}`,
+		"packages/ui/node_modules/local-internal/package.json":      `{"version": "0.1.0", "license": "MIT"}`,
+		"apps/pwa/node_modules/pwa-only/package.json":               `{"version": "1.0.0", "license": "MIT"}`,
+	})
+
+	got, err := harvestNpmLicenses(dir)
+	if err != nil {
+		t.Fatalf("harvestNpmLicenses: %v", err)
+	}
+
+	wantOrder := []string{"hoisted-pkg", "mermaid", "solid-js"}
+	if len(got) != len(wantOrder) {
+		t.Fatalf("got %d packages %+v, want %d", len(got), got, len(wantOrder))
+	}
+	for i, name := range wantOrder {
+		if got[i].Name != name {
+			t.Errorf("got[%d].Name = %q, want %q", i, got[i].Name, name)
+		}
+	}
+
+	// Verify package-local resolution took precedence for solid-js.
+	solid := got[2]
+	if solid.Version != "2.0.5" || solid.Text != "MIT License (local)" || solid.URL != "https://github.com/solidjs/solid" {
+		t.Errorf("solid-js = %+v, want version 2.0.5 with local license text", solid)
+	}
+	// Verify root node_modules fallback worked for hoisted-pkg.
+	hoisted := got[0]
+	if hoisted.Version != "1.2.3" || hoisted.License != "ISC" || hoisted.Text != "ISC License" {
+		t.Errorf("hoisted-pkg = %+v, want version 1.2.3 ISC from root node_modules", hoisted)
+	}
+	// Verify embedded app local node_modules worked for mermaid.
+	mermaid := got[1]
+	if mermaid.Version != "12.0.0" || mermaid.License != "MIT" {
+		t.Errorf("mermaid = %+v, want version 12.0.0 MIT", mermaid)
+	}
+
+	t.Run("invalid workspace package.json returns error", func(t *testing.T) {
+		badDir := t.TempDir()
+		writeFiles(t, badDir, map[string]string{
+			"package.json":             `{"name": "root"}`,
+			"packages/ui/package.json": `{invalid`,
+		})
+		if _, err := harvestNpmLicenses(badDir); err == nil {
+			t.Error("expected error for invalid workspace package.json")
+		}
+	})
+}

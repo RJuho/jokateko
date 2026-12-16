@@ -59,7 +59,12 @@ all: test build
 # Build
 # ----------------------------------------------------------------------------
 
-# Bundle the Web UI into web/dist/ using Node and esbuild
+# Start the embedded Web UI dev server (proxies /api to running jokateko serve)
+[group('build')]
+ui-dev: deps
+    cd web && pnpm run dev
+
+# Bundle the embedded Web UI into web/apps/embedded/dist/ using Node and esbuild
 [group('build')]
 ui-build: deps
     cd web && pnpm run build
@@ -89,10 +94,10 @@ cross-compile: ui-build licenses
     done
     cd {{ bin_dir }} && sha256sum {{ binary }}-* > checksums.txt
 
-# Generate type-safe queries using sqlc, TypeScript models, and open-source licenses
+# Generate type-safe queries using sqlc, TypeScript models, and open-source licenses (auto-installs sqlc if missing)
 [group('build')]
-generate:
-    sqlc generate -f internal/store/sqlc.yaml
+generate: ensure-sqlc
+    PATH="$(go env GOPATH)/bin:$PATH" sqlc generate -f internal/store/sqlc.yaml
     go run ./cmd/gentypes
     go run ./cmd/genlicenses
 
@@ -105,7 +110,7 @@ clean:
 [group('build')]
 clean-cache:
     go clean -cache -testcache -fuzzcache
-    rm -rf test-results playwright-report web/test-results web/playwright-report lighthouse-report screenshots
+    rm -rf test-results playwright-report web/test-results web/playwright-report screenshots
 
 # ----------------------------------------------------------------------------
 # Test
@@ -116,10 +121,38 @@ clean-cache:
 typecheck: deps
     cd web && pnpm run typecheck
 
+# Run Web UI unit tests (Solid 2.0 node:test)
+[group('test')]
+ui-test: deps
+    cd web && pnpm test
+
+# Lint and format-check the Web UI with Biome
+[group('test')]
+ui-check: deps
+    cd web && pnpm run check
+
+# Auto-fix Web UI lint and format issues with Biome
+[group('test')]
+ui-check-fix: deps
+    cd web && pnpm run check:fix
+
+# Run all Web UI gates (typecheck, unit tests, Biome check, embedded bundle)
+[group('test')]
+ui-gate: typecheck ui-test ui-check ui-build
+
+# Run Go tests for specific packages without rebuilding Web UI (safe during parallel Go/Web work for packages not importing web)
+[group('test')]
+go-test +pkgs:
+    CGO_ENABLED=0 go test -v {{ pkgs }}
+
 # Type-check the Web UI, then run all Go tests with CGO disabled
 [group('test')]
 test: typecheck ui-build licenses
     CGO_ENABLED=0 go test -v ./...
+
+# Run full repository checks (lint, Web UI gate, and all Go tests)
+[group('test')]
+check: lint ui-gate test
 
 # Run cmd/ and internal/ Go tests with a coverage profile (coverage.out) and print the total statement coverage
 [group('test')]
@@ -137,11 +170,6 @@ lint: agents-check mcp-check test-hooks
 [group('test')]
 e2e-test: root-link build playwright-browser
     {{ playwright }} test
-
-# Run Lighthouse audits of every Web UI view over Playwright Chromium (CDP); reports go to lighthouse-report/
-[group('test')]
-lighthouse-test: root-link build playwright-browser
-    {{ playwright }} test --config playwright.lighthouse.config.ts
 
 # Capture README screenshots of a demo workspace and render the cover; output goes to screenshots/
 [group('test')]
@@ -326,6 +354,18 @@ docker-build:
 # ----------------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------------
+
+# Ensure sqlc is installed (auto-installs into GOPATH/bin when missing)
+[private]
+ensure-sqlc:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    gopath_bin="$(go env GOPATH)/bin"
+    export PATH="${gopath_bin}:${PATH}"
+    if ! command -v sqlc >/dev/null 2>&1; then
+        echo "sqlc not found; installing github.com/sqlc-dev/sqlc/cmd/sqlc@latest..."
+        go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+    fi
 
 # Install Web UI dependencies from the lockfile
 [private]

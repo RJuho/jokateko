@@ -32,6 +32,7 @@ type Server struct {
 	httpServer *http.Server
 	listener   net.Listener
 	handler    http.Handler
+	apiHandler http.Handler
 	mcpHandler http.Handler
 }
 
@@ -55,12 +56,7 @@ func New(svc *service.Service, sse *SSEHub) *Server {
 	}
 
 	mux := http.NewServeMux()
-
-	// Health & System
-	mux.HandleFunc("GET /api/health", s.handleHealth)
-	mux.HandleFunc("GET /api/version", s.handleVersion)
-	mux.HandleFunc("GET /api/about", s.handleAbout)
-	mux.HandleFunc("GET /api/licenses", s.handleLicenses)
+	s.registerAPIRoutes(mux)
 
 	// Model Context Protocol (MCP) Endpoint
 	mcpHandlerFunc := func(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +72,34 @@ func New(svc *service.Service, sse *SSEHub) *Server {
 
 	// Server-Sent Events
 	mux.HandleFunc("GET /api/events", s.sseHub.ServeHTTP)
+
+	// Static assets: lazily loaded Mermaid runtime and robots.txt
+	if mermaid, err := web.GetMermaidRuntime(); err == nil {
+		mux.HandleFunc("GET "+mermaid.AssetPath(), s.handleMermaidJS)
+	} else {
+		log.Printf("[WARN] Mermaid runtime unavailable, diagrams will not render: %v", err)
+	}
+	mux.HandleFunc("GET /robots.txt", s.handleRobots)
+
+	// Embedded Web UI Handler
+	mux.HandleFunc("GET /", s.handleStaticUI)
+
+	s.handler = s.wrapMiddleware(mux)
+
+	apiMux := http.NewServeMux()
+	s.registerAPIRoutes(apiMux)
+	s.apiHandler = s.wrapAPIMiddleware(apiMux)
+
+	return s
+}
+
+// registerAPIRoutes attaches all transport-neutral JSON REST API endpoints to mux.
+func (s *Server) registerAPIRoutes(mux *http.ServeMux) {
+	// Health & System
+	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/version", s.handleVersion)
+	mux.HandleFunc("GET /api/about", s.handleAbout)
+	mux.HandleFunc("GET /api/licenses", s.handleLicenses)
 
 	// Board & Tasks
 	mux.HandleFunc("GET /api/board", s.handleGetBoard)
@@ -110,21 +134,6 @@ func New(svc *service.Service, sse *SSEHub) *Server {
 	// Tags & Search
 	mux.HandleFunc("GET /api/tags", s.handleGetTags)
 	mux.HandleFunc("GET /api/search", s.handleSearch)
-
-	// Static assets: lazily loaded Mermaid runtime and robots.txt
-	if mermaid, err := web.GetMermaidRuntime(); err == nil {
-		mux.HandleFunc("GET "+mermaid.AssetPath(), s.handleMermaidJS)
-	} else {
-		log.Printf("[WARN] Mermaid runtime unavailable, diagrams will not render: %v", err)
-	}
-	mux.HandleFunc("GET /robots.txt", s.handleRobots)
-
-	// Embedded Web UI Handler
-	mux.HandleFunc("GET /", s.handleStaticUI)
-
-	s.handler = s.wrapMiddleware(mux)
-
-	return s
 }
 
 // maxRequestBody caps JSON request bodies accepted by the REST API.
@@ -198,17 +207,51 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 		// types blocks HTML-form and text/plain "simple request" CSRF vectors.
 		if (r.Method == http.MethodPost || r.Method == http.MethodPut) &&
 			strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api/mcp" {
-			if ct := r.Header.Get("Content-Type"); ct != "" {
-				if mt, _, err := mime.ParseMediaType(ct); err != nil || mt != "application/json" {
-					writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
-					return
-				}
+			if !enforceJSONBody(w, r) {
+				return
 			}
-			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
 		}
 
 		protected.ServeHTTP(w, r)
 	})
+}
+
+// wrapAPIMiddleware wraps transport-neutral JSON REST routes with panic
+// recovery, JSON Content-Type validation, and request body size limits.
+// It intentionally omits browser-only protections (loopback Host checks,
+// CORS, and CrossOriginProtection) because authenticated P2P transports
+// enforce peer identity instead.
+func (s *Server) wrapAPIMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("[PANIC] %s %s: %v", r.Method, r.URL.Path, rec)
+				writeError(w, http.StatusInternalServerError, "internal server error")
+			}
+		}()
+
+		if r.Method == http.MethodPost || r.Method == http.MethodPut {
+			if !enforceJSONBody(w, r) {
+				return
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// enforceJSONBody rejects non-JSON Content-Type headers and caps the request
+// body to maxRequestBody bytes. It returns false when an error response was
+// already written.
+func enforceJSONBody(w http.ResponseWriter, r *http.Request) bool {
+	if ct := r.Header.Get("Content-Type"); ct != "" {
+		if mt, _, err := mime.ParseMediaType(ct); err != nil || mt != "application/json" {
+			writeError(w, http.StatusUnsupportedMediaType, "Content-Type must be application/json")
+			return false
+		}
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
+	return true
 }
 
 // isAllowedHost implements DNS rebinding protection. Requests that arrived on a
@@ -381,6 +424,12 @@ func (s *Server) Port() int {
 // Handler returns the HTTP request handler (useful for testing).
 func (s *Server) Handler() http.Handler {
 	return s.handler
+}
+
+// APIHandler returns the transport-neutral JSON REST API handler without
+// HTTP-specific host, CORS, or browser cross-origin middleware.
+func (s *Server) APIHandler() http.Handler {
+	return s.apiHandler
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {

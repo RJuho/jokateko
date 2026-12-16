@@ -7,7 +7,7 @@ summary = 'The HTTP surface of `jokateko serve`: REST endpoints and their payloa
 
 # REST API and SSE
 
-Served by `internal/server` on `[server] host:port` (default `127.0.0.1:8080`) with the standard `net/http` mux. The REST API exists for the bundled Web UI. It is **not a stable public API**, and agents use MCP. All bodies are `application/json; charset=utf-8`. Mutations call `internal/service`, the same code as MCP, so REST and MCP writes enforce the same guards (references, priorities, tag vocabulary, archived milestones).
+Served by `internal/server` on `[server] host:port` (default `127.0.0.1:8080`) with the standard `net/http` mux. The REST API exists for the bundled Web UI (and is also exposed via `(*Server).APIHandler()` for transport-neutral dispatch). It is **not a stable public API**, and agents use MCP. All bodies are `application/json; charset=utf-8`. Mutations call `internal/service`, the same code as MCP, so REST and MCP writes enforce the same guards (references, priorities, tag vocabulary, archived milestones).
 
 ## Conventions
 
@@ -15,7 +15,7 @@ Served by `internal/server` on `[server] host:port` (default `127.0.0.1:8080`) w
 - Error codes: `milestone_archived` (`409`) — the task would be attached to a closed or fully completed milestone. Resend with `"reopen_milestone": true` after the user confirms; the Web UI asks with `confirm()`.
 - Create → `201` with the entity. Update → `200` with the entity. Delete → `200` `{"status":"deleted","id":"…"}`.
 - Bodies are capped at 1 MiB.
-- `body_html` in every entity is rendered by `internal/parser` in goldmark safe mode: raw HTML becomes escaped text (pure HTML comments are dropped) and dangerous link URLs are emptied, so the UI may insert it with `dangerouslySetInnerHTML`. Never re-enable `html.WithUnsafe()`.
+- `body_html` in every entity is rendered by `internal/parser` in goldmark safe mode: raw HTML becomes escaped text (pure HTML comments are dropped) and dangerous link URLs are emptied, so the UI may insert it via `ui/MarkdownContent.tsx`. Never re-enable `html.WithUnsafe()`.
 
 ## Endpoints
 
@@ -39,7 +39,7 @@ Served by `internal/server` on `[server] host:port` (default `127.0.0.1:8080`) w
 | `GET/POST/DELETE /api/mcp` | MCP Streamable HTTP (see *MCP server and stdio proxy*). `404` when `[mcp] enabled = false` |
 | `GET /api/events` | SSE, see below |
 | `GET /assets/mermaid-<version>.min.js` | Embedded Mermaid runtime, immutable caching |
-| `GET /robots.txt` | `User-agent: *` / `Allow: /` (kept for the Lighthouse SEO audit; the server is loopback-only anyway) |
+| `GET /robots.txt` | `User-agent: *` / `Allow: /` (the server is loopback-only anyway) |
 | `GET /` | The embedded UI (gzip when accepted) |
 
 There is no REST update for milestones, strategies or glossary terms. Those updates exist only as MCP tools.
@@ -68,4 +68,4 @@ Headers: `text/event-stream`, `no-cache`, `keep-alive`, `X-Accel-Buffering: no`.
 | `milestone.*` · `strategy.*` · `glossary.*` | Full entity | Same as for tasks |
 | `<type>.deleted` | `{"id": "…"}` | Deleted by the service or on disk |
 
-Events are **best-effort**. The hub drops an event when its broadcast buffer or a client's 16-event buffer is full, so clients must tolerate gaps. There is no full-resync event: the client reloads the board and entities when the stream reconnects, and a page reload always recovers. The event names are also listed in `SSEEventType` in `web/src/types/generated.ts` (from `cmd/gentypes`).
+Events are **best-effort**. The hub drops an event when its broadcast buffer or a client's 16-event buffer is full, so clients must tolerate gaps. There is no full-resync event: the client reloads the board and entities when the stream reconnects, and a page reload always recovers. Non-HTTP transports can subscribe to the same stream in-process via `(*SSEHub).Subscribe()`. The event names are also listed in `SSEEventType` in `web/packages/ui/src/types/generated.ts` (from `cmd/gentypes`).

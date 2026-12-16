@@ -1,15 +1,13 @@
 # Keep the Docker build context small: dependencies and build outputs are
 # recreated inside the builder stage. .git is kept for `git describe` (VERSION).
-node_modules
-web/node_modules
+**/node_modules
 .pnpm-store
-web/dist
+web/apps/*/dist
 bin
 dist-kanban
 .gopath
 playwright-report
 test-results
-lighthouse-report
 screenshots
 coverage.out
 web/playwright-report

@@ -18,7 +18,7 @@ The main agent gives you the Jokateko task id and the question. Read the task (`
 
 # You own
 - The MCP tool design in `internal/mcp`: tool names, input and output schemas, error messages, and what the tools may change. A tool must be safe for an agent: clear names, strict input validation, atomic writes, no hidden side effects.
-- The REST API and the SSE events (`internal/server`) as one contract with the Web UI (Valibot schemas in `web/src/schemas`, generated types in `web/src/types/generated.ts`).
+- The REST API and the SSE events (`internal/server`) as one contract with the Web UI (Valibot schemas in `web/packages/ui/src/schemas`, generated types in `web/packages/ui/src/types/generated.ts`, transport contract in `web/packages/ui/src/transport/`).
 - The file formats in `.jokateko/` and the config schema (`config.toml`).
 - The strategies and glossary terms. Propose changes; write them only through the Jokateko MCP tools when the main agent asks.
 

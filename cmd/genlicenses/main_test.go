@@ -45,6 +45,8 @@ func TestIsExcludedNpmPackage(t *testing.T) {
 		{"@types/d3", true},
 		{"@types/geojson", true},
 		{"@types/node", true},
+		{"@jokateko/ui", true},
+		{"@jokateko/transport", true},
 		{"solid-js", false},
 		{"@solidjs/web", false},
 		{"valibot", false},
@@ -98,5 +100,55 @@ func TestMainNpmPackages(t *testing.T) {
 	want := []string{"@lucide/solid", "mermaid", "solid-js"}
 	if !slices.Equal(got, want) {
 		t.Errorf("mainNpmPackages = %v, want %v (dependencies only, sorted)", got, want)
+	}
+}
+
+func TestMainNpmPackagesWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"package.json": `{
+			"name": "jokateko-web",
+			"dependencies": { "root-pkg": "^1.0.0" },
+			"devDependencies": { "esbuild": "^0.27.0" }
+		}`,
+		"packages/ui/package.json": `{
+			"name": "@jokateko/ui",
+			"dependencies": {
+				"solid-js": "2.0.5",
+				"@lucide/solid": "^1",
+				"@jokateko/transport": "workspace:*",
+				"internal-helper": "workspace:^1.0.0",
+				"@types/node": "^22.0.0"
+			}
+		}`,
+		"packages/transport/package.json": `{
+			"name": "@jokateko/transport",
+			"dependencies": {
+				"valibot": "^1.0.0",
+				"solid-js": "2.0.5"
+			}
+		}`,
+		"apps/embedded/package.json": `{
+			"name": "@jokateko/embedded",
+			"dependencies": {
+				"@jokateko/ui": "workspace:*",
+				"mermaid": "^12"
+			}
+		}`,
+		"apps/pwa/package.json": `{
+			"name": "@jokateko/pwa",
+			"dependencies": {
+				"pwa-only-dep": "^1.0.0"
+			}
+		}`,
+	})
+
+	got, err := mainNpmPackages(dir)
+	if err != nil {
+		t.Fatalf("mainNpmPackages: %v", err)
+	}
+	want := []string{"@lucide/solid", "mermaid", "root-pkg", "solid-js", "valibot"}
+	if !slices.Equal(got, want) {
+		t.Errorf("mainNpmPackages = %v, want %v", got, want)
 	}
 }

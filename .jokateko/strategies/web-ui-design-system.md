@@ -1,13 +1,13 @@
 +++
 title = 'Web UI design system'
 tier = 3
-tags = ['frontend', 'css', 'ui']
+tags = ['css', 'frontend', 'ui']
 summary = "Design intent, visual invariants, and non-obvious CSS guardrails for Jokateko's Swiss Brutalist Grid and soft-fluted Liquid Glass Web UI."
 +++
 
 # Web UI design system
 
-Design intent, visual invariants, and non-obvious CSS guardrails for the Jokateko Web UI. Exact sizes, timings, and tokens live in `web/src/styles/`; this strategy captures the **why** and the constraints that stylesheets alone do not state. Pair with *Web UI architecture* (tier 2).
+Design intent, visual invariants, and non-obvious CSS guardrails for the Jokateko Web UI. Exact sizes, timings, and tokens live in `web/packages/ui/src/styles/`; this strategy captures the **why** and the constraints that stylesheets alone do not state. Pair with *Web UI architecture* (tier 2).
 
 ## Design language
 
@@ -24,7 +24,7 @@ Design intent, visual invariants, and non-obvious CSS guardrails for the Jokatek
 - **Calm, monochromatic Liquid Glass motion:**
   - Hover is a compact localized spotlight tracking the pointer (or search caret, never a full-width fill bar) that crosses grid hairlines smoothly and interpolates color between adjacent controls. Horizontal scrolling must re-hit-test so hover glows never stick.
   - Active states bloom forward from depth on activation, recede on deactivation, and drift slowly in a single saturated base hue — no multi-hue rainbows, no grey wash-out, and no top/bottom inset rim highlights.
-- **Themes and contrast separation:** Support the 4-state theme cycle (`system` default following OS preference → `winter` light → `sunset` dark grey → `black` OLED). Keep text tokens WCAG AA compliant (`100/100` Lighthouse Accessibility across all routes): never mute text with container-wide `opacity`, and separate graphical accent tokens (such as `--status-blocked` for bright orange blocked bars in light theme) from darker text warning tokens (`--status-warning`).
+- **Themes and contrast separation:** Support the 4-state theme cycle (`system` default following OS preference → `winter` light → `sunset` dark grey → `black` OLED). Keep text tokens WCAG 2.0/2.1 AA compliant (verified with zero violations via `@axe-core/playwright` in `just e2e-test`): never mute text with container-wide `opacity`, and separate graphical accent tokens (such as `--status-blocked` for bright orange blocked bars in light theme) from darker text warning tokens (`--status-warning`).
 - **Modal geometry:** Desktop modals hug their content height (animating smoothly on open, close, and maximize/restore). Mobile modals open full-screen with no outer gap, hide the maximize control, and move long task IDs to their own row.
 
 ## Technical guardrails

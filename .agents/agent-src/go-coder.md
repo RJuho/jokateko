@@ -29,8 +29,8 @@ The main agent gives you: the Jokateko task id (read it with `get_task`), the pl
 - Change `.jokateko/` only through the Jokateko MCP tools.
 - Do not change git state (commit, push, stash, reset, checkout, branch, tag). A hook blocks it.
 
-# Gates (all must pass before you report)
-- `just lint test`
+# Gates (check `just --list`; all must pass before you report)
+- `just lint test` (if running in parallel with `web-coder`, test only non-`web`-importing packages via `just go-test <pkg>` and tell the main agent to run `just lint test` after `just ui-build`)
 - `just build` and `./bin/jokateko parse`
 
 # Report

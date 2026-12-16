@@ -34,6 +34,7 @@ The main session is the orchestrator. Claude Code and Antigravity use the same s
     | `security-reviewer` | Supply chain (dependencies, skills, plugins, MCP config), build and release, runtime surface. |
 
 *   One writing agent at a time for each part (Go, Web UI, Go tests, e2e tests, shared root files). Two writers in parallel only in different parts or with `isolation: worktree`. Do not edit a part while a writer works on it.
+*   **Parallel Go + Web limit:** `web/embed.go` embeds `web/apps/embedded/dist/` unconditionally. While `web-coder` is editing `web/`, `go-coder` and `go-tester` must not run `just test`, `just build`, or tests for packages that import `web` (`internal/server`, `internal/csp`, `internal/exporter`, `web`). Run targeted non-`web` Go package tests via `just go-test <pkg>`, and run full `just test` / `just build` after `web-coder` finishes and `just ui-build` succeeds.
 *   Give each subagent: the Jokateko task id, the plan (task body or `architect` note), the user decisions that apply (subagents do not see this conversation or the memory) and the files that must not change.
 *   Send blocker and major findings back to the same coder. There is no fixed number of rounds: you decide when to change the plan or ask the user.
 *   Before the task goes to `in_review`: read the diff, run the gates of the changed parts, and update the task.
@@ -47,14 +48,14 @@ When you find an anomaly or a thing that can be better in the way agents work on
 *   Do not fix it on your own when it is outside the task. The main agent collects the points from the subagents and tells the user at the end of the task. A point that the user accepts becomes a Jokateko task.
 
 ## Gates
-Use the `just` recipes for repeated tasks (`just --list`). If a long command repeats and has no recipe, add one.
+Prefer `just` for all build, test, lint, generate, and setup tasks. Always run `just` (or `just --list`) first to see the available recipes instead of running raw `go` or `pnpm` commands. If a repeated command has no recipe, add one to `justfile`.
 
 | Part | Paths | Gate |
 |---|---|---|
 | Go | `cmd/**`, `internal/**`, `tests/chaos/**` | `just lint test` |
-| Web UI | `web/**` | `just typecheck`, `cd web && pnpm test`, `cd web && pnpm run check` |
-| E2E | `tests/e2e/**`, `playwright*.config.ts` | `just e2e-test` |
-| Agents and config | `.agents/**`, `.claude/**`, `skills-lock.json`, `justfile` | `just agents-check mcp-check test-hooks` (all in `just lint`) |
+| Web UI | `web/**` | `just ui-gate` |
+| E2E & Accessibility | `tests/e2e/**`, `playwright*.config.ts` | `just e2e-test` |
+| Agents and config | `.agents/**`, `.claude/**`, `skills-lock.json`, `justfile` | `just lint` |
 
 ## 1. Project Overview
 This project is a local, Markdown-driven Kanban and task management tool designed for both human developers and AI agents. It operates on a "Tasks-as-Code" and "Spec-First" methodology, where the repository files are the absolute source of truth. The architecture relies on a local backend that handles safe file writing and provides structured Model Context Protocol (MCP) interfaces to AI agents.
@@ -66,12 +67,12 @@ Agents MUST NOT introduce any new libraries, frameworks, or dependencies without
 *   **Database & File Watching:** `modernc.org/sqlite` (no CGO) + `sqlc`, and `fsnotify` for unidirectional file tracking.
 *   **Markdown Parsing:** `yuin/goldmark`.
 *   **AI / MCP Integration:** Official Model Context Protocol Go SDK (`modelcontextprotocol/go-sdk`).
-*   **Frontend (JS):** Solid.js 2.0 (`solid-js`, `@solidjs/web`), `@lucide/solid` icons, and Valibot schema validation (`valibot`), compiled with `@solidjs/compiler` and bundled into a single self-contained HTML file using Node v26, pnpm, and `esbuild`. Styling uses native cascade-layered CSS (`web/src/styles/`).
+*   **Frontend (JS):** Solid.js 2.0 (`solid-js`, `@solidjs/web`), `@lucide/solid` icons, and Valibot schema validation (`valibot`), organized as a pnpm workspace (`web/packages/ui`, `web/apps/embedded`, `web/apps/pwa`). The embedded daemon UI is compiled with `@solidjs/compiler` and bundled into a single self-contained HTML file using Node v26, pnpm, and `esbuild`. Styling uses native cascade-layered CSS (`web/packages/ui/src/styles/`).
 *   **Communication:** Server-Sent Events (SSE) for Go-to-browser updates, and native `fetch()` in the browser.
 
 ## 3. Build Process and Platform Support
 The software is distributed as an auditable, zero-dependency single executable across macOS, Linux, and Windows. 
-1.  **Web UI (Node + pnpm):** The frontend (HTML + inlined CSS + inlined JS) is compiled with `@solidjs/compiler` and bundled into a single self-contained `web/dist/index.html` file using Node and `esbuild`.
+1.  **Web UI (Node + pnpm):** The embedded frontend (HTML + inlined CSS + inlined JS) is compiled with `@solidjs/compiler` and bundled into a single self-contained `web/apps/embedded/dist/index.html` file using Node and `esbuild`.
 2.  **Go Binary:** The Go compiler utilizes the `//go:embed` feature to bake the compiled web UI directly into the final backend executable.
 
 ## 4. Testing and Deterministic Validation

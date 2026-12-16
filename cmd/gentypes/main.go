@@ -1,5 +1,5 @@
 // Package main provides a lightweight pure Go AST parser that reads domain models
-// from internal/model and emits type-safe TypeScript interfaces to web/src/types/generated.ts.
+// from internal/model and emits type-safe TypeScript interfaces to web/packages/ui/src/types/generated.ts.
 //
 // The generated interfaces mirror what encoding/json produces for each struct:
 //
@@ -39,7 +39,7 @@ import (
 
 func main() {
 	modelDir := flag.String("models", "internal/model", "Directory containing Go model source files")
-	outFile := flag.String("out", "web/src/types/generated.ts", "Output TypeScript file path")
+	outFile := flag.String("out", "web/packages/ui/src/types/generated.ts", "Output TypeScript file path")
 	flag.Parse()
 
 	out, err := generate(*modelDir, os.Stderr)

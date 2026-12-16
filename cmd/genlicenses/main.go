@@ -5,8 +5,10 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -38,7 +40,7 @@ type LicenseReport struct {
 
 func main() {
 	outGo := flag.String("out-go", "internal/version/licenses.json", "Output JSON path for Go embedding")
-	outWeb := flag.String("out-web", "web/src/data/licenses.json", "Output JSON path for Web UI")
+	outWeb := flag.String("out-web", "web/packages/ui/src/data/licenses.json", "Output JSON path for Web UI")
 	licenseFile := flag.String("license", "LICENSE", "Path to project root LICENSE file")
 	webDir := flag.String("web-dir", "web", "Directory containing web frontend package.json and node_modules")
 	flag.Parse()
@@ -223,57 +225,118 @@ type npmPackageJSON struct {
 	Dependencies map[string]string `json:"dependencies"`
 }
 
-// isExcludedNpmPackage reports packages whose code does not ship in the bundle,
-// such as type declarations (@types/*). Build and test tools stay in
-// devDependencies, which mainNpmPackages ignores, while runtime dependencies
-// are listed because their code ships in the bundle and needs attribution.
+// isExcludedNpmPackage reports packages whose code does not ship as third-party
+// dependencies, such as type declarations (@types/*) and internal workspace
+// packages (@jokateko/*). Build and test tools stay in devDependencies, which
+// workspaceNpmDependencies ignores, while runtime dependencies are listed
+// because their code ships in the bundle and needs attribution.
 func isExcludedNpmPackage(name string) bool {
-	return strings.HasPrefix(name, "@types/")
+	return strings.HasPrefix(name, "@types/") || strings.HasPrefix(name, "@jokateko/")
 }
 
-// mainNpmPackages returns the runtime dependencies declared in web/package.json.
+// workspaceNpmDependencies reads runtime dependencies from the web workspace
+// manifests that ship in the embedded Go binary: web/package.json,
+// web/packages/*/package.json, and web/apps/embedded/package.json.
+// It intentionally skips web/apps/pwa so the embedded binary's license report
+// only covers packages shipped in the Go binary.
+// The returned map associates each deduplicated package name with the
+// directories of the manifests that declared it.
+func workspaceNpmDependencies(webDir string) (map[string][]string, error) {
+	rootManifest := filepath.Join(webDir, "package.json")
+	manifests := []string{rootManifest}
+
+	pkgManifests, err := filepath.Glob(filepath.Join(webDir, "packages", "*", "package.json"))
+	if err != nil {
+		return nil, fmt.Errorf("glob workspace package manifests: %w", err)
+	}
+	slices.Sort(pkgManifests)
+	manifests = append(manifests, pkgManifests...)
+	manifests = append(manifests, filepath.Join(webDir, "apps", "embedded", "package.json"))
+
+	deps := make(map[string][]string)
+	for i, manifestPath := range manifests {
+		data, err := os.ReadFile(manifestPath)
+		if err != nil {
+			if i == 0 {
+				return nil, fmt.Errorf("read root package.json: %w", err)
+			}
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return nil, fmt.Errorf("read %s: %w", manifestPath, err)
+		}
+
+		var pkg npmPackageJSON
+		if err := json.Unmarshal(data, &pkg); err != nil {
+			if i == 0 {
+				return nil, fmt.Errorf("unmarshal root package.json: %w", err)
+			}
+			return nil, fmt.Errorf("unmarshal %s: %w", manifestPath, err)
+		}
+
+		declDir := filepath.Dir(manifestPath)
+		for dep, version := range pkg.Dependencies {
+			dep = strings.TrimSpace(dep)
+			version = strings.TrimSpace(version)
+			if dep == "" || strings.HasPrefix(version, "workspace:") || isExcludedNpmPackage(dep) {
+				continue
+			}
+			if !slices.Contains(deps[dep], declDir) {
+				deps[dep] = append(deps[dep], declDir)
+			}
+		}
+	}
+
+	return deps, nil
+}
+
+// mainNpmPackages returns the sorted runtime dependencies declared across the
+// embedded web workspace manifests under webDir.
 // Only these main packages are listed; their own (transitive) dependencies are not.
 // Mermaid is a main package, so it is listed regardless of the export --mermaidjs mode.
 func mainNpmPackages(webDir string) ([]string, error) {
-	rootData, err := os.ReadFile(filepath.Join(webDir, "package.json"))
+	deps, err := workspaceNpmDependencies(webDir)
 	if err != nil {
-		return nil, fmt.Errorf("read root package.json: %w", err)
+		return nil, err
+	}
+	return slices.Sorted(maps.Keys(deps)), nil
+}
+
+// resolveNpmPackage locates the installed package directory and package.json
+// bytes for dep, checking each declaring workspace package's node_modules
+// directory first and falling back to webDir/node_modules.
+func resolveNpmPackage(webDir string, declaringDirs []string, dep string) (string, []byte, bool) {
+	cleanWebDir := filepath.Clean(webDir)
+	relDep := filepath.FromSlash(dep)
+
+	for _, dir := range declaringDirs {
+		if filepath.Clean(dir) == cleanWebDir {
+			continue
+		}
+		pkgDir := filepath.Join(dir, "node_modules", relDep)
+		if data, err := os.ReadFile(filepath.Join(pkgDir, "package.json")); err == nil {
+			return pkgDir, data, true
+		}
 	}
 
-	var rootPkg npmPackageJSON
-	if err := json.Unmarshal(rootData, &rootPkg); err != nil {
-		return nil, fmt.Errorf("unmarshal root package.json: %w", err)
+	pkgDir := filepath.Join(cleanWebDir, "node_modules", relDep)
+	if data, err := os.ReadFile(filepath.Join(pkgDir, "package.json")); err == nil {
+		return pkgDir, data, true
 	}
-
-	pkgs := make([]string, 0, len(rootPkg.Dependencies))
-	for dep := range rootPkg.Dependencies {
-		pkgs = append(pkgs, dep)
-	}
-	slices.Sort(pkgs)
-	return pkgs, nil
+	return "", nil, false
 }
 
 func harvestNpmLicenses(webDir string) ([]PackageLicense, error) {
-	packageNames, err := mainNpmPackages(webDir)
+	deps, err := workspaceNpmDependencies(webDir)
 	if err != nil {
 		return nil, fmt.Errorf("resolve main packages: %w", err)
 	}
 
-	nodeModulesDir := filepath.Join(webDir, "node_modules")
-	seen := make(map[string]bool)
 	var pkgs []PackageLicense
 
-	for _, dep := range packageNames {
-		dep = strings.TrimSpace(dep)
-		if dep == "" || seen[dep] || isExcludedNpmPackage(dep) {
-			continue
-		}
-		seen[dep] = true
-
-		pkgDir := filepath.Join(nodeModulesDir, filepath.FromSlash(dep))
-		pkgJSONFile := filepath.Join(pkgDir, "package.json")
-		pkgData, err := os.ReadFile(pkgJSONFile)
-		if err != nil {
+	for _, dep := range slices.Sorted(maps.Keys(deps)) {
+		pkgDir, pkgData, ok := resolveNpmPackage(webDir, deps[dep], dep)
+		if !ok {
 			// Might be nested or bundled elsewhere
 			continue
 		}

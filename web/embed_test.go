@@ -51,4 +51,13 @@ func TestEmbeddedDist(t *testing.T) {
 	if !bytes.Contains(htmlData, []byte("/* JOKATEKO_PAYLOAD_PLACEHOLDER */")) {
 		t.Fatal("decompressed HTML does not contain JOKATEKO_PAYLOAD_PLACEHOLDER")
 	}
+
+	// Embedded daemon UI must never become a PWA (no Service Worker or Web App Manifest)
+	lowerHTML := bytes.ToLower(htmlData)
+	if bytes.Contains(lowerHTML, []byte("serviceworker")) {
+		t.Fatal("embedded daemon HTML must not reference serviceWorker")
+	}
+	if bytes.Contains(lowerHTML, []byte(`rel="manifest"`)) || bytes.Contains(lowerHTML, []byte(`rel='manifest'`)) {
+		t.Fatal("embedded daemon HTML must not link a Web App Manifest")
+	}
 }

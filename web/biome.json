@@ -9,13 +9,16 @@
 	"files": {
 		"ignoreUnknown": true,
 		"includes": [
-			"src/**/*",
-			"!src/types/generated.ts",
+			"packages/**/*",
+			"!packages/ui/src/types/generated.ts",
+			"!packages/**/node_modules/**/*",
+			"apps/**/*",
+			"!apps/**/dist/**/*",
+			"!apps/**/node_modules/**/*",
 			"scripts/**/*",
 			"biome.json",
-			"index.html",
 			"package.json",
-			"tsconfig.json"
+			"tsconfig.base.json"
 		]
 	},
 	"formatter": {

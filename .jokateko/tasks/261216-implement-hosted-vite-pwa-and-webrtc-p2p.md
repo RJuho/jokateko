@@ -1,0 +1,49 @@
++++
+title = 'Implement hosted Vite PWA and WebRTC P2P transport'
+status = 'backlog'
+priority = 'high'
+milestone = '261216-decisions-pwa'
+tags = ['api', 'backend', 'dependencies', 'feature', 'frontend', 'security']
+summary = 'Build standalone Vite PWA at jokateko.dev/ (GitHub Pages) with landing/connect screen and opt-in pure-Go WebRTC P2P transport (STUN/optional TURN).'
+dependencies = ['261216-implement-decisions-and-streaming-media']
+created_at = '2026-12-16T11:06:39Z'
+changed_at = '2026-12-16T11:16:14Z'
++++
+
+## Specification
+Implement the standalone hosted Vite PWA at `jokateko.dev/` (single domain on GitHub Pages) and pure-Go WebRTC P2P daemon transport on branch `pwa` (branched from `decisions-and-pwa` after `decisions` merges).
+
+Approved Phase 3 dependencies:
+- Go (`CGO_ENABLED=0`): `github.com/pion/webrtc/v4`
+- npm (`web/apps/pwa` only, never embedded in the Go binary): `vite`, `vite-plugin-pwa`
+
+Hard constraint: `jokateko serve` HTTP server is never a PWA (no Service Worker, no Web App Manifest).
+
+### 1. Go daemon WebRTC P2P engine (`internal/p2p`)
+- Opt-in `[p2p]` configuration (`enabled = false` by default), default STUN servers (`stun:stun.l.google.com:19302`, `stun:stun.cloudflare.com:3478`), optional `[[p2p.turn_servers]]` reading secrets from environment variables (`credential_env`), and configurable signaling URL.
+- Device pairing and cryptographic peer trust (`jokateko pair`, `jokateko peers list`, `jokateko peers revoke <id>`), storing authorized peer identities in `os.UserConfigDir()/jokateko/peers.json` (`0600`), never inside `.jokateko/`.
+- Dual DataChannel protocol:
+  - `rpc` (ordered, reliable): JSON request/response frames dispatched directly to `server.APIHandler()` plus real-time push events from `SSEHub.Subscribe()`.
+  - `media` (ordered, reliable, binary): 32 KiB chunked streaming with `BufferedAmount` backpressure, byte-range reads from `internal/media.OpenRange`, streaming writes into `internal/media`, and SHA-256 verification.
+
+### 2. Hosted Vite PWA (`web/apps/pwa`, deployed to `jokateko.dev/` via GitHub Pages)
+- Vite + lightweight `@solidjs/compiler` Vite plugin (zero Babel, identical Solid 2.0 compilation to `@jokateko/embedded`) + `vite-plugin-pwa` (`injectManifest` with custom `src/sw.ts`).
+- Index (`/`) serves the Jokateko project welcome/landing view with primary actions to **Scan QR code** or **Enter pairing code** from a running `jokateko serve` daemon (plus install command and link to `/jokateko/` demo board). Once paired/connected, switches seamlessly into the live `@jokateko/ui` Solid 2.0 app (board, calendar, strategies, glossary, decisions).
+- `WebRtcTransport` implementing `JokatekoTransport` from `@jokateko/ui`.
+- Service Worker (`sw.ts`) precaches the app shell, explicitly excludes `^/install\.sh$` and `^/jokateko(/|$)` from navigation/fetch interception so the installer script and static demo board stay untouched, and intercepts `GET /__p2p/media/{id}` (including `Range` headers) via `MessageChannel` to stream chunks from WebRTC into `206 Partial Content` / `200 OK` `ReadableStream` responses so native `<img>` and `<video>` work with seeking.
+- Update `.github/workflows/pages.yml` to build `web/apps/pwa` into the GitHub Pages artifact root alongside `site/CNAME`, `site/install.sh`, and exported `site/jokateko/`.
+- Pairing and connection status UI (workspace switcher, direct vs TURN status, QR / pairing code flow).
+
+### 3. Visual Brand Redesign ("Through the Glass" Logo, Icon, and Cover)
+- Redesign the Jokateko logo as **"through the glass"** to match the Swiss Grid + Reeded/Liquid Glass visual design system (`web-ui-design-system` strategy).
+- Redesign the app icon (PWA icons, maskable icons, favicon, and UI mark) using the same fluted/liquid glass style with **colored vertical stripes on glass symbolizing Kanban columns/tables**.
+- Update the landing page hero/visuals and regenerate the README cover photo (`tests/screenshots/cover.html`, `just screenshots`, `.github/assets/cover.jpg`) to match the new glass design system and logo.
+
+## Acceptance Criteria
+- [ ] `internal/p2p` compiles cleanly with `CGO_ENABLED=0`, is opt-in (disabled by default), and rejects unauthorized peers
+- [ ] Dual DataChannel `rpc` and `media` protocols pass Go unit and integration tests including Range streaming, backpressure, and SHA-256 checks
+- [ ] `web/apps/pwa` builds cleanly for `jokateko.dev/` with landing/connect screen, Vite PWA manifest, new glass Kanban-stripe icons, and custom `sw.ts` media Range proxy that bypasses `/install.sh` and `/jokateko/`
+- [ ] "Through the glass" logo, Kanban-striped glass icon, and updated README cover photo (`tests/screenshots/` + `.github/assets/cover.jpg`) match the current design system
+- [ ] `.github/workflows/pages.yml` deploys PWA at `jokateko.dev/` while preserving `/install.sh` and `/jokateko/`
+- [ ] Embedded `jokateko serve` HTTP output remains strictly non-PWA (no manifest, no Service Worker)
+- [ ] Playwright E2E test verifies live sync, mutations, and video streaming between `web/apps/pwa` and `jokateko serve --p2p`, and `security-reviewer` signs off

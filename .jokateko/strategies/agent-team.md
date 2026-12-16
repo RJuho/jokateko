@@ -11,9 +11,9 @@ summary = 'Six custom agents work for the main agent in Claude Code and Antigrav
 |---|---|---|---|---|
 | `architect` | nothing (plan into the Jokateko task through MCP) | all except Edit, Write, NotebookEdit, Agent | read_file, run_command, search_web | — |
 | `go-coder` | `cmd/**`, `internal/**`, `tests/chaos/**` | all except Agent | read_file, write_file, edit_file, run_command | use-modern-go |
-| `web-coder` | `web/**` (not `web/dist`, not `web/src/types/generated.ts`) | all except Agent | same as go-coder | solid-2.0, reactivity-diagnostics, valibot, modern-web-guidance |
+| `web-coder` | `web/**` (not `web/embed.go`, `web/embed_test.go`, `web/apps/*/dist`, `web/packages/ui/src/types/generated.ts`) | all except Agent | same as go-coder | solid-2.0, reactivity-diagnostics, valibot, modern-web-guidance |
 | `go-tester` | `**/*_test.go`, `**/testdata/**` only | all except Agent, NotebookEdit | same as go-coder | use-modern-go, property-based-testing |
-| `e2e-tester` | `tests/e2e/**`, `tests/lighthouse/**`, `playwright*.config.ts` only | all except Agent, NotebookEdit | same as go-coder | playwright-cli |
+| `e2e-tester` | `tests/e2e/**`, `playwright*.config.ts` only | all except Agent, NotebookEdit | same as go-coder | playwright-cli |
 | `security-reviewer` | nothing (report) | all except Edit, Write, NotebookEdit, Agent | read_file, run_command, search_web | differential-review, sharp-edges, supply-chain-risk-auditor |
 
 - All agents use `model: inherit` (the only value both tools accept).

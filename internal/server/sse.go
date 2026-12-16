@@ -18,6 +18,7 @@ type SSEEvent struct {
 type SSEHub struct {
 	mu          sync.RWMutex
 	clients     map[chan SSEEvent]struct{}
+	stopped     bool
 	broadcastCh chan SSEEvent
 	stopCh      chan struct{}
 	closeOnce   sync.Once
@@ -60,15 +61,49 @@ func (h *SSEHub) Start() {
 
 // Stop shuts down the hub and disconnects all clients.
 func (h *SSEHub) Stop() {
+	if h == nil {
+		return
+	}
 	h.closeOnce.Do(func() {
 		close(h.stopCh)
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		h.stopped = true
 		for ch := range h.clients {
 			close(ch)
 		}
-		h.clients = make(map[chan SSEEvent]struct{})
+		clear(h.clients)
 	})
+}
+
+// Subscribe registers a transport-neutral event subscriber and returns a
+// receive-only buffered channel alongside an idempotent unsubscribe function.
+// Calling Subscribe on a nil or stopped hub returns an already-closed channel
+// and a no-op unsubscribe function.
+func (h *SSEHub) Subscribe() (<-chan SSEEvent, func()) {
+	if h == nil {
+		ch := make(chan SSEEvent)
+		close(ch)
+		return ch, func() {}
+	}
+
+	h.mu.Lock()
+	if h.stopped {
+		h.mu.Unlock()
+		ch := make(chan SSEEvent)
+		close(ch)
+		return ch, func() {}
+	}
+	ch := make(chan SSEEvent, 16)
+	h.clients[ch] = struct{}{}
+	h.mu.Unlock()
+
+	unsubscribe := sync.OnceFunc(func() {
+		h.mu.Lock()
+		delete(h.clients, ch)
+		h.mu.Unlock()
+	})
+	return ch, unsubscribe
 }
 
 // Broadcast dispatches an event to all connected clients.
@@ -95,17 +130,8 @@ func (h *SSEHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 
-	clientCh := make(chan SSEEvent, 16)
-
-	h.mu.Lock()
-	h.clients[clientCh] = struct{}{}
-	h.mu.Unlock()
-
-	defer func() {
-		h.mu.Lock()
-		delete(h.clients, clientCh)
-		h.mu.Unlock()
-	}()
+	clientCh, unsubscribe := h.Subscribe()
+	defer unsubscribe()
 
 	// Initial connect handshake
 	fmt.Fprintf(w, "event: connected\ndata: {}\n\n")

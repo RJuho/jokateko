@@ -14,8 +14,8 @@ Module `github.com/RJuho/jokateko`, Go 1.27+, `CGO_ENABLED=0`. All library code 
 | Package | Owns | Must not |
 |---|---|---|
 | `cmd/jokateko` | CLI dispatch (`flag.FlagSet`, no CLI library): `serve`, `mcp`, `parse`/`lint`, `build`, `init`, `version`, `about`, `licenses`, `help`. Wires packages together (`/api/mcp` and `jokateko mcp` only when `[mcp] enabled`). `SIGINT`/`SIGTERM` cancel the root context for graceful shutdown | contain business rules |
-| `cmd/gentypes` | Generates `web/src/types/generated.ts` from `internal/model`. `web/src/types/drift.ts` compares it with the Valibot schemas at type level | |
-| `cmd/genlicenses` | Generates `internal/version/licenses.json` and `web/src/data/licenses.json` | |
+| `cmd/gentypes` | Generates `web/packages/ui/src/types/generated.ts` from `internal/model`. `web/packages/ui/src/types/drift.ts` compares it with the Valibot schemas at type level | |
+| `cmd/genlicenses` | Generates `internal/version/licenses.json` and `web/packages/ui/src/data/licenses.json` from `go.mod` and embedded workspace npm manifests | |
 | `internal/config` | Embedded `default.toml`, overlay merge with the project `config.toml`, `init` template, `CFG-*`/`TAG-*` validation, resolved paths (`config.Dirs`) | |
 | `internal/model` | Domain types (Task, Milestone, Strategy, GlossaryTerm, BoardState, Snapshot, search, sort), frontmatter structs, milestone progress and auto-archive | do I/O |
 | `internal/parser` | Split and decode `+++` TOML frontmatter, goldmark Markdown (safe mode: raw HTML escaped, dangerous URLs dropped), checklist parsing, `## Completion Summary` and `## Notes` editing | emit raw HTML from bodies |
@@ -24,13 +24,13 @@ Module `github.com/RJuho/jokateko`, Go 1.27+, `CGO_ENABLED=0`. All library code 
 | `internal/writer` | Atomic writes: temp file `.<name>.*.tmp` in the same dir → `fsync` → `chmod` → `rename`, plus a suppression cache so self-writes are not re-ingested | |
 | `internal/validator` | Whole-project lint for `jokateko parse`: rules, DFS cycle detection, diagnostics | mutate |
 | `internal/service` | **The only mutation path**, shared by REST and MCP: ID validation and allocation, status check, editable-state body lock, and the write-path guards that mirror `parse` — milestone and dependency existence, cycle checks, configured priorities, tag vocabulary on every entity, archived-milestone (`reopen_milestone`, error code `milestone_archived`). On update the guards check only changed fields. `force` deletes clean up references (dependents' `dependencies`, tasks' `milestone`). Then write → re-index → notify | |
-| `internal/server` | `net/http` mux: REST, SSE hub, `/api/mcp` Streamable HTTP, embedded UI and Mermaid assets, security middleware | write files directly |
+| `internal/server` | `net/http` mux: REST, transport-neutral `APIHandler()`, `SSEHub` (`ServeHTTP` + `Subscribe()`), `/api/mcp` Streamable HTTP, embedded UI and Mermaid assets, security middleware | write files directly |
 | `internal/mcp` | MCP server (official go-sdk): tools, resources, prompt, server instructions. Its only own guards are agent workflow rules: no `done` via `update_task_status`, and `allow_mutations` | write files directly |
 | `internal/proxy` | `jokateko mcp`: stdio ↔ daemon bridge with live failover to an in-process standalone server | |
 | `internal/csp` | The Content-Security-Policy string (`csp.Build`) from `[server.security.csp]` plus the inline script/style hashes, shared by the server header and the export meta tag | |
 | `internal/exporter` | `jokateko build`: snapshot JSON, Mermaid mode and the CSP `<meta http-equiv>` injected into the embedded `index.html` | |
 | `internal/version` | Link-time version/commit/date, license data | |
-| `web` (`embed.go`) | `//go:embed` of `web/dist` | |
+| `web` (`embed.go`) | `//go:embed` of `web/apps/embedded/dist` | |
 
 Guards that should apply to every client belong in `service`, not in `mcp` or `server`. Nothing written through the service should fail `jokateko parse`; when you add a `parse` rule, add the matching service guard (see *Validation rules and parse output*).
 

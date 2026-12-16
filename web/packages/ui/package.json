@@ -1,0 +1,20 @@
+{
+	"name": "@jokateko/ui",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./styles.css": "./src/styles.css"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@lucide/solid": "1.89.0",
+		"@solidjs/web": "2.0.5",
+		"mermaid": "^12.4.1",
+		"solid-js": "2.0.5",
+		"valibot": "1.6.0"
+	}
+}

@@ -27,8 +27,8 @@ The main agent gives you the Jokateko task id (read it with `get_task`), the con
 - Cover: invalid input, empty and very large values, Unicode, path traversal, concurrent writes, file watcher events, MCP tool input validation and error messages.
 - `go test -race` needs CGO, which the devcontainer does not have. Note race risks in the report instead.
 
-# Gates
-- `just test`
+# Gates (check `just --list`)
+- `just test` (if running in parallel with `web-coder`, use `just go-test <pkg>` for packages that do not import `web` and leave full `just test` for after `just ui-build`)
 - For new fuzz targets: `FUZZTIME=30s just fuzz-markdown` (or `fuzz-api`, `fuzz-mcp`).
 
 # Report

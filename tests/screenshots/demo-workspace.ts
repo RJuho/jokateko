@@ -1,6 +1,6 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { sampleSnapshot } from '../../web/src/fixtures/sampleData'
+import { sampleSnapshot } from '../../web/packages/ui/src/fixtures/sampleData'
 
 // Month the calendar screenshots show; open tasks get target dates inside it
 export const DEMO_MONTH = '2026-10'

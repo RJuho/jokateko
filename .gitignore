@@ -42,13 +42,13 @@ go.work.sum
 # .vscode/
 
 # Web build
-web/dist/
+web/apps/embedded/dist/
+web/apps/pwa/dist/
 
 # Playwright output
 .playwright-cli/
 playwright-report/
 test-results/
-lighthouse-report/
 /screenshots/
 
 # Jokateko runtime cache

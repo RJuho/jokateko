@@ -1,0 +1,17 @@
+{
+	"name": "@jokateko/embedded",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "node scripts/bundle.ts",
+		"dev": "node scripts/dev.ts",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@jokateko/ui": "workspace:*",
+		"@solidjs/web": "2.0.5",
+		"mermaid": "^12.4.1",
+		"solid-js": "2.0.5"
+	}
+}
