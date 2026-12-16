@@ -78,6 +78,7 @@ func cmdServe(ctx context.Context, args []string, stdout, stderr io.Writer) int 
 		fmt.Fprintf(stderr, format+"\n", args...)
 	}
 	stopPipeline, err := watcher.StartPipeline(ctx, st, sc, svc.Dirs(), func(e watcher.IngestEvent) {
+		watcher.RecordFSChange(ctx, st, e)
 		broadcastIngest(ctx, sse, svc, e)
 	}, logf)
 	if err != nil {

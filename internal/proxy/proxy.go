@@ -402,7 +402,9 @@ func (r *Runner) startLocalEngine(ctx context.Context) (*localEngine, sdk_mcp.Co
 	logf := func(format string, args ...any) {
 		fmt.Fprintf(r.stderr, format+"\n", args...)
 	}
-	stopPipeline, err := watcher.StartPipeline(localCtx, st, sc, dirs, nil, logf)
+	stopPipeline, err := watcher.StartPipeline(localCtx, st, sc, dirs, func(e watcher.IngestEvent) {
+		watcher.RecordFSChange(localCtx, st, e)
+	}, logf)
 	if err != nil {
 		logf("warning: %v", err)
 	}

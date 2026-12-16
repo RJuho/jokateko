@@ -86,7 +86,7 @@ type AnswerDecisionInput struct {
 	AnsweredBy      string
 }
 
-func (s *Service) saveDecisionLocked(ctx context.Context, d *model.Decision, event string) error {
+func (s *Service) saveDecisionLocked(ctx context.Context, d *model.Decision, event, changeEvent, changeSummary string) error {
 	d.FilePath = entityPath(s.dirs.Decisions, d.FilePath, d.ID)
 	if d.CreatedAt == "" {
 		d.CreatedAt = parser.DeriveFallbackCreatedAt(d.ID, d.ModTime)
@@ -120,7 +120,27 @@ func (s *Service) saveDecisionLocked(ctx context.Context, d *model.Decision, eve
 	}
 	s.PopulateDecisionMediaAvailability(d)
 	s.notify(event, *d)
+	if changeEvent != "" {
+		if changeSummary == "" {
+			changeSummary = d.Summary
+		}
+		s.recordHumanChange(ctx, changeEvent, "decision", d.ID, d.Title, changeSummary)
+	}
 	return nil
+}
+
+func formatDecisionAnswerSummary(d model.Decision) string {
+	var parts []string
+	if len(d.SelectedOptions) > 0 {
+		parts = append(parts, "Selected: "+strings.Join(d.SelectedOptions, ", "))
+	}
+	if ans := strings.TrimSpace(d.Answer); ans != "" {
+		parts = append(parts, ans)
+	}
+	if len(parts) == 0 {
+		return d.Summary
+	}
+	return strings.Join(parts, " — ")
 }
 
 // CreateDecision validates in, allocates a unique ID, and writes the new Decision.
@@ -214,7 +234,7 @@ func (s *Service) CreateDecision(ctx context.Context, in NewDecision) (model.Dec
 	if err := s.checkDecisionLocked(ctx, model.Decision{}, &d); err != nil {
 		return model.Decision{}, err
 	}
-	if err := s.saveDecisionLocked(ctx, &d, "decision.created"); err != nil {
+	if err := s.saveDecisionLocked(ctx, &d, "decision.created", "decision.created", d.Summary); err != nil {
 		return model.Decision{}, err
 	}
 	return d, nil
@@ -315,7 +335,7 @@ func (s *Service) UpdateDecision(ctx context.Context, id string, p DecisionPatch
 	if err := s.checkDecisionLocked(ctx, prev, &d); err != nil {
 		return model.Decision{}, err
 	}
-	if err := s.saveDecisionLocked(ctx, &d, "decision.updated"); err != nil {
+	if err := s.saveDecisionLocked(ctx, &d, "decision.updated", "decision.updated", d.Summary); err != nil {
 		return model.Decision{}, err
 	}
 	return d, nil
@@ -353,7 +373,7 @@ func (s *Service) AnswerDecision(ctx context.Context, id string, in AnswerDecisi
 	d.Status = model.DecisionStatusAnswered
 	d.AnsweredAt = s.timestamp()
 
-	if err := s.saveDecisionLocked(ctx, &d, "decision.updated"); err != nil {
+	if err := s.saveDecisionLocked(ctx, &d, "decision.updated", "decision.answered", formatDecisionAnswerSummary(d)); err != nil {
 		return model.Decision{}, err
 	}
 	return d, nil
@@ -393,7 +413,7 @@ func (s *Service) UpdateDecisionStatus(ctx context.Context, id string, status mo
 		}
 	}
 
-	if err := s.saveDecisionLocked(ctx, &d, "decision.updated"); err != nil {
+	if err := s.saveDecisionLocked(ctx, &d, "decision.updated", "decision.status_changed", fmt.Sprintf("Status changed to %s", d.Status)); err != nil {
 		return model.Decision{}, err
 	}
 	return d, nil
@@ -420,6 +440,7 @@ func (s *Service) DeleteDecision(ctx context.Context, id string, force bool) err
 		return fmt.Errorf("failed to delete decision from store: %w", err)
 	}
 	s.notify("decision.deleted", map[string]string{"id": id})
+	s.recordHumanChange(ctx, "decision.deleted", "decision", d.ID, d.Title, d.Summary)
 	return nil
 }
 
@@ -464,7 +485,7 @@ func (s *Service) detachDecisionLinksLocked(ctx context.Context, targetType, tar
 		case "decision":
 			dec.Decisions = strip(dec.Decisions)
 		}
-		if err := s.saveDecisionLocked(ctx, &dec, "decision.updated"); err != nil {
+		if err := s.saveDecisionLocked(ctx, &dec, "decision.updated", "", ""); err != nil {
 			return fmt.Errorf("failed to remove %s link %q from decision %q: %w", targetType, targetID, decID, err)
 		}
 	}

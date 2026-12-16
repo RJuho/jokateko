@@ -251,6 +251,10 @@ func (s *Server) wrapMiddleware(next http.Handler) http.Handler {
 			}
 		}
 
+		// Attribute REST API calls to the human Web UI surface.
+		// Requests routed to /api/mcp override this with service.OriginMCP in MCP middleware.
+		r = r.WithContext(service.WithOrigin(r.Context(), service.OriginUI))
+
 		protected.ServeHTTP(w, r)
 	})
 }
@@ -274,6 +278,8 @@ func (s *Server) wrapAPIMiddleware(next http.Handler) http.Handler {
 				return
 			}
 		}
+
+		r = r.WithContext(service.WithOrigin(r.Context(), service.OriginUI))
 
 		next.ServeHTTP(w, r)
 	})

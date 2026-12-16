@@ -116,3 +116,20 @@ CREATE VIRTUAL TABLE IF NOT EXISTS fts_entities USING fts5(
     summary,
     body
 );
+
+-- In-memory human change feed (UI and live filesystem edits; never written to disk)
+CREATE TABLE IF NOT EXISTS change_log (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    occurred_at TEXT NOT NULL,
+    source TEXT NOT NULL,
+    event TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS change_cursors (
+    consumer TEXT PRIMARY KEY NOT NULL,
+    last_seq INTEGER NOT NULL DEFAULT 0
+);

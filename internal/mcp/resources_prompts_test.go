@@ -164,27 +164,30 @@ func TestMCP_Prompts(t *testing.T) {
 }
 
 func TestMCP_Instructions(t *testing.T) {
-	server, _, _, _ := setupTestMCP(t)
+	server, dir, _, _ := setupTestMCP(t)
 
-	// 1. Default instructions should match DefaultInstructions
-	if server.Instructions() != internalmcp.DefaultInstructions {
-		t.Errorf("expected default instructions, got:\n%s", server.Instructions())
+	// 1. Default instructions include DefaultInstructions and config-driven media guidance
+	cfgDefault := config.Default(dir)
+	wantDefault := internalmcp.DefaultInstructions + "\n\nMedia Format Guidance:\n" + strings.TrimSpace(cfgDefault.Media.AgentGuidance)
+	if server.Instructions() != wantDefault {
+		t.Errorf("expected default instructions with media guidance, got:\n%s\nwant:\n%s", server.Instructions(), wantDefault)
 	}
 	if !strings.Contains(server.Instructions(), "All modifications to .jokateko/ files must be performed via Jokateko MCP tools") {
 		t.Errorf("expected default instructions to contain MCP mutation guidance")
 	}
 
-	// 2. Custom instructions override default
-	dir := t.TempDir()
-	cfg := config.Default(dir)
+	// 2. Custom instructions override default, and clearing agent_guidance removes the media guidance section
+	customDir := t.TempDir()
+	cfg := config.Default(customDir)
 	cfg.MCP.Instructions = "Custom project guidance for AI agents."
+	cfg.Media.AgentGuidance = ""
 	st, err := store.OpenMemory()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer st.Close()
 	wr := writer.New(nil)
-	customServer := internalmcp.New(service.New(cfg, dir, st, wr, nil))
+	customServer := internalmcp.New(service.New(cfg, customDir, st, wr, nil))
 	if customServer.Instructions() != "Custom project guidance for AI agents." {
 		t.Errorf("expected custom instructions, got: %q", customServer.Instructions())
 	}

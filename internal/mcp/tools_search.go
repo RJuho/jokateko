@@ -40,10 +40,16 @@ func (s *Server) registerSearchTools() {
 		Description: "Searches standardized project terminology and definitions using SQLite FTS5.",
 	}, s.toolSearchGlossary)
 
-	// 5. search_all
+	// 5. search_decisions
+	mcp.AddTool(s.mcpServer, &mcp.Tool{
+		Name:        "search_decisions",
+		Description: "Searches Decision titles, summaries, questions, answers, and options using SQLite FTS5.",
+	}, s.toolSearchDecisions)
+
+	// 6. search_all
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "search_all",
-		Description: "Universal search across all document types (tasks, milestones, strategies, glossary) using SQLite FTS5.",
+		Description: "Universal search across all document types (tasks, milestones, strategies, glossary, decisions) using SQLite FTS5.",
 	}, s.toolSearchAll)
 }
 
@@ -98,6 +104,18 @@ func (s *Server) toolSearchGlossary(ctx context.Context, _ *mcp.CallToolRequest,
 	res, err := s.store.SearchGlossary(ctx, q, in.Tag, resolveLimit(in.Limit))
 	if err != nil {
 		return nil, nil, fmt.Errorf("glossary search failed: %w", err)
+	}
+	if res == nil {
+		res = []model.SearchResult{}
+	}
+	return nil, res, nil
+}
+
+func (s *Server) toolSearchDecisions(ctx context.Context, _ *mcp.CallToolRequest, in SearchInput) (*mcp.CallToolResult, []model.SearchResult, error) {
+	q := strings.TrimSpace(in.Query)
+	res, err := s.store.SearchDecisions(ctx, q, in.Tag, resolveLimit(in.Limit))
+	if err != nil {
+		return nil, nil, fmt.Errorf("decision search failed: %w", err)
 	}
 	if res == nil {
 		res = []model.SearchResult{}

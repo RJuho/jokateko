@@ -82,6 +82,7 @@ func (s *Service) saveMilestoneLocked(ctx context.Context, ms *model.Milestone, 
 	}
 	ms.BodyHTML, _ = parser.RenderHTML([]byte(ms.Body))
 	s.notify(event, *ms)
+	s.recordHumanChange(ctx, event, "milestone", ms.ID, ms.Title, ms.Summary)
 	return nil
 }
 
@@ -184,7 +185,7 @@ func (s *Service) DeleteMilestone(ctx context.Context, id string, force bool) er
 		return fmt.Errorf("failed to list tasks of milestone %q: %w", id, err)
 	}
 	for _, a := range assigned {
-		if _, err := s.updateTaskLocked(ctx, a.ID, false, func(t *model.Task) error {
+		if _, err := s.updateTaskLocked(ctx, a.ID, false, "", "", func(t *model.Task) error {
 			t.Milestone = ""
 			return nil
 		}); err != nil {
@@ -203,6 +204,7 @@ func (s *Service) DeleteMilestone(ctx context.Context, id string, force bool) er
 		return fmt.Errorf("failed to delete milestone from store: %w", err)
 	}
 	s.notify("milestone.deleted", map[string]string{"id": id})
+	s.recordHumanChange(ctx, "milestone.deleted", "milestone", ms.ID, ms.Title, ms.Summary)
 	return nil
 }
 
@@ -246,6 +248,7 @@ func (s *Service) saveStrategyLocked(ctx context.Context, st *model.Strategy, ev
 		return fmt.Errorf("failed to index strategy %q: %w", st.ID, err)
 	}
 	s.notify(event, *st)
+	s.recordHumanChange(ctx, event, "strategy", st.ID, st.Title, st.Summary)
 	return nil
 }
 
@@ -334,6 +337,7 @@ func (s *Service) DeleteStrategy(ctx context.Context, id string, force bool) err
 		return fmt.Errorf("failed to delete strategy from store: %w", err)
 	}
 	s.notify("strategy.deleted", map[string]string{"id": id})
+	s.recordHumanChange(ctx, "strategy.deleted", "strategy", st.ID, st.Title, st.Summary)
 	return nil
 }
 
@@ -367,6 +371,7 @@ func (s *Service) saveGlossaryTermLocked(ctx context.Context, term *model.Glossa
 		return fmt.Errorf("failed to index glossary term %q: %w", term.ID, err)
 	}
 	s.notify(event, *term)
+	s.recordHumanChange(ctx, event, "glossary", term.ID, term.Title, term.Summary)
 	return nil
 }
 
@@ -447,5 +452,6 @@ func (s *Service) DeleteGlossaryTerm(ctx context.Context, id string, force bool)
 		return fmt.Errorf("failed to delete glossary term from store: %w", err)
 	}
 	s.notify("glossary.deleted", map[string]string{"id": id})
+	s.recordHumanChange(ctx, "glossary.deleted", "glossary", term.ID, term.Title, term.Summary)
 	return nil
 }

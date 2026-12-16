@@ -17,15 +17,16 @@ import (
 
 // DefaultInstructions is the standard system guidance provided to AI agents
 // when no custom instructions are configured in .jokateko/config.toml.
-const DefaultInstructions = "Jokateko manages tasks, milestones, architectural strategies, and glossary terms " +
+const DefaultInstructions = "Jokateko manages tasks, milestones, architectural strategies, glossary terms, and decisions " +
 	"as version-controlled Markdown files in the repository (.jokateko/).\n\n" +
 	"Core Workflow Rules:\n" +
 	"1. Always use get_task to inspect full acceptance criteria before starting work.\n" +
 	"2. Use update_task_item to toggle checklists as items are completed.\n" +
 	"3. Use complete_task when finished to record completion summary and unblock downstream tasks.\n" +
 	"4. Always consult Tier-1 architectural strategies via get_strategy before making architectural decisions.\n" +
-	"5. All modifications to .jokateko/ files must be performed via Jokateko MCP tools rather than direct file edits, ensuring atomic disk persistence and schema validation.\n" +
-	"6. Never edit files in .jokateko/ directly with file writing tools; direct writes bypass schema validation, cycle checks, and live UI event broadcasting."
+	"5. Use ask_decision when you need human input, check get_unread_changes for answered decisions and recent human edits, and call update_decision_status to mark answered decisions resolved or dismissed.\n" +
+	"6. All modifications to .jokateko/ files must be performed via Jokateko MCP tools rather than direct file edits, ensuring atomic disk persistence and schema validation.\n" +
+	"7. Never edit files in .jokateko/ directly with file writing tools; direct writes bypass schema validation, cycle checks, and live UI event broadcasting."
 
 // DeleteEntityOutput represents the standard result of an entity deletion operation.
 type DeleteEntityOutput struct {
@@ -85,6 +86,10 @@ func New(svc *service.Service) *Server {
 		instructions += guidance
 	}
 
+	if mediaGuidance := strings.TrimSpace(cfg.Media.AgentGuidance); mediaGuidance != "" {
+		instructions += "\n\nMedia Format Guidance:\n" + mediaGuidance
+	}
+
 	opts := &mcp.ServerOptions{
 		Instructions: instructions,
 	}
@@ -97,11 +102,16 @@ func New(svc *service.Service) *Server {
 		instructions: instructions,
 	}
 
+	// Attribute all MCP calls to OriginMCP and attach ambient unread-change notices.
+	server.mcpServer.AddReceivingMiddleware(server.originAndUnreadMiddleware)
+
 	// Register tools
 	server.registerTaskTools()
 	server.registerMilestoneTools()
 	server.registerStrategyTools()
 	server.registerGlossaryTools()
+	server.registerDecisionTools()
+	server.registerChangeTools()
 	server.registerSearchTools()
 	server.registerTagTools()
 	server.registerBoardTools()

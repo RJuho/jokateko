@@ -14,7 +14,7 @@ func (s *Server) registerTagTools() {
 	// 1. list_tags
 	mcp.AddTool(s.mcpServer, &mcp.Tool{
 		Name:        "list_tags",
-		Description: "Lists controlled tag vocabulary and usage counts across tasks, milestones, and strategies.",
+		Description: "Lists controlled tag vocabulary and usage counts across tasks, milestones, strategies, and decisions.",
 	}, s.toolListTags)
 }
 

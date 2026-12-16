@@ -26,7 +26,7 @@ func (s *Service) GetTask(ctx context.Context, id string) (model.Task, error) {
 }
 
 // saveTaskLocked stamps, persists, indexes and announces t. Callers hold s.mu.
-func (s *Service) saveTaskLocked(ctx context.Context, t *model.Task, event string) error {
+func (s *Service) saveTaskLocked(ctx context.Context, t *model.Task, event, changeEvent, changeSummary string) error {
 	t.FilePath = entityPath(s.dirs.Tasks, t.FilePath, t.ID)
 	if t.CreatedAt == "" {
 		t.CreatedAt = parser.DeriveFallbackCreatedAt(t.ID, t.ModTime)
@@ -51,6 +51,12 @@ func (s *Service) saveTaskLocked(ctx context.Context, t *model.Task, event strin
 		return fmt.Errorf("failed to index task %q: %w", t.ID, err)
 	}
 	s.notify(event, *t)
+	if changeEvent != "" {
+		if changeSummary == "" {
+			changeSummary = t.Summary
+		}
+		s.recordHumanChange(ctx, changeEvent, "task", t.ID, t.Title, changeSummary)
+	}
 	return nil
 }
 
@@ -127,7 +133,7 @@ func (s *Service) CreateTask(ctx context.Context, in NewTask) (model.Task, error
 	if err := s.checkTaskLocked(ctx, model.Task{}, &t, in.ReopenMilestone); err != nil {
 		return model.Task{}, err
 	}
-	if err := s.saveTaskLocked(ctx, &t, "task.created"); err != nil {
+	if err := s.saveTaskLocked(ctx, &t, "task.created", "task.created", t.Summary); err != nil {
 		return model.Task{}, err
 	}
 	return t, nil
@@ -259,10 +265,10 @@ func trimIDs(ids []string) []string {
 func (s *Service) UpdateTask(ctx context.Context, id string, fn func(t *model.Task) error) (model.Task, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.updateTaskLocked(ctx, id, false, fn)
+	return s.updateTaskLocked(ctx, id, false, "task.updated", "", fn)
 }
 
-func (s *Service) updateTaskLocked(ctx context.Context, id string, reopen bool, fn func(t *model.Task) error) (model.Task, error) {
+func (s *Service) updateTaskLocked(ctx context.Context, id string, reopen bool, changeEvent, changeSummary string, fn func(t *model.Task) error) (model.Task, error) {
 	t, err := s.GetTask(ctx, id)
 	if err != nil {
 		return model.Task{}, err
@@ -276,7 +282,7 @@ func (s *Service) updateTaskLocked(ctx context.Context, id string, reopen bool, 
 	if err := s.checkTaskLocked(ctx, prev, &t, reopen); err != nil {
 		return model.Task{}, err
 	}
-	if err := s.saveTaskLocked(ctx, &t, "task.updated"); err != nil {
+	if err := s.saveTaskLocked(ctx, &t, "task.updated", changeEvent, changeSummary); err != nil {
 		return model.Task{}, err
 	}
 	return t, nil
@@ -304,7 +310,7 @@ type TaskPatch struct {
 func (s *Service) PatchTask(ctx context.Context, id string, p TaskPatch) (model.Task, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.updateTaskLocked(ctx, id, p.ReopenMilestone, func(t *model.Task) error {
+	return s.updateTaskLocked(ctx, id, p.ReopenMilestone, "task.updated", "", func(t *model.Task) error {
 		if p.Title != nil {
 			v := strings.TrimSpace(*p.Title)
 			if v == "" {
@@ -390,7 +396,9 @@ func (s *Service) UpdateTaskStatus(ctx context.Context, id, status string) (mode
 	if err := s.CheckStatus(status); err != nil {
 		return model.Task{}, err
 	}
-	return s.UpdateTask(ctx, id, func(t *model.Task) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.updateTaskLocked(ctx, id, false, "task.status_changed", fmt.Sprintf("Status changed to %s", status), func(t *model.Task) error {
 		t.Status = status
 		return nil
 	})
@@ -414,7 +422,9 @@ func (s *Service) AddTaskNote(ctx context.Context, id, note string) (model.Task,
 	if note == "" {
 		return model.Task{}, invalidf("note content is required")
 	}
-	return s.UpdateTask(ctx, id, func(t *model.Task) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.updateTaskLocked(ctx, id, false, "task.note_added", note, func(t *model.Task) error {
 		body, err := parser.AppendTaskNote(t.Body, s.now(), note)
 		if err != nil {
 			return fmt.Errorf("failed to append note: %w", err)
@@ -464,7 +474,7 @@ func (s *Service) AddTaskDependency(ctx context.Context, id, depID string) (task
 	}
 
 	t.Dependencies = append(t.Dependencies, depID)
-	if err := s.saveTaskLocked(ctx, &t, "task.updated"); err != nil {
+	if err := s.saveTaskLocked(ctx, &t, "task.updated", "task.updated", t.Summary); err != nil {
 		return model.Task{}, false, err
 	}
 	return t, true, nil
@@ -594,7 +604,7 @@ func (s *Service) DeleteTask(ctx context.Context, id string, force bool) error {
 		return err
 	}
 	for _, d := range downstream {
-		if _, err := s.updateTaskLocked(ctx, d.ID, false, func(dt *model.Task) error {
+		if _, err := s.updateTaskLocked(ctx, d.ID, false, "", "", func(dt *model.Task) error {
 			dt.Dependencies = slices.DeleteFunc(dt.Dependencies, func(dep string) bool { return dep == id })
 			return nil
 		}); err != nil {
@@ -616,5 +626,6 @@ func (s *Service) DeleteTask(ctx context.Context, id string, force bool) error {
 		return fmt.Errorf("failed to delete task from store: %w", err)
 	}
 	s.notify("task.deleted", map[string]string{"id": id})
+	s.recordHumanChange(ctx, "task.deleted", "task", t.ID, t.Title, t.Summary)
 	return nil
 }

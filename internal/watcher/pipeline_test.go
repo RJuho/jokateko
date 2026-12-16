@@ -128,8 +128,8 @@ func TestStartPipeline_EndToEnd(t *testing.T) {
 	if _, err := st.GetTask(ctx, "existing"); err != nil {
 		t.Fatalf("initial scan did not load existing task: %v", err)
 	}
-	if !rec.has(watcher.IngestEvent{EntityType: "task", EntityID: "existing", Op: watcher.OpWrite}) {
-		t.Fatal("initial scan did not broadcast the existing task")
+	if !rec.has(watcher.IngestEvent{EntityType: "task", EntityID: "existing", Op: watcher.OpWrite, Initial: true}) {
+		t.Fatal("initial scan did not broadcast the existing task with Initial=true")
 	}
 
 	// External write: ingested into the store and broadcast.

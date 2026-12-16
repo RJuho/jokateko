@@ -158,6 +158,9 @@ func TestMutationsDisabled(t *testing.T) {
 		{"create_glossary_term", map[string]any{"title": "G", "summary": "s"}},
 		{"update_glossary_term", map[string]any{"id": "x"}},
 		{"delete_glossary_term", map[string]any{"id": "x"}},
+		{"ask_decision", map[string]any{"title": "D", "summary": "s", "question": "q?"}},
+		{"update_decision_status", map[string]any{"id": "x", "status": "resolved"}},
+		{"delete_decision", map[string]any{"id": "x"}},
 	}
 	for _, tt := range tools {
 		t.Run(tt.name, func(t *testing.T) {
@@ -181,17 +184,22 @@ func TestStoreErrors(t *testing.T) {
 		{"search_milestones", map[string]any{"query": "x"}, "milestone search failed"},
 		{"search_strategies", map[string]any{"query": "x"}, "strategy search failed"},
 		{"search_glossary", map[string]any{"query": "x"}, "glossary search failed"},
+		{"search_decisions", map[string]any{"query": "x"}, "decision search failed"},
 		{"search_all", map[string]any{"query": "x"}, "universal search failed"},
 		{"lookup_glossary", map[string]any{"term": "x"}, "failed to list glossary terms"},
 		{"get_task", map[string]any{"id": "x"}, "failed to get task"},
 		{"get_milestone", map[string]any{"id": "x"}, "failed to get milestone"},
 		{"get_strategy", map[string]any{"id": "x"}, "failed to get strategy"},
+		{"get_decision", map[string]any{"id": "x"}, "failed to get decision"},
 		{"list_tasks", map[string]any{}, ""},
 		{"list_milestones", map[string]any{}, ""},
 		{"list_strategies", map[string]any{}, ""},
+		{"list_decisions", map[string]any{}, ""},
 		{"list_tags", map[string]any{}, ""},
 		{"get_board_state", map[string]any{}, ""},
 		{"list_task_items", map[string]any{"id": "x"}, ""},
+		{"get_unread_changes", map[string]any{}, ""},
+		{"acknowledge_changes", map[string]any{}, ""},
 	}
 	for _, tt := range tools {
 		t.Run(tt.name, func(t *testing.T) {

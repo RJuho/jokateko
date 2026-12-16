@@ -4,6 +4,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -142,6 +143,35 @@ func (s *Service) notify(eventType string, payload any) {
 	if s.notifier != nil {
 		s.notifier.Broadcast(eventType, payload)
 	}
+}
+
+// recordHumanChange appends an in-memory human change entry when the mutation
+// originated from the Web UI/REST API. MCP mutations are never recorded.
+func (s *Service) recordHumanChange(ctx context.Context, event, entityType, entityID, title, summary string) {
+	if OriginFromContext(ctx) != OriginUI || event == "" || s.store == nil {
+		return
+	}
+	_, _ = s.store.RecordHumanChange(ctx, store.ChangeEntry{
+		OccurredAt: s.timestamp(),
+		Source:     string(OriginUI),
+		Event:      event,
+		EntityType: entityType,
+		EntityID:   entityID,
+		Title:      title,
+		Summary:    truncateChangeSummary(summary, 200),
+	})
+}
+
+func truncateChangeSummary(raw string, maxRunes int) string {
+	s := strings.Join(strings.Fields(raw), " ")
+	if maxRunes <= 0 {
+		return s
+	}
+	runes := []rune(s)
+	if len(runes) <= maxRunes {
+		return s
+	}
+	return string(runes[:maxRunes-3]) + "..."
 }
 
 func (s *Service) timestamp() string {

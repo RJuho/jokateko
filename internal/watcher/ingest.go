@@ -17,10 +17,13 @@ import (
 )
 
 // IngestEvent represents a notification that an entity changed in the store.
+// Initial is true for files loaded during startup ProcessAll scanning and false
+// for live filesystem events observed afterwards.
 type IngestEvent struct {
 	EntityType string
 	EntityID   string
 	Op         FileOp
+	Initial    bool
 }
 
 // Pipeline coordinates filesystem events with parser, in-memory SQLite store,
@@ -73,6 +76,10 @@ func (p *Pipeline) isInDir(dir, path string) bool {
 
 // HandleEvent processes a single debounced filesystem event.
 func (p *Pipeline) HandleEvent(ctx context.Context, ev FileEvent) error {
+	return p.handleEvent(ctx, ev, false)
+}
+
+func (p *Pipeline) handleEvent(ctx context.Context, ev FileEvent, initial bool) error {
 	cleanPath := filepath.Clean(ev.Path)
 
 	// Only process markdown files for entities
@@ -123,7 +130,7 @@ func (p *Pipeline) HandleEvent(ctx context.Context, ev FileEvent) error {
 		}
 
 		if p.onEntityChange != nil {
-			p.onEntityChange(IngestEvent{EntityType: entityType, EntityID: entityID, Op: OpDelete})
+			p.onEntityChange(IngestEvent{EntityType: entityType, EntityID: entityID, Op: OpDelete, Initial: initial})
 		}
 		return nil
 	}
@@ -204,7 +211,7 @@ func (p *Pipeline) HandleEvent(ctx context.Context, ev FileEvent) error {
 	}
 
 	if p.onEntityChange != nil {
-		p.onEntityChange(IngestEvent{EntityType: entityType, EntityID: entityID, Op: OpWrite})
+		p.onEntityChange(IngestEvent{EntityType: entityType, EntityID: entityID, Op: OpWrite, Initial: initial})
 	}
 
 	return nil
@@ -231,7 +238,7 @@ func (p *Pipeline) ProcessAll(ctx context.Context) error {
 				continue
 			}
 			path := filepath.Join(d, entry.Name())
-			if err := p.HandleEvent(ctx, FileEvent{Path: path, Op: OpWrite}); err != nil {
+			if err := p.handleEvent(ctx, FileEvent{Path: path, Op: OpWrite}, true); err != nil {
 				errs = append(errs, err)
 			}
 		}
@@ -277,4 +284,52 @@ func StartPipeline(ctx context.Context, st *store.Store, sc *writer.SuppressionC
 		cancel()
 		_ = fsw.Close()
 	}, nil
+}
+
+// RecordFSChange records a live filesystem change in st's in-memory change feed.
+// Startup scan events (e.Initial == true) are ignored so startup indexing never
+// creates false unread changes.
+func RecordFSChange(ctx context.Context, st *store.Store, e IngestEvent) {
+	if e.Initial || st == nil {
+		return
+	}
+
+	event := e.EntityType + ".updated"
+	var title, summary string
+	if e.Op == OpDelete {
+		event = e.EntityType + ".deleted"
+	} else {
+		switch e.EntityType {
+		case "task":
+			if t, err := st.GetTask(ctx, e.EntityID); err == nil {
+				title, summary = t.Title, t.Summary
+			}
+		case "milestone":
+			if ms, err := st.GetMilestone(ctx, e.EntityID); err == nil {
+				title, summary = ms.Title, ms.Summary
+			}
+		case "strategy":
+			if strat, err := st.GetStrategy(ctx, e.EntityID); err == nil {
+				title, summary = strat.Title, strat.Summary
+			}
+		case "glossary":
+			if term, err := st.GetGlossaryTerm(ctx, e.EntityID); err == nil {
+				title, summary = term.Title, term.Summary
+			}
+		case "decision":
+			if dec, err := st.GetDecision(ctx, e.EntityID); err == nil {
+				title, summary = dec.Title, dec.Summary
+			}
+		}
+	}
+
+	_, _ = st.RecordHumanChange(ctx, store.ChangeEntry{
+		OccurredAt: time.Now().UTC().Format(time.RFC3339),
+		Source:     "fs",
+		Event:      event,
+		EntityType: e.EntityType,
+		EntityID:   e.EntityID,
+		Title:      title,
+		Summary:    summary,
+	})
 }

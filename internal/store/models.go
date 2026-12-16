@@ -4,6 +4,22 @@
 
 package store
 
+type ChangeCursor struct {
+	Consumer string `json:"consumer"`
+	LastSeq  int64  `json:"last_seq"`
+}
+
+type ChangeLog struct {
+	Seq        int64  `json:"seq"`
+	OccurredAt string `json:"occurred_at"`
+	Source     string `json:"source"`
+	Event      string `json:"event"`
+	EntityType string `json:"entity_type"`
+	EntityID   string `json:"entity_id"`
+	Title      string `json:"title"`
+	Summary    string `json:"summary"`
+}
+
 type Decision struct {
 	ID                  string `json:"id"`
 	Title               string `json:"title"`

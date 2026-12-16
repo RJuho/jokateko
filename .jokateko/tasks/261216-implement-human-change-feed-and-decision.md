@@ -1,13 +1,13 @@
 +++
 title = 'Implement human change feed and Decisions MCP tools'
-status = 'backlog'
+status = 'in_review'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'feature']
 summary = 'Implement human change feed, ambient MCP unread-change middleware, Decisions MCP tools (ask/list/get/update_status/delete/search), and config-driven media guidance.'
 dependencies = ['261216-implement-decisions-format-entity-links']
 created_at = '2026-12-16T16:41:07Z'
-changed_at = '2026-12-16T16:41:07Z'
+changed_at = '2026-12-16T17:27:37Z'
 +++
 
 ## Specification
@@ -38,8 +38,8 @@ Add human/external change attribution, an in-memory unread change feed (`change_
 - Update `default.toml` `[mcp] instructions` with concise guidance on `ask_decision`, `update_decision_status`, and `get_unread_changes`.
 
 ## Acceptance Criteria
-- [ ] `ask_decision`, `list_decisions`, `get_decision`, `update_decision_status`, `delete_decision`, and `search_decisions` work end-to-end with strict allow-list media checks
-- [ ] `get_unread_changes` and `acknowledge_changes` track UI/FS changes across all entities and durable `answered` decisions without echoing MCP writes or dirtying Git
-- [ ] Ambient MCP middleware appends a 1-line unread notice on other tool calls without modifying `StructuredContent`
-- [ ] `get_board_state`, `search_all`, `list_tags`, and config-driven `[media] agent_guidance` work as specified
-- [ ] `just lint test` passes with MCP unit and integration tests
+- [x] `ask_decision`, `list_decisions`, `get_decision`, `update_decision_status`, `delete_decision`, and `search_decisions` work end-to-end with strict allow-list media checks
+- [x] `get_unread_changes` and `acknowledge_changes` track UI/FS changes across all entities and durable `answered` decisions without echoing MCP writes or dirtying Git
+- [x] Ambient MCP middleware appends a 1-line unread notice on other tool calls without modifying `StructuredContent`
+- [x] `get_board_state`, `search_all`, `list_tags`, and config-driven `[media] agent_guidance` work as specified
+- [x] `just lint test` passes with MCP unit and integration tests
