@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -15,7 +16,14 @@ const (
 	DefaultChangeConsumer = "default"
 	// maxChangeLogEntries caps in-memory change_log retention so RAM stays bounded.
 	maxChangeLogEntries = 500
+	// maxChangeCursors caps in-memory change_cursors rows so arbitrary consumer names cannot exhaust RAM.
+	maxChangeCursors = 128
 )
+
+// ErrInvalidConsumer reports that a change-feed consumer name is invalid or too long.
+var ErrInvalidConsumer = errors.New("invalid consumer")
+
+var changeConsumerPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$`)
 
 // ChangeEntry represents one recorded external human change from the Web UI or filesystem.
 type ChangeEntry struct {
@@ -36,8 +44,12 @@ type UnreadChangeSummary struct {
 	Recent    []ChangeEntry `json:"recent"`
 }
 
-func normalizeChangeConsumer(consumer string) string {
-	return cmp.Or(strings.TrimSpace(consumer), DefaultChangeConsumer)
+func normalizeChangeConsumer(consumer string) (string, error) {
+	trimmed := cmp.Or(strings.TrimSpace(consumer), DefaultChangeConsumer)
+	if len(trimmed) > 128 || !changeConsumerPattern.MatchString(trimmed) {
+		return "", fmt.Errorf("%w: consumer %q must be 1-128 characters matching [A-Za-z0-9][A-Za-z0-9._:-]*", ErrInvalidConsumer, trimmed)
+	}
+	return trimmed, nil
 }
 
 // RecordHumanChange appends one change entry to the in-memory change log and
@@ -101,7 +113,10 @@ func (s *Store) RecordHumanChange(ctx context.Context, entry ChangeEntry) (int64
 // When sinceSeq is nil, the stored cursor for consumer (default "default") is used.
 // When entityType is non-empty, only entries for that entity type are returned.
 func (s *Store) ListUnreadChanges(ctx context.Context, consumer string, sinceSeq *int64, entityType string) ([]ChangeEntry, int64, error) {
-	consumer = normalizeChangeConsumer(consumer)
+	consumer, err := normalizeChangeConsumer(consumer)
+	if err != nil {
+		return nil, 0, err
+	}
 	entityType = strings.TrimSpace(entityType)
 
 	s.RLock()
@@ -168,8 +183,12 @@ func (s *Store) ListUnreadChanges(ctx context.Context, consumer string, sinceSeq
 // AcknowledgeChanges advances the in-memory cursor for consumer.
 // When upToSeq is nil, the cursor moves to max(existingCursor, latestSeq).
 // When upToSeq is provided, the cursor is set to max(*upToSeq, 0).
+// At most maxChangeCursors rows are retained; the oldest non-default cursors are pruned.
 func (s *Store) AcknowledgeChanges(ctx context.Context, consumer string, upToSeq *int64) (int64, error) {
-	consumer = normalizeChangeConsumer(consumer)
+	consumer, err := normalizeChangeConsumer(consumer)
+	if err != nil {
+		return 0, err
+	}
 
 	s.Lock()
 	defer s.Unlock()
@@ -198,13 +217,34 @@ func (s *Store) AcknowledgeChanges(ctx context.Context, consumer string, upToSeq
 		target = max(existing, latest)
 	}
 
+	var updatedSeq int64
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(updated_seq), 0) + 1 FROM change_cursors;`).Scan(&updatedSeq); err != nil {
+		return 0, fmt.Errorf("failed to compute change cursor updated_seq: %w", err)
+	}
+
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO change_cursors (consumer, last_seq)
-		VALUES (?, ?)
-		ON CONFLICT(consumer) DO UPDATE SET last_seq = excluded.last_seq;`,
-		consumer, target,
+		INSERT INTO change_cursors (consumer, last_seq, updated_seq)
+		VALUES (?, ?, ?)
+		ON CONFLICT(consumer) DO UPDATE SET
+			last_seq = excluded.last_seq,
+			updated_seq = excluded.updated_seq;`,
+		consumer, target, updatedSeq,
 	); err != nil {
 		return 0, fmt.Errorf("failed to update change cursor for %q: %w", consumer, err)
+	}
+
+	// Keep at most maxChangeCursors rows, always preserving the default consumer.
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM change_cursors
+		WHERE consumer != ?
+		  AND consumer NOT IN (
+			SELECT consumer FROM change_cursors
+			ORDER BY CASE WHEN consumer = ? THEN 1 ELSE 0 END DESC, updated_seq DESC
+			LIMIT ?
+		  );`,
+		DefaultChangeConsumer, DefaultChangeConsumer, maxChangeCursors,
+	); err != nil {
+		return 0, fmt.Errorf("failed to prune change cursors: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -216,7 +256,10 @@ func (s *Store) AcknowledgeChanges(ctx context.Context, consumer string, upToSeq
 // GetUnreadChangeSummary returns the unread count, latest sequence number, and
 // up to maxRecent most recent unread entries for consumer.
 func (s *Store) GetUnreadChangeSummary(ctx context.Context, consumer string, maxRecent int) (UnreadChangeSummary, error) {
-	consumer = normalizeChangeConsumer(consumer)
+	consumer, err := normalizeChangeConsumer(consumer)
+	if err != nil {
+		return UnreadChangeSummary{}, err
+	}
 
 	s.RLock()
 	defer s.RUnlock()

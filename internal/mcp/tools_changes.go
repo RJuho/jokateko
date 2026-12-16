@@ -74,6 +74,11 @@ func (s *Server) registerChangeTools() {
 func (s *Server) toolGetUnreadChanges(ctx context.Context, _ *mcp.CallToolRequest, in GetUnreadChangesInput) (*mcp.CallToolResult, *UnreadChangesOutput, error) {
 	consumer := cmp.Or(strings.TrimSpace(in.Consumer), store.DefaultChangeConsumer)
 
+	changes, latestSeq, err := s.store.ListUnreadChanges(ctx, consumer, in.SinceSeq, in.EntityType)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to list unread changes: %w", err)
+	}
+
 	answered, err := s.store.ListDecisions(ctx, model.DecisionFilter{
 		Status: model.DecisionStatusAnswered,
 	})
@@ -95,11 +100,6 @@ func (s *Server) toolGetUnreadChanges(ctx context.Context, _ *mcp.CallToolReques
 			Tasks:           d.Tasks,
 			Milestones:      d.Milestones,
 		})
-	}
-
-	changes, latestSeq, err := s.store.ListUnreadChanges(ctx, consumer, in.SinceSeq, in.EntityType)
-	if err != nil {
-		return nil, nil, fmt.Errorf("failed to list unread changes: %w", err)
 	}
 
 	if in.Ack {

@@ -378,6 +378,47 @@ func (e *Engine) ResolveAvailability(desc model.MediaDescriptor) bool {
 	return true
 }
 
+// ForgetExternal removes id from the in-memory external media path map so
+// deleted or rolled-back Decisions do not leave stale host path entries in RAM.
+func (e *Engine) ForgetExternal(id string) {
+	if e == nil || id == "" {
+		return
+	}
+	e.mu.Lock()
+	delete(e.external, id)
+	e.mu.Unlock()
+}
+
+// RemoveManagedFile deletes id from the opt-in repository media directory
+// strictly through os.OpenRoot. It is a no-op when [paths].media is unset.
+func (e *Engine) RemoveManagedFile(id string) error {
+	if e == nil || e.mediaRel == "" || e.mediaDirInvalid {
+		return nil
+	}
+	if err := ValidateID(id); err != nil {
+		return err
+	}
+	wsRoot, err := os.OpenRoot(e.workspaceDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = wsRoot.Close() }()
+
+	mRoot, err := wsRoot.OpenRoot(filepath.FromSlash(e.mediaRel))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	defer func() { _ = mRoot.Close() }()
+
+	if err := mRoot.Remove(id); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
 func (e *Engine) openCandidate(desc model.MediaDescriptor) (*os.File, error) {
 	// 1. Opt-in repository media directory strictly contained inside workspaceDir.
 	if e.mediaRel != "" {

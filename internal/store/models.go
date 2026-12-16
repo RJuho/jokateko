@@ -5,8 +5,9 @@
 package store
 
 type ChangeCursor struct {
-	Consumer string `json:"consumer"`
-	LastSeq  int64  `json:"last_seq"`
+	Consumer   string `json:"consumer"`
+	LastSeq    int64  `json:"last_seq"`
+	UpdatedSeq int64  `json:"updated_seq"`
 }
 
 type ChangeLog struct {

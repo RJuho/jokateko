@@ -300,4 +300,47 @@ source_path = "assets/missing.png"
 			t.Fatalf("expected DEC-010 warning, got %+v", diags)
 		}
 	})
+
+	t.Run("DEC-009 unsafe MIME and negative size rejected even when missing_media_severity=ignore", func(t *testing.T) {
+		c := *cfg
+		c.Media.MissingMediaSeverity = "ignore"
+		ctx := baseCtx
+		ctx.Config = &c
+		ctx.MediaEngine = media.New(wsDir, "", c.Media)
+
+		srcUnsafeMIME := `+++
+title = "T"
+summary = "S"
+status = "pending"
+
+[[question_media]]
+id = "261216-0123456789abcdef.png"
+kind = "image"
+mime = "image/svg+xml"
+alt = "Unsafe vector"
++++
+`
+		_, diagsMIME := validator.ValidateDecision("/tmp/261216-svg.md", []byte(srcUnsafeMIME), ctx)
+		if !hasRule(diagsMIME, "DEC-009", validator.SeverityError) {
+			t.Fatalf("expected DEC-009 error for unsafe MIME under ignore mode, got %+v", diagsMIME)
+		}
+
+		srcNegSize := `+++
+title = "T"
+summary = "S"
+status = "pending"
+
+[[question_media]]
+id = "261216-0123456789abcdef.png"
+kind = "image"
+mime = "image/png"
+size = -1
+alt = "Negative size"
++++
+`
+		_, diagsSize := validator.ValidateDecision("/tmp/261216-negsize.md", []byte(srcNegSize), ctx)
+		if !hasRule(diagsSize, "DEC-009", validator.SeverityError) {
+			t.Fatalf("expected DEC-009 error for negative size under ignore mode, got %+v", diagsSize)
+		}
+	})
 }

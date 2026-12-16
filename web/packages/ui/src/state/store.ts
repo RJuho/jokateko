@@ -657,10 +657,52 @@ export function upsertDecision(decision: Decision): void {
 }
 
 export function removeDecision(id: string): void {
-	setDecisions((prev) => prev.filter((d) => d.id !== id))
+	setDecisions((prev) =>
+		prev
+			.filter((d) => d.id !== id)
+			.map((d) =>
+				d.linked_by_decisions?.includes(id)
+					? {
+							...d,
+							linked_by_decisions: d.linked_by_decisions.filter(
+								(refId) => refId !== id,
+							),
+						}
+					: d,
+			),
+	)
 	if (peekActiveDecisionId() === id) {
 		setActiveDecisionId(null)
 	}
+}
+
+/**
+ * Reactively derives the deduplicated, sorted list of decision IDs that
+ * reference `decision`, combining live `decisions()` forward links with any
+ * server-populated `linked_by_decisions` IDs not yet present in the store.
+ */
+export function referencedByDecisionIds(decision: Decision): string[] {
+	const all = decisions()
+	const loaded = new Map<string, Decision>()
+	const ids = new Set<string>()
+
+	for (const d of all) {
+		loaded.set(d.id, d)
+		if (d.id !== decision.id && d.decisions?.includes(decision.id)) {
+			ids.add(d.id)
+		}
+	}
+
+	for (const refId of decision.linked_by_decisions ?? []) {
+		if (refId === decision.id) continue
+		// If the referencing decision is loaded in the store, trust its live
+		// `decisions` array so SSE unlinks update immediately.
+		if (!loaded.has(refId)) {
+			ids.add(refId)
+		}
+	}
+
+	return Array.from(ids).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
 
 export function decisionsLinkedTo(

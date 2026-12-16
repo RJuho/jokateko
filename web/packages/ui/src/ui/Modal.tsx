@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import { createEffect, onSettled } from 'solid-js'
+import { createModalCloseTracker } from './modalClose'
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full'
 export type ModalClosedBy = 'any' | 'closerequest' | 'none'
@@ -89,7 +90,7 @@ function isOutsideRect(e: PointerEvent, el: HTMLElement): boolean {
 export function Modal(props: ModalProps) {
 	let dialogEl: HTMLDialogElement | undefined
 	let previousFocus: HTMLElement | null = null
-	let closingFromProp = false
+	const closeTracker = createModalCloseTracker()
 	let closeSeq = 0
 	let isOpen = false
 
@@ -112,9 +113,10 @@ export function Modal(props: ModalProps) {
 		const seq = ++closeSeq
 		if (supportsTopLayerExit()) {
 			if (dialog.open) {
-				closingFromProp = !notifyOnClose
+				if (!notifyOnClose) {
+					closeTracker.beginProgrammaticClose()
+				}
 				dialog.close()
-				closingFromProp = false
 			}
 			restoreFocus(dialog)
 			await waitForDialogAnimations(dialog, 260)
@@ -136,9 +138,10 @@ export function Modal(props: ModalProps) {
 		}
 		dialog.removeAttribute('data-closing')
 		if (dialog.open) {
-			closingFromProp = !notifyOnClose
+			if (!notifyOnClose) {
+				closeTracker.beginProgrammaticClose()
+			}
 			dialog.close()
-			closingFromProp = false
 		}
 		restoreFocus(dialog)
 		if (seq === closeSeq && !dialog.open) {
@@ -156,6 +159,7 @@ export function Modal(props: ModalProps) {
 
 			if (open) {
 				closeSeq++
+				closeTracker.notifyOpen()
 				dialog.removeAttribute('data-closing')
 				if (!dialog.open) {
 					const active = document.activeElement
@@ -177,9 +181,11 @@ export function Modal(props: ModalProps) {
 
 			function handleClose() {
 				if (!dialog) return
+				const shouldNotify = closeTracker.consumeClose(dialog.open)
+				if (dialog.open) return
 				dialog.returnValue = ''
 				restoreFocus(dialog)
-				if (!closingFromProp) {
+				if (shouldNotify) {
 					props.onClose()
 					if (supportsTopLayerExit()) {
 						const seq = ++closeSeq
@@ -250,9 +256,8 @@ export function Modal(props: ModalProps) {
 			const dialog = dialogEl
 			if (dialog?.open) {
 				dialog.removeAttribute('data-closing')
-				closingFromProp = true
+				closeTracker.beginProgrammaticClose()
 				dialog.close()
-				closingFromProp = false
 			}
 			restoreFocus(dialog)
 		}

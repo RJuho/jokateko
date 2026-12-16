@@ -719,6 +719,26 @@ func ValidateDecision(path string, content []byte, ctx DecisionContext) (*model.
 				Fix:      "Set media 'kind' to 'image' or 'video'.",
 			})
 		}
+		if mimeType := strings.TrimSpace(m.MIME); mimeType != "" && !config.IsSafeMediaMIME(mimeType) {
+			malformed = true
+			diags = append(diags, Diagnostic{
+				RuleID:   "DEC-009",
+				Severity: SeverityError,
+				File:     path,
+				Message:  fmt.Sprintf("%s has unsupported media mime type %q", location, mimeType),
+				Fix:      "Use an allowed safe image or video MIME type.",
+			})
+		}
+		if m.Size < 0 {
+			malformed = true
+			diags = append(diags, Diagnostic{
+				RuleID:   "DEC-009",
+				Severity: SeverityError,
+				File:     path,
+				Message:  fmt.Sprintf("%s has negative media size %d", location, m.Size),
+				Fix:      "Set media 'size' to a non-negative byte count.",
+			})
+		}
 		if m.SourcePath != "" {
 			if err := media.ValidateSourcePath(m.SourcePath); err != nil {
 				malformed = true

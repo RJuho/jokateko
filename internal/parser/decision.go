@@ -218,6 +218,40 @@ func SplitDecisionSections(body string) (question, answer string) {
 	return strings.TrimSpace(strings.Join(qLines, "\n")), strings.TrimSpace(strings.Join(aLines, "\n"))
 }
 
+// HasDecisionSectionHeading reports whether markdown contains an un-fenced
+// top-level "## Question" or "## Answer" H2 heading. Headings inside fenced
+// code blocks (``` or ~~~) are ignored, matching SplitDecisionSections.
+func HasDecisionSectionHeading(markdown string) bool {
+	normalized := strings.ReplaceAll(markdown, "\r\n", "\n")
+	var (
+		inFence   bool
+		fenceChar byte
+		fenceLen  int
+	)
+	for line := range strings.SplitSeq(normalized, "\n") {
+		if inFence {
+			if isClosingFence(line, fenceChar, fenceLen) {
+				inFence = false
+				fenceChar = 0
+				fenceLen = 0
+			}
+			continue
+		}
+		if ch, n, ok := parseOpeningFence(line); ok {
+			inFence = true
+			fenceChar = ch
+			fenceLen = n
+			continue
+		}
+		if heading, ok := parseH2Heading(line); ok {
+			if strings.EqualFold(heading, "Question") || strings.EqualFold(heading, "Answer") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // countLeadingSpaces returns the count of leading space characters (up to 4).
 func countLeadingSpaces(line string) int {
 	n := 0

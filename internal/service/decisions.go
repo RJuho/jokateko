@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/RJuho/jokateko/internal/config"
 	"github.com/RJuho/jokateko/internal/media"
 	"github.com/RJuho/jokateko/internal/model"
 	"github.com/RJuho/jokateko/internal/parser"
@@ -143,8 +144,26 @@ func formatDecisionAnswerSummary(d model.Decision) string {
 	return strings.Join(parts, " — ")
 }
 
-// CreateDecision validates in, allocates a unique ID, and writes the new Decision.
-func (s *Service) CreateDecision(ctx context.Context, in NewDecision) (model.Decision, error) {
+// ValidateNewDecision checks all fields and entity references of in without
+// writing files or mutating the store. Callers that attach media before
+// CreateDecision can invoke this first to avoid unnecessary media work.
+func (s *Service) ValidateNewDecision(ctx context.Context, in NewDecision) error {
+	d, err := s.prepareNewDecision(in)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if explicit := strings.TrimSpace(in.ID); explicit != "" {
+		if err := ValidateID(explicit); err != nil {
+			return err
+		}
+		d.ID = explicit
+	}
+	return s.checkDecisionLocked(ctx, model.Decision{}, &d)
+}
+
+func (s *Service) prepareNewDecision(in NewDecision) (model.Decision, error) {
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
 		return model.Decision{}, invalidf("title is required")
@@ -186,28 +205,7 @@ func (s *Service) CreateDecision(ctx context.Context, in NewDecision) (model.Dec
 		return model.Decision{}, err
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	id, err := allocateID(s.dirs.Decisions, strings.TrimSpace(in.ID), s.datedSlug(title, "decision"), func(id string) bool {
-		_, err := s.store.GetDecision(ctx, id)
-		return err == nil
-	})
-	if err != nil {
-		return model.Decision{}, err
-	}
-
-	now := s.timestamp()
-	var answeredAt, resolvedAt string
-	if status == model.DecisionStatusAnswered {
-		answeredAt = now
-	}
-	if status == model.DecisionStatusResolved {
-		resolvedAt = now
-	}
-
-	d := model.Decision{
-		ID:              id,
+	return model.Decision{
 		Title:           title,
 		Status:          status,
 		Priority:        priority,
@@ -226,9 +224,35 @@ func (s *Service) CreateDecision(ctx context.Context, in NewDecision) (model.Dec
 		QuestionMedia:   trimMediaDescriptors(in.QuestionMedia),
 		Question:        strings.TrimSpace(in.Question),
 		Answer:          strings.TrimSpace(in.Answer),
-		CreatedAt:       now,
-		AnsweredAt:      answeredAt,
-		ResolvedAt:      resolvedAt,
+	}, nil
+}
+
+// CreateDecision validates in, allocates a unique ID, and writes the new Decision.
+func (s *Service) CreateDecision(ctx context.Context, in NewDecision) (model.Decision, error) {
+	d, err := s.prepareNewDecision(in)
+	if err != nil {
+		return model.Decision{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	id, err := allocateID(s.dirs.Decisions, strings.TrimSpace(in.ID), s.datedSlug(d.Title, "decision"), func(id string) bool {
+		_, err := s.store.GetDecision(ctx, id)
+		return err == nil
+	})
+	if err != nil {
+		return model.Decision{}, err
+	}
+
+	now := s.timestamp()
+	d.ID = id
+	d.CreatedAt = now
+	if d.Status == model.DecisionStatusAnswered {
+		d.AnsweredAt = now
+	}
+	if d.Status == model.DecisionStatusResolved {
+		d.ResolvedAt = now
 	}
 
 	if err := s.checkDecisionLocked(ctx, model.Decision{}, &d); err != nil {
@@ -352,6 +376,9 @@ func (s *Service) AnswerDecision(ctx context.Context, id string, in AnswerDecisi
 	if len(selected) == 0 && answer == "" {
 		return model.Decision{}, invalidf("at least one selected option or a non-empty answer comment is required")
 	}
+	if err := validateDecisionSectionText("answer", answer); err != nil {
+		return model.Decision{}, err
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -389,6 +416,10 @@ func (s *Service) UpdateDecisionStatus(ctx context.Context, id string, status mo
 	if status == model.DecisionStatusAnswered && !allowAnswered {
 		return model.Decision{}, invalidf("status %q cannot be set through this operation; submit an answer instead", status)
 	}
+	trimmedNote := strings.TrimSpace(note)
+	if err := validateDecisionSectionText("note", trimmedNote); err != nil {
+		return model.Decision{}, err
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -405,7 +436,7 @@ func (s *Service) UpdateDecisionStatus(ctx context.Context, id string, status mo
 	if status == model.DecisionStatusAnswered && d.AnsweredAt == "" {
 		d.AnsweredAt = s.timestamp()
 	}
-	if trimmedNote := strings.TrimSpace(note); trimmedNote != "" {
+	if trimmedNote != "" {
 		if strings.TrimSpace(d.Answer) == "" {
 			d.Answer = trimmedNote
 		} else {
@@ -439,9 +470,36 @@ func (s *Service) DeleteDecision(ctx context.Context, id string, force bool) err
 	if err := s.store.DeleteDecision(ctx, id); err != nil {
 		return fmt.Errorf("failed to delete decision from store: %w", err)
 	}
+	if s.media != nil {
+		for _, mediaID := range collectDecisionMediaIDs(d) {
+			if _, referenced := s.store.FindDecisionMedia(ctx, mediaID); !referenced {
+				s.media.ForgetExternal(mediaID)
+			}
+		}
+	}
 	s.notify("decision.deleted", map[string]string{"id": id})
 	s.recordHumanChange(ctx, "decision.deleted", "decision", d.ID, d.Title, d.Summary)
 	return nil
+}
+
+func collectDecisionMediaIDs(d model.Decision) []string {
+	var ids []string
+	seen := make(map[string]bool)
+	add := func(m model.MediaDescriptor) {
+		if m.ID != "" && !seen[m.ID] {
+			seen[m.ID] = true
+			ids = append(ids, m.ID)
+		}
+	}
+	for _, m := range d.QuestionMedia {
+		add(m)
+	}
+	for _, opt := range d.Options {
+		for _, m := range opt.Media {
+			add(m)
+		}
+	}
+	return ids
 }
 
 // checkDecisionLinksConflictLocked returns ErrConflict when Decisions link to
@@ -518,6 +576,12 @@ func (s *Service) checkDecisionLocked(ctx context.Context, prev model.Decision, 
 		return invalidf("invalid decision status %q; expected pending, answered, resolved, or dismissed", d.Status)
 	}
 	if err := validateSelection(d.SelectionMode, d.Options, d.SelectedOptions); err != nil {
+		return err
+	}
+	if err := validateDecisionSectionText("question", d.Question); err != nil {
+		return err
+	}
+	if err := validateDecisionSectionText("answer", d.Answer); err != nil {
 		return err
 	}
 	if err := validateMediaList("question_media", d.QuestionMedia); err != nil {
@@ -668,6 +732,13 @@ func validateSelection(mode model.SelectionMode, options []model.DecisionOption,
 	return nil
 }
 
+func validateDecisionSectionText(field, text string) error {
+	if parser.HasDecisionSectionHeading(text) {
+		return invalidf("%s must not contain an un-fenced '## Question' or '## Answer' heading", field)
+	}
+	return nil
+}
+
 func validateMediaList(location string, items []model.MediaDescriptor) error {
 	for i, m := range items {
 		if err := media.ValidateID(m.ID); err != nil {
@@ -675,6 +746,15 @@ func validateMediaList(location string, items []model.MediaDescriptor) error {
 		}
 		if !m.Kind.IsValid() {
 			return invalidf("%s[%d]: invalid media kind %q", location, i, m.Kind)
+		}
+		if strings.TrimSpace(m.Alt) == "" {
+			return invalidf("%s[%d]: alt text is required", location, i)
+		}
+		if m.Size < 0 {
+			return invalidf("%s[%d]: media size %d must not be negative", location, i, m.Size)
+		}
+		if m.MIME != "" && !config.IsSafeMediaMIME(m.MIME) {
+			return invalidf("%s[%d]: unsupported media mime type %q", location, i, m.MIME)
 		}
 		if m.SourcePath != "" {
 			if err := media.ValidateSourcePath(m.SourcePath); err != nil {

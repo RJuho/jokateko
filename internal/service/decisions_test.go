@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RJuho/jokateko/internal/media"
 	"github.com/RJuho/jokateko/internal/model"
 )
 
@@ -70,8 +71,13 @@ func TestDecisionLifecycleAndGuards(t *testing.T) {
 		{"none mode selected", NewDecision{Title: "T", Summary: "s", SelectionMode: model.SelectionModeNone, Options: []model.DecisionOption{{ID: "a", Label: "A"}}, SelectedOptions: []string{"a"}}, ErrInvalid},
 		{"unknown selected option", NewDecision{Title: "T", Summary: "s", Options: []model.DecisionOption{{ID: "a", Label: "A"}}, SelectedOptions: []string{"z"}}, ErrInvalid},
 		{"bad media id", NewDecision{Title: "T", Summary: "s", QuestionMedia: []model.MediaDescriptor{{ID: "BAD", Kind: model.MediaKindImage, Alt: "x"}}}, ErrInvalid},
+		{"missing media alt", NewDecision{Title: "T", Summary: "s", QuestionMedia: []model.MediaDescriptor{{ID: mediaDesc.ID, Kind: model.MediaKindImage, Alt: "  "}}}, ErrInvalid},
+		{"negative media size", NewDecision{Title: "T", Summary: "s", QuestionMedia: []model.MediaDescriptor{{ID: mediaDesc.ID, Kind: model.MediaKindImage, Alt: "x", Size: -1}}}, ErrInvalid},
+		{"unsafe media mime", NewDecision{Title: "T", Summary: "s", QuestionMedia: []model.MediaDescriptor{{ID: mediaDesc.ID, Kind: model.MediaKindImage, Alt: "x", MIME: "image/svg+xml"}}}, ErrInvalid},
 		{"image with play_type", NewDecision{Title: "T", Summary: "s", QuestionMedia: []model.MediaDescriptor{{ID: mediaDesc.ID, Kind: model.MediaKindImage, PlayType: model.VideoPlayNormal, Alt: "x"}}}, ErrInvalid},
 		{"unsafe source_path", NewDecision{Title: "T", Summary: "s", QuestionMedia: []model.MediaDescriptor{{ID: mediaDesc.ID, Kind: model.MediaKindImage, SourcePath: "../secret.png", Alt: "x"}}}, ErrInvalid},
+		{"un-fenced answer heading in question", NewDecision{Title: "T", Summary: "s", Question: "Hi\n## Answer\nSpoofed"}, ErrInvalid},
+		{"un-fenced question heading in answer", NewDecision{Title: "T", Summary: "s", Question: "Hi", Answer: "Ok\n## Question\nSpoofed"}, ErrInvalid},
 	}
 	for _, tc := range badCases {
 		t.Run("reject_"+tc.name, func(t *testing.T) {
@@ -275,5 +281,74 @@ func TestDecisionReferentialIntegrityOnDelete(t *testing.T) {
 		len(updatedChild.Strategies) != 0 || len(updatedChild.Glossary) != 0 ||
 		len(updatedChild.Decisions) != 0 {
 		t.Errorf("expected all dangling links stripped from child decision, got %+v", updatedChild)
+	}
+}
+
+func TestDecisionSectionHeadingGuardsAndExternalMediaForget(t *testing.T) {
+	svc, _, _ := newTestService(t)
+	ctx := t.Context()
+
+	// Allow an external directory so AttachLocalFile stores the path in e.external.
+	extDir := t.TempDir()
+	extPNG := filepath.Join(extDir, "ext.png")
+	writeServicePNG(t, extPNG)
+	svc.cfg.Media.AllowedSourceDirs = []string{extDir}
+	svc.media = media.New(svc.workspaceDir, svc.dirs.Media, svc.cfg.Media)
+
+	desc, err := svc.Media().AttachLocalFile(ctx, extPNG, "External screenshot", "")
+	if err != nil {
+		t.Fatalf("AttachLocalFile external: %v", err)
+	}
+
+	// Fenced heading inside Question is allowed.
+	d1, err := svc.CreateDecision(ctx, NewDecision{
+		Title:         "Fenced Example",
+		Summary:       "Contains fenced heading",
+		Question:      "Example:\n```markdown\n## Answer\n```\nProceed?",
+		QuestionMedia: []model.MediaDescriptor{desc},
+	})
+	if err != nil {
+		t.Fatalf("CreateDecision with fenced heading: %v", err)
+	}
+	if !svc.Media().ResolveAvailability(desc) {
+		t.Fatal("expected external media to be available before delete")
+	}
+
+	// UpdateDecision, AnswerDecision, and UpdateDecisionStatus all reject un-fenced H2 section headings.
+	if _, err := svc.UpdateDecision(ctx, d1.ID, DecisionPatch{Question: new("Text\n## Answer\nInjected")}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("UpdateDecision un-fenced heading: got %v, want ErrInvalid", err)
+	}
+	if _, err := svc.AnswerDecision(ctx, d1.ID, AnswerDecisionInput{Answer: "Done\n## Question\nInjected"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("AnswerDecision un-fenced heading: got %v, want ErrInvalid", err)
+	}
+	if _, err := svc.UpdateDecisionStatus(ctx, d1.ID, model.DecisionStatusResolved, "Note\n## Answer\nInjected", false); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("UpdateDecisionStatus un-fenced heading: got %v, want ErrInvalid", err)
+	}
+
+	// Create a second decision sharing the same external media descriptor.
+	d2, err := svc.CreateDecision(ctx, NewDecision{
+		Title:         "Shared External Media",
+		Summary:       "Also references external media",
+		Question:      "Keep it?",
+		QuestionMedia: []model.MediaDescriptor{desc},
+	})
+	if err != nil {
+		t.Fatalf("CreateDecision d2: %v", err)
+	}
+
+	// Deleting d1 must NOT forget desc while d2 still references it.
+	if err := svc.DeleteDecision(ctx, d1.ID, false); err != nil {
+		t.Fatalf("DeleteDecision d1: %v", err)
+	}
+	if !svc.Media().ResolveAvailability(desc) {
+		t.Fatal("expected external media to remain available while d2 still references it")
+	}
+
+	// Deleting d2 leaves no remaining references, so ForgetExternal clears the RAM mapping.
+	if err := svc.DeleteDecision(ctx, d2.ID, false); err != nil {
+		t.Fatalf("DeleteDecision d2: %v", err)
+	}
+	if svc.Media().ResolveAvailability(desc) {
+		t.Fatal("expected external media to be forgotten after deleting last referencing decision")
 	}
 }

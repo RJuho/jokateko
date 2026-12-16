@@ -180,22 +180,34 @@ func (s *Server) registerDecisionTools() {
 	}, s.toolDeleteDecision)
 }
 
+func maxBacktickRun(s string) int {
+	maxRun, cur := 0, 0
+	for i := range len(s) {
+		if s[i] == '`' {
+			cur++
+			maxRun = max(maxRun, cur)
+		} else {
+			cur = 0
+		}
+	}
+	return maxRun
+}
+
 func appendMermaidBlock(markdown, mermaid string) string {
 	md := strings.TrimSpace(markdown)
 	diagram := strings.TrimSpace(mermaid)
 	if diagram == "" {
 		return md
 	}
-	if !strings.HasPrefix(diagram, "```") {
-		diagram = "```mermaid\n" + diagram + "\n```"
-	}
+	fence := strings.Repeat("`", max(3, maxBacktickRun(diagram)+1))
+	block := fence + "mermaid\n" + diagram + "\n" + fence
 	if md == "" {
-		return diagram
+		return block
 	}
-	return md + "\n\n" + diagram
+	return md + "\n\n" + block
 }
 
-func (s *Server) attachDecisionMedia(ctx context.Context, location string, items []DecisionMediaInput) ([]model.MediaDescriptor, error) {
+func (s *Server) attachDecisionMedia(ctx context.Context, location string, items []DecisionMediaInput, attached *[]model.MediaDescriptor) ([]model.MediaDescriptor, error) {
 	if len(items) == 0 {
 		return nil, nil
 	}
@@ -210,6 +222,9 @@ func (s *Server) attachDecisionMedia(ctx context.Context, location string, items
 			return nil, fmt.Errorf("%s[%d]: %w", location, i, err)
 		}
 		out = append(out, desc)
+		if attached != nil {
+			*attached = append(*attached, desc)
+		}
 	}
 	return out, nil
 }
@@ -299,28 +314,20 @@ func (s *Server) toolAskDecision(ctx context.Context, _ *mcp.CallToolRequest, in
 		return nil, nil, errors.New("question is required")
 	}
 
-	questionMedia, err := s.attachDecisionMedia(ctx, "media", in.Media)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	options := make([]model.DecisionOption, 0, len(in.Options))
+	// Build options without media first so core Decision metadata and entity links
+	// are validated before attaching or copying any local media files.
+	options := make([]model.DecisionOption, len(in.Options))
 	for i, opt := range in.Options {
-		optMedia, err := s.attachDecisionMedia(ctx, fmt.Sprintf("options[%d].media", i), opt.Media)
-		if err != nil {
-			return nil, nil, err
-		}
-		options = append(options, model.DecisionOption{
+		options[i] = model.DecisionOption{
 			ID:          opt.ID,
 			Label:       opt.Label,
 			Recommended: opt.Recommended,
 			Current:     opt.Current,
 			Description: appendMermaidBlock(opt.Description, opt.Mermaid),
-			Media:       optMedia,
-		})
+		}
 	}
 
-	dec, err := s.svc.CreateDecision(ctx, service.NewDecision{
+	newDec := service.NewDecision{
 		Title:         in.Title,
 		Status:        model.DecisionStatusPending,
 		Priority:      model.Priority(in.Priority),
@@ -334,12 +341,50 @@ func (s *Server) toolAskDecision(ctx context.Context, _ *mcp.CallToolRequest, in
 		Glossary:      in.Glossary,
 		Decisions:     in.Decisions,
 		Tags:          in.Tags,
-		QuestionMedia: questionMedia,
 		Question:      appendMermaidBlock(in.Question, in.Mermaid),
-	})
+	}
+
+	if err := s.svc.ValidateNewDecision(ctx, newDec); err != nil {
+		return nil, nil, err
+	}
+
+	// Roll back any newly attached media (managed copies or external RAM entries)
+	// if a subsequent attachment or CreateDecision fails.
+	var (
+		attached  []model.MediaDescriptor
+		committed bool
+	)
+	defer func() {
+		if committed || len(attached) == 0 || s.svc.Media() == nil {
+			return
+		}
+		for _, desc := range attached {
+			if _, referenced := s.store.FindDecisionMedia(ctx, desc.ID); !referenced {
+				s.svc.Media().ForgetExternal(desc.ID)
+				_ = s.svc.Media().RemoveManagedFile(desc.ID)
+			}
+		}
+	}()
+
+	questionMedia, err := s.attachDecisionMedia(ctx, "media", in.Media, &attached)
 	if err != nil {
 		return nil, nil, err
 	}
+	newDec.QuestionMedia = questionMedia
+
+	for i, opt := range in.Options {
+		optMedia, err := s.attachDecisionMedia(ctx, fmt.Sprintf("options[%d].media", i), opt.Media, &attached)
+		if err != nil {
+			return nil, nil, err
+		}
+		newDec.Options[i].Media = optMedia
+	}
+
+	dec, err := s.svc.CreateDecision(ctx, newDec)
+	if err != nil {
+		return nil, nil, err
+	}
+	committed = true
 	return nil, toDecisionDetail(dec), nil
 }
 

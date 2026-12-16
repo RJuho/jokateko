@@ -4,14 +4,15 @@
 
 A local, Markdown-driven Kanban board for developers and their AI agents.
 
-Tasks, milestones, architecture strategies and glossary terms are plain Markdown files in your repository's `.jokateko/` folder. They are versioned, reviewed and merged like code. Jokateko indexes them, serves a live board in your browser, and gives AI agents the same data through a built-in MCP server.
+Tasks, milestones, decisions, architecture strategies and glossary terms are plain Markdown files in your repository's `.jokateko/` folder. They are versioned, reviewed and merged like code. Jokateko indexes them, serves a live board in your browser, and gives AI agents the same data through a built-in MCP server.
 
 ## Features
 
 - **Live board and calendar.** Drag cards between columns, filter, search, and plan by due date. Edits are written straight back to the Markdown files.
+- **Async Decisions.** AI agents ask structured single/multi-select questions via MCP (with Markdown, Mermaid, and read-only local images or HTTP Range video clips) linked to tasks, strategies, glossary terms, and other decisions. Humans answer in the Web UI, and agents receive unread-change notices automatically on subsequent MCP calls.
 - **Strategies and glossary.** Tiered architecture rules and shared terminology, so humans and agents load only the context they need.
 - **Built-in MCP server.** `jokateko mcp` gives agents safe, validated tools. It shares one board with a running `serve`, or works on its own.
-- **Static export.** `jokateko build` writes the whole board to one self-contained HTML file.
+- **Static export.** `jokateko build` writes the whole board (including read-only Decisions without embedded binary media) to one self-contained HTML file.
 - **CI linting.** `jokateko parse` validates frontmatter, references and dependency cycles.
 - **One binary.** Pure Go with zero CGO, no runtime dependencies, for Linux, macOS and Windows.
 

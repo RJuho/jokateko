@@ -1,13 +1,13 @@
 +++
 title = 'Verify Decisions E2E, accessibility, security, and update docs'
-status = 'backlog'
+status = 'in_review'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['docs', 'e2e', 'security', 'testing']
 summary = 'Add Playwright E2E and axe-core WCAG tests for Decisions, run security audit, update architecture strategies, and verify full gates.'
-dependencies = ['261216-implement-human-change-feed-and-decision', '261216-implement-decisions-web-ui-media-viewer', '261216-add-decisions-support-to-static-html-exp']
+dependencies = ['261216-add-decisions-support-to-static-html-exp', '261216-implement-decisions-web-ui-media-viewer', '261216-implement-human-change-feed-and-decision']
 created_at = '2026-12-16T16:41:24Z'
-changed_at = '2026-12-16T16:41:24Z'
+changed_at = '2026-12-16T18:03:54Z'
 +++
 
 ## Specification
@@ -31,8 +31,8 @@ Complete end-to-end Playwright testing, `@axe-core/playwright` WCAG 2.0/2.1 A/AA
 - Run `just check`, `just e2e-test`, `jokateko parse`, and `just install`.
 
 ## Acceptance Criteria
-- [ ] `tests/e2e/decisions.spec.ts` passes all live, HTTP 206 Range, unread MCP, missing-media, and static export scenarios
-- [ ] `tests/e2e/accessibility.spec.ts` passes WCAG 2.0/2.1 A/AA checks on Decisions views across all three themes
-- [ ] `security-reviewer` reports zero blocker or major findings
-- [ ] All affected Jokateko strategies and `README.md` are updated and `jokateko parse` exits 0
-- [ ] `just check`, `just e2e-test`, and `just install` succeed
+- [x] `tests/e2e/decisions.spec.ts` passes all live, HTTP 206 Range, unread MCP, missing-media, and static export scenarios
+- [x] `tests/e2e/accessibility.spec.ts` passes WCAG 2.0/2.1 A/AA checks on Decisions views across all three themes
+- [x] `security-reviewer` reports zero blocker or major findings
+- [x] All affected Jokateko strategies and `README.md` are updated and `jokateko parse` exits 0
+- [x] `just check`, `just e2e-test`, and `just install` succeed

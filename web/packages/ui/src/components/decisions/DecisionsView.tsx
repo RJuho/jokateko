@@ -8,6 +8,7 @@ import {
 	filters,
 	glossary,
 	milestones,
+	referencedByDecisionIds,
 	strategies,
 	tasks,
 } from '../../state/store'
@@ -42,14 +43,14 @@ function compareDecisionsForList(a: Decision, b: Decision): number {
 	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }
 
-function countLinkedItems(d: Decision): number {
+function countLinkedItems(d: Decision, referencedByCount?: number): number {
 	return (
 		(d.tasks?.length ?? 0)
 		+ (d.milestones?.length ?? 0)
 		+ (d.strategies?.length ?? 0)
 		+ (d.glossary?.length ?? 0)
 		+ (d.decisions?.length ?? 0)
-		+ (d.linked_by_decisions?.length ?? 0)
+		+ (referencedByCount ?? referencedByDecisionIds(d).length)
 	)
 }
 
@@ -351,8 +352,9 @@ export function DecisionsView() {
 }
 
 function DecisionDetail(props: { decision: Decision; locale?: string }) {
+	const referencedBy = createMemo(() => referencedByDecisionIds(props.decision))
 	const hasLinkedEntities = createMemo(
-		() => countLinkedItems(props.decision) > 0,
+		() => countLinkedItems(props.decision, referencedBy().length) > 0,
 	)
 
 	const hasQuestionContent = createMemo(
@@ -699,14 +701,14 @@ function DecisionDetail(props: { decision: Decision; locale?: string }) {
 							</div>
 						</Show>
 
-						<Show when={(props.decision.linked_by_decisions?.length ?? 0) > 0}>
+						<Show when={referencedBy().length > 0}>
 							<div
 								class='jk-decision-refby-group'
 								data-testid='decision-referenced-by'
 							>
 								<h3 class='jk-section-label'>{t('decision_referenced_by')}</h3>
 								<div class='jk-decision-link-chips'>
-									<For each={props.decision.linked_by_decisions ?? []}>
+									<For each={referencedBy()}>
 										{(decId) => (
 											<button
 												type='button'

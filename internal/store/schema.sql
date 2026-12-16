@@ -131,5 +131,6 @@ CREATE TABLE IF NOT EXISTS change_log (
 
 CREATE TABLE IF NOT EXISTS change_cursors (
     consumer TEXT PRIMARY KEY NOT NULL,
-    last_seq INTEGER NOT NULL DEFAULT 0
+    last_seq INTEGER NOT NULL DEFAULT 0,
+    updated_seq INTEGER NOT NULL DEFAULT 0
 );

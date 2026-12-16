@@ -116,8 +116,12 @@ function TaskDetailDialog(props: {
 
 	function closeModal() {
 		setActiveTaskDetailId(null)
-		if (activeTab() === 'calendar') {
+		const tab = activeTab()
+		if (tab === 'calendar') {
 			navigateToCalendar()
+			return
+		}
+		if (tab !== 'board') {
 			return
 		}
 		const activeMilestone = filters().selectedMilestone

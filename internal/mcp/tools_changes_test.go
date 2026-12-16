@@ -465,4 +465,15 @@ func TestMCP_OriginUIRecordsAllEntityMutations(t *testing.T) {
 	if fsDecChanges.UnreadCount != 1 || fsDecChanges.Changes[0].Source != "fs" || fsDecChanges.Changes[0].Event != "decision.deleted" {
 		t.Fatalf("unexpected fs decision delete change: %+v", fsDecChanges.Changes)
 	}
+
+	// Verify invalid/oversized consumer names are rejected by both change tools.
+	_, err = callToolJSON[internalmcp.UnreadChangesOutput](t, session, "get_unread_changes", internalmcp.GetUnreadChangesInput{
+		Consumer: "../bad",
+	})
+	expectToolError(t, err, "invalid consumer")
+
+	_, err = callToolJSON[internalmcp.AcknowledgeChangesOutput](t, session, "acknowledge_changes", internalmcp.AcknowledgeChangesInput{
+		Consumer: strings.Repeat("x", 129),
+	})
+	expectToolError(t, err, "invalid consumer")
 }

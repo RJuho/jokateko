@@ -1,7 +1,9 @@
 package store_test
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/RJuho/jokateko/internal/store"
@@ -198,5 +200,121 @@ func TestChangeFeed_BoundedPruning500(t *testing.T) {
 	}
 	if entries[0].Seq != 26 || entries[len(entries)-1].Seq != 525 {
 		t.Fatalf("kept seq range = [%d..%d], want [26..525]", entries[0].Seq, entries[len(entries)-1].Seq)
+	}
+}
+
+func TestChangeFeed_ConsumerValidation(t *testing.T) {
+	ctx := t.Context()
+	st, err := store.OpenMemory()
+	if err != nil {
+		t.Fatalf("OpenMemory: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	invalid := []string{
+		strings.Repeat("a", 129),
+		"-leading-dash",
+		".leading-dot",
+		"has space",
+		"path/traversal",
+		"bad;sql",
+		"bad\nline",
+	}
+	for _, consumer := range invalid {
+		if _, _, err := st.ListUnreadChanges(ctx, consumer, nil, ""); !errors.Is(err, store.ErrInvalidConsumer) {
+			t.Errorf("ListUnreadChanges(%q): got %v, want ErrInvalidConsumer", consumer, err)
+		}
+		if _, err := st.AcknowledgeChanges(ctx, consumer, nil); !errors.Is(err, store.ErrInvalidConsumer) {
+			t.Errorf("AcknowledgeChanges(%q): got %v, want ErrInvalidConsumer", consumer, err)
+		}
+		if _, err := st.GetUnreadChangeSummary(ctx, consumer, 3); !errors.Is(err, store.ErrInvalidConsumer) {
+			t.Errorf("GetUnreadChangeSummary(%q): got %v, want ErrInvalidConsumer", consumer, err)
+		}
+	}
+
+	valid := []string{
+		"",
+		"   ",
+		"default",
+		"agent:coder-1.2_a",
+		strings.Repeat("z", 128),
+	}
+	for _, consumer := range valid {
+		if _, _, err := st.ListUnreadChanges(ctx, consumer, nil, ""); err != nil {
+			t.Errorf("ListUnreadChanges(%q) unexpected error: %v", consumer, err)
+		}
+		if _, err := st.AcknowledgeChanges(ctx, consumer, nil); err != nil {
+			t.Errorf("AcknowledgeChanges(%q) unexpected error: %v", consumer, err)
+		}
+		if _, err := st.GetUnreadChangeSummary(ctx, consumer, 3); err != nil {
+			t.Errorf("GetUnreadChangeSummary(%q) unexpected error: %v", consumer, err)
+		}
+	}
+}
+
+func TestChangeFeed_BoundedCursors128(t *testing.T) {
+	ctx := t.Context()
+	st, err := store.OpenMemory()
+	if err != nil {
+		t.Fatalf("OpenMemory: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	seq, err := st.RecordHumanChange(ctx, store.ChangeEntry{
+		Source:     "ui",
+		Event:      "task.updated",
+		EntityType: "task",
+		EntityID:   "261216-cursor-cap",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Acknowledge "default" first so it is the oldest cursor by updated_seq.
+	if _, err := st.AcknowledgeChanges(ctx, store.DefaultChangeConsumer, new(seq)); err != nil {
+		t.Fatal(err)
+	}
+
+	// Acknowledge 150 distinct non-default consumers.
+	for i := range 150 {
+		name := fmt.Sprintf("consumer-%03d", i+1)
+		if _, err := st.AcknowledgeChanges(ctx, name, new(seq)); err != nil {
+			t.Fatalf("AcknowledgeChanges(%s): %v", name, err)
+		}
+	}
+
+	var count int
+	if err := st.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM change_cursors;`).Scan(&count); err != nil {
+		t.Fatalf("count change_cursors: %v", err)
+	}
+	if count != 128 {
+		t.Fatalf("change_cursors row count = %d, want 128", count)
+	}
+
+	// "default" MUST still be preserved (sees 0 unread).
+	defUnread, _, err := st.ListUnreadChanges(ctx, store.DefaultChangeConsumer, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(defUnread) != 0 {
+		t.Fatalf("expected default cursor to be preserved (0 unread), got %d unread", len(defUnread))
+	}
+
+	// Oldest non-default consumer ("consumer-001") was pruned (reverts to cursor 0 -> sees 1 unread).
+	evictedUnread, _, err := st.ListUnreadChanges(ctx, "consumer-001", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evictedUnread) != 1 {
+		t.Fatalf("expected oldest consumer-001 to be pruned (1 unread), got %d", len(evictedUnread))
+	}
+
+	// Newest non-default consumer ("consumer-150") is retained (sees 0 unread).
+	newestUnread, _, err := st.ListUnreadChanges(ctx, "consumer-150", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(newestUnread) != 0 {
+		t.Fatalf("expected newest consumer-150 to be retained (0 unread), got %d", len(newestUnread))
 	}
 }

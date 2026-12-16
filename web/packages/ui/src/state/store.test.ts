@@ -23,6 +23,7 @@ import {
 	initFromSnapshot,
 	mode,
 	pendingDecisionsCount,
+	referencedByDecisionIds,
 	removeDecision,
 	removeTask,
 	resetFilters,
@@ -709,6 +710,82 @@ describe('Solid 2.0 State Store', () => {
 		flush()
 		assert.equal(activeDecisionId(), null)
 		assert.equal(decisions().length, 1)
+
+		setDecisions([])
+		flush()
+	})
+
+	it('reactively derives referencedByDecisionIds on live upsert, unlink, and delete', () => {
+		setDecisions([
+			{
+				id: '261216-root-dec',
+				title: 'Root Decision',
+				status: 'answered',
+				priority: 'high',
+				summary: 'Initial choice',
+				selection_mode: 'single',
+				linked_by_decisions: ['261216-initial-ref'],
+				tags: [],
+			},
+			{
+				id: '261216-initial-ref',
+				title: 'Initial Referencer',
+				status: 'pending',
+				priority: 'medium',
+				summary: 'Already linked at initial load',
+				selection_mode: 'none',
+				decisions: ['261216-root-dec'],
+				tags: [],
+			},
+		])
+		flush()
+
+		const getRoot = () => {
+			const item = decisions().find((d) => d.id === '261216-root-dec')
+			assert.ok(item)
+			return item
+		}
+
+		assert.deepEqual(referencedByDecisionIds(getRoot()), ['261216-initial-ref'])
+
+		// 1. Live SSE adds a follow-up decision linking to root without updating root's payload
+		upsertDecision({
+			id: '261216-followup-dec',
+			title: 'Follow-up Decision',
+			status: 'pending',
+			priority: 'medium',
+			summary: 'Added later via SSE',
+			selection_mode: 'none',
+			decisions: ['261216-root-dec'],
+			tags: [],
+		})
+		flush()
+		assert.deepEqual(referencedByDecisionIds(getRoot()), [
+			'261216-followup-dec',
+			'261216-initial-ref',
+		])
+
+		// 2. Live SSE updates initial referencer to remove its link to root
+		upsertDecision({
+			id: '261216-initial-ref',
+			title: 'Initial Referencer',
+			status: 'pending',
+			priority: 'medium',
+			summary: 'Unlinked from root',
+			selection_mode: 'none',
+			decisions: [],
+			tags: [],
+		})
+		flush()
+		assert.deepEqual(referencedByDecisionIds(getRoot()), [
+			'261216-followup-dec',
+		])
+
+		// 3. Live SSE deletes both referencers: no stale ghost IDs remain
+		removeDecision('261216-initial-ref')
+		removeDecision('261216-followup-dec')
+		flush()
+		assert.deepEqual(referencedByDecisionIds(getRoot()), [])
 
 		setDecisions([])
 		flush()

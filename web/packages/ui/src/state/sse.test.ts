@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { flush } from 'solid-js'
 import { startSSE, stopSSE } from './sse'
-import { decisions, setDecisions } from './store'
+import { decisions, referencedByDecisionIds, setDecisions } from './store'
 
 type Listener = (e: { data: string }) => void
 
@@ -98,6 +98,51 @@ describe('SSE live sync', () => {
 		es.emit('decision.deleted', { id: '261216-sse-dec' })
 		flush()
 		assert.equal(decisions().length, 0)
+	})
+
+	it('updates referencedByDecisionIds live when a follow-up decision arrives or is deleted over SSE', () => {
+		setDecisions([
+			{
+				id: '261216-d1',
+				title: 'Decision 1',
+				status: 'pending',
+				priority: 'high',
+				summary: 'First decision',
+				selection_mode: 'single',
+				tags: [],
+			},
+		])
+		flush()
+
+		startSSE()
+		const es = FakeEventSource.last as FakeEventSource
+
+		const d1 = () => {
+			const item = decisions().find((d) => d.id === '261216-d1')
+			assert.ok(item)
+			return item
+		}
+		assert.deepEqual(referencedByDecisionIds(d1()), [])
+
+		es.emit('decision.created', {
+			id: '261216-d2',
+			title: 'Decision 2',
+			status: 'pending',
+			priority: 'medium',
+			summary: 'Links to D1',
+			selection_mode: 'none',
+			decisions: ['261216-d1'],
+			tags: [],
+		})
+		flush()
+		assert.deepEqual(referencedByDecisionIds(d1()), ['261216-d2'])
+
+		es.emit('decision.deleted', { id: '261216-d2' })
+		flush()
+		assert.deepEqual(referencedByDecisionIds(d1()), [])
+
+		setDecisions([])
+		flush()
 	})
 
 	it('coalesces task events into a single milestone refetch', async () => {

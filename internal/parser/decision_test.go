@@ -227,3 +227,26 @@ func TestSplitDecisionSectionsEdgeCases(t *testing.T) {
 		t.Errorf("answer leaked into question:\n%s", q)
 	}
 }
+
+func TestHasDecisionSectionHeading(t *testing.T) {
+	tests := []struct {
+		name string
+		md   string
+		want bool
+	}{
+		{"plain text", "Just a question\n\n## Details\nMore info", false},
+		{"un-fenced answer heading", "Intro\n## Answer\nInjected", true},
+		{"un-fenced question heading case-insensitive", "Intro\n## question\nInjected", true},
+		{"fenced backticks ignored", "Example:\n```markdown\n## Answer\n## Question\n```\nDone", false},
+		{"fenced tildes ignored", "Example:\n~~~\n## Answer\n~~~\nDone", false},
+		{"4-backtick fence protects inner triple backticks", "````mermaid\nA[\"```\"] --> B\n```\n## Answer\nFake\n````", false},
+		{"heading after closed fence detected", "```md\n## Answer\n```\n## Answer\nReal breakout", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := parser.HasDecisionSectionHeading(tc.md); got != tc.want {
+				t.Fatalf("HasDecisionSectionHeading = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
