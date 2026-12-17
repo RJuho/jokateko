@@ -22,6 +22,7 @@ func TestNewSuppressionCacheDefaultTTL(t *testing.T) {
 func expire(c *SuppressionCache, path string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	path = filepath.Clean(path)
 	e := c.entries[path]
 	e.expiresAt = time.Now().Add(-time.Second)
 	c.entries[path] = e
@@ -74,6 +75,30 @@ func TestShouldSuppressExpiredEntries(t *testing.T) {
 	}
 	if c.ShouldSuppressDelete("/d") {
 		t.Error("expired delete must not be suppressed")
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.entries["/w"]; ok {
+		t.Error("expired write entry should be cleaned up on check")
+	}
+	if _, ok := c.entries["/d"]; ok {
+		t.Error("expired delete entry should be cleaned up on check")
+	}
+}
+
+func TestShouldSuppressHashMismatchDeletesEntry(t *testing.T) {
+	c := NewSuppressionCache(time.Minute)
+	c.RecordWrite("/w", []byte("orig"))
+
+	if c.ShouldSuppressWrite("/w", []byte("edited")) {
+		t.Fatal("mismatched hash must not be suppressed")
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.entries["/w"]; ok {
+		t.Error("stale write entry should be removed on hash mismatch")
 	}
 }
 

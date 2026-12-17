@@ -489,3 +489,98 @@ func TestProcessAll_SkipsAndReportsDirErrors(t *testing.T) {
 		t.Fatalf("hidden file must be skipped, got %v", err)
 	}
 }
+
+func TestPipeline_MultiEventSelfWriteBurstProducesZeroOriginFS(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	dirs := testDirs(root)
+	for _, d := range dirs.All() {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	st := openStore(t)
+	cache := writer.NewSuppressionCache(time.Minute)
+	wr := writer.New(cache)
+	p := watcher.NewPipeline(st, cache, dirs)
+	p.SetOnEntityChange(func(e watcher.IngestEvent) {
+		watcher.RecordFSChange(ctx, st, e)
+	})
+
+	// 1. Atomic self-write followed by two OpWrite events (including an unclean path)
+	// simulating a multi-event fsnotify burst on virtiofs/macOS.
+	taskPath := filepath.Join(dirs.Tasks, "261217-burst.md")
+	taskContent := []byte(taskMarkdown("Self Written"))
+	if err := wr.WriteFile(taskPath, taskContent, 0o644); err != nil {
+		t.Fatalf("WriteFile task: %v", err)
+	}
+	for _, evPath := range []string{taskPath, dirs.Tasks + string(filepath.Separator) + string(filepath.Separator) + "261217-burst.md"} {
+		if err := p.HandleEvent(ctx, watcher.FileEvent{Path: evPath, Op: watcher.OpWrite}); err != nil {
+			t.Fatalf("HandleEvent(%q): %v", evPath, err)
+		}
+	}
+
+	// 2. Atomic self-delete followed by two OpDelete events.
+	if err := wr.RemoveFile(taskPath); err != nil {
+		t.Fatalf("RemoveFile task: %v", err)
+	}
+	for range 2 {
+		if err := p.HandleEvent(ctx, watcher.FileEvent{Path: taskPath, Op: watcher.OpDelete}); err != nil {
+			t.Fatalf("HandleEvent delete: %v", err)
+		}
+	}
+
+	entries, _, err := st.ListUnreadChanges(ctx, "default", nil, "")
+	if err != nil {
+		t.Fatalf("ListUnreadChanges: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("suppressed self-write/delete burst recorded unexpected OriginFS changes: %+v", entries)
+	}
+
+	// 3. Genuine external edit with different content within TTL must be ingested as OriginFS
+	// and invalidate the stale self-write entry so a subsequent revert is also ingested.
+	decPath := filepath.Join(dirs.Decisions, "261217-dec.md")
+	selfDec := []byte("+++\ntitle = \"Initial Decision\"\nstatus = \"answered\"\nsummary = \"s\"\n+++\n\n## Question\n\nQ\n\n## Answer\n\nA1\n")
+	if err := wr.WriteFile(decPath, selfDec, 0o644); err != nil {
+		t.Fatalf("WriteFile decision: %v", err)
+	}
+	for range 2 {
+		if err := p.HandleEvent(ctx, watcher.FileEvent{Path: decPath, Op: watcher.OpWrite}); err != nil {
+			t.Fatalf("HandleEvent decision burst: %v", err)
+		}
+	}
+
+	editedDec := []byte("+++\ntitle = \"Human Edited Decision\"\nstatus = \"answered\"\nsummary = \"s\"\n+++\n\n## Question\n\nQ\n\n## Answer\n\nA2\n")
+	if err := os.WriteFile(decPath, editedDec, 0o644); err != nil {
+		t.Fatalf("external WriteFile decision: %v", err)
+	}
+	if err := p.HandleEvent(ctx, watcher.FileEvent{Path: decPath, Op: watcher.OpWrite}); err != nil {
+		t.Fatalf("HandleEvent external edit: %v", err)
+	}
+
+	entries, _, err = st.ListUnreadChanges(ctx, "default", nil, "")
+	if err != nil {
+		t.Fatalf("ListUnreadChanges after external edit: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Source != "fs" || entries[0].EntityType != "decision" || entries[0].EntityID != "261217-dec" {
+		t.Fatalf("expected 1 OriginFS decision change, got %+v", entries)
+	}
+
+	// Reverting back to the earlier self-written bytes within TTL must also be recorded as OriginFS.
+	if err := os.WriteFile(decPath, selfDec, 0o644); err != nil {
+		t.Fatalf("external revert WriteFile: %v", err)
+	}
+	if err := p.HandleEvent(ctx, watcher.FileEvent{Path: decPath, Op: watcher.OpWrite}); err != nil {
+		t.Fatalf("HandleEvent external revert: %v", err)
+	}
+
+	entries, _, err = st.ListUnreadChanges(ctx, "default", nil, "")
+	if err != nil {
+		t.Fatalf("ListUnreadChanges after revert: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("expected 2 OriginFS changes after revert, got %+v", entries)
+	}
+}

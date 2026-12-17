@@ -2,6 +2,8 @@ package writer
 
 import (
 	"crypto/sha256"
+	"maps"
+	"path/filepath"
 	"sync"
 	"time"
 )
@@ -42,6 +44,7 @@ func (c *SuppressionCache) RecordWrite(path string, content []byte) {
 
 	c.cleanupExpiredLocked()
 
+	path = filepath.Clean(path)
 	hash := sha256.Sum256(content)
 	c.entries[path] = cacheEntry{
 		hash:      hash,
@@ -60,14 +63,18 @@ func (c *SuppressionCache) RecordDelete(path string) {
 
 	c.cleanupExpiredLocked()
 
+	path = filepath.Clean(path)
 	c.entries[path] = cacheEntry{
 		isDeleted: true,
 		expiresAt: time.Now().Add(c.ttl),
 	}
 }
 
-// ShouldSuppressWrite checks if a write event on path matches the recorded hash and is still within TTL.
-// If it matches, the entry is consumed and returns true.
+// ShouldSuppressWrite checks whether a write event on path matches the recorded
+// hash and is still within TTL. Matching entries remain active until the TTL
+// expires so multi-event filesystem bursts for unchanged bytes are all
+// suppressed. A hash mismatch invalidates the stale entry so external edits
+// (and any subsequent revert) are not falsely suppressed.
 func (c *SuppressionCache) ShouldSuppressWrite(path string, currentContent []byte) bool {
 	if c == nil {
 		return false
@@ -75,21 +82,32 @@ func (c *SuppressionCache) ShouldSuppressWrite(path string, currentContent []byt
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	path = filepath.Clean(path)
 	entry, ok := c.entries[path]
-	if !ok || entry.isDeleted || time.Now().After(entry.expiresAt) {
+	if !ok {
+		return false
+	}
+	if time.Now().After(entry.expiresAt) {
+		delete(c.entries, path)
+		return false
+	}
+	if entry.isDeleted {
 		return false
 	}
 
 	currentHash := sha256.Sum256(currentContent)
 	if entry.hash == currentHash {
-		delete(c.entries, path)
 		return true
 	}
 
+	delete(c.entries, path)
 	return false
 }
 
-// ShouldSuppressDelete checks if a delete event on path was self-originated and within TTL.
+// ShouldSuppressDelete checks whether a delete event on path was self-originated
+// and is still within TTL. Matching entries remain active until the TTL expires
+// (or until overwritten by RecordWrite) so duplicate remove/rename events are
+// suppressed.
 func (c *SuppressionCache) ShouldSuppressDelete(path string) bool {
 	if c == nil {
 		return false
@@ -97,20 +115,25 @@ func (c *SuppressionCache) ShouldSuppressDelete(path string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	path = filepath.Clean(path)
 	entry, ok := c.entries[path]
-	if !ok || !entry.isDeleted || time.Now().After(entry.expiresAt) {
+	if !ok {
+		return false
+	}
+	if time.Now().After(entry.expiresAt) {
+		delete(c.entries, path)
+		return false
+	}
+	if !entry.isDeleted {
 		return false
 	}
 
-	delete(c.entries, path)
 	return true
 }
 
 func (c *SuppressionCache) cleanupExpiredLocked() {
 	now := time.Now()
-	for p, entry := range c.entries {
-		if now.After(entry.expiresAt) {
-			delete(c.entries, p)
-		}
-	}
+	maps.DeleteFunc(c.entries, func(_ string, entry cacheEntry) bool {
+		return now.After(entry.expiresAt)
+	})
 }

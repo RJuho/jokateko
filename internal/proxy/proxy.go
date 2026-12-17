@@ -394,7 +394,7 @@ func (r *Runner) startLocalEngine(ctx context.Context) (*localEngine, sdk_mcp.Co
 		return nil, nil, fmt.Errorf("failed to initialize in-memory store: %w", err)
 	}
 
-	sc := writer.NewSuppressionCache(time.Second)
+	sc := writer.NewSuppressionCache(3 * time.Second)
 	wr := writer.New(sc)
 	dirs := r.cfg.ResolveDirs(r.workspaceDir)
 
