@@ -1,13 +1,13 @@
 +++
 title = 'Add Decisions support to static HTML export without embedded media'
-status = 'in_review'
+status = 'done'
 priority = 'medium'
 milestone = '261216-decisions-pwa'
 tags = ['backend', 'build', 'feature', 'frontend']
-summary = 'Include read-only Decisions in jokateko build static HTML snapshots with zero embedded media (clean alt-text cards offline).'
+summary = 'Included read-only Decisions in jokateko build static HTML snapshots with Available = false on all media descriptors and zero embedded binary or base64 media.'
 dependencies = ['261216-implement-decisions-format-entity-links', '261216-implement-decisions-web-ui-media-viewer']
 created_at = '2026-12-16T16:41:14Z'
-changed_at = '2026-12-16T17:41:59Z'
+changed_at = '2026-12-17T08:42:47Z'
 +++
 
 ## Specification
@@ -28,3 +28,12 @@ Support Decisions in static HTML snapshots (`jokateko build`) as read-only recor
 - [x] Static HTML snapshots render Decisions read-only with `alt`-text cards and hide the Answer Composer
 - [x] Static export with `--mermaidjs=none` keeps Mermaid blocks as raw code blocks
 - [x] `just check` passes with Go exporter and Web unit tests
+
+## Completion Summary
+- **Completed At:** 2026-12-17T08:42:47Z
+
+### What Was Done
+Added optional Decisions slice to model.Snapshot, exported Decisions in exporter.BuildSnapshot with Available = false and zero embedded media, hydrated Decisions in @jokateko/ui SnapshotSchema and store, and added Go and Web unit tests in commit 336c889.
+
+### Why / Rationale
+Keeps static single-file HTML snapshots lightweight while preserving Decisions and descriptive alt-text cards offline.

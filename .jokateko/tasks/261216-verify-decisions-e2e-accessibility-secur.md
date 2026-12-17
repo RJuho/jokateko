@@ -1,13 +1,13 @@
 +++
 title = 'Verify Decisions E2E, accessibility, security, and update docs'
-status = 'in_review'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['docs', 'e2e', 'security', 'testing']
-summary = 'Add Playwright E2E and axe-core WCAG tests for Decisions, run security audit, update architecture strategies, and verify full gates.'
+summary = 'Verified Decisions E2E and WCAG 2.0/2.1 A/AA accessibility (89/89 Playwright tests), passed full-branch security review (0 Blocker/Major/Minor), updated architecture strategies and README, and installed binary.'
 dependencies = ['261216-add-decisions-support-to-static-html-exp', '261216-implement-decisions-web-ui-media-viewer', '261216-implement-human-change-feed-and-decision']
 created_at = '2026-12-16T16:41:24Z'
-changed_at = '2026-12-16T18:03:54Z'
+changed_at = '2026-12-17T08:42:54Z'
 +++
 
 ## Specification
@@ -36,3 +36,12 @@ Complete end-to-end Playwright testing, `@axe-core/playwright` WCAG 2.0/2.1 A/AA
 - [x] `security-reviewer` reports zero blocker or major findings
 - [x] All affected Jokateko strategies and `README.md` are updated and `jokateko parse` exits 0
 - [x] `just check`, `just e2e-test`, and `just install` succeed
+
+## Completion Summary
+- **Completed At:** 2026-12-17T08:42:54Z
+
+### What Was Done
+Added tests/e2e/decisions.spec.ts and 9 new WCAG 2.0/2.1 A/AA tests across winter/sunset/black themes in tests/e2e/accessibility.spec.ts, fixed async native <dialog> close navigation and live SSE reverse-link derivation, hardened change_cursors bounds, ask_decision rollback, service/DEC-009 media checks, and Decision section/Mermaid fence guards, and updated 6 architecture strategies and README.md in commit 6550377.
+
+### Why / Rationale
+Validates the complete Decisions and read-only media stack end to end against real Playwright browsers, axe-core, and security audit before advancing to Phase 3.

@@ -1,13 +1,13 @@
 +++
 title = 'Implement Decisions Web UI, media viewer, and cross-links'
-status = 'in_review'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['feature', 'frontend', 'ui']
-summary = 'Build shared @jokateko/ui Decisions view, read-only MediaGallery (lightbox, normal/autoplay-loop video, missing-media cards), single/multi-select Answer Composer, and entity cross-links.'
+summary = 'Built shared @jokateko/ui Decisions view, MediaGallery, single/multi-select Answer Composer, cross-entity links, Valibot drift checks, and i18n parity.'
 dependencies = ['261216-implement-decisions-format-entity-links', '261216-implement-read-only-media-engine-and-htt']
 created_at = '2026-12-16T16:41:07Z'
-changed_at = '2026-12-16T17:37:08Z'
+changed_at = '2026-12-17T08:42:41Z'
 +++
 
 ## Specification
@@ -44,3 +44,12 @@ Build the shared Decisions UI, half-duplex media viewer, single/multi-select Ans
 - [x] `MediaGallery` renders image lightbox, HTTP 206 Range videos (`normal` and muted `autoplay-loop` honoring `prefers-reduced-motion`), and clean `alt`-text missing-media cards without broken icons
 - [x] All i18n keys match across `i18n.ts` and `default.toml`, and `web/apps/embedded/` remains strictly non-PWA
 - [x] `just ui-gate` and `just lint test` pass
+
+## Completion Summary
+- **Completed At:** 2026-12-17T08:42:41Z
+
+### What Was Done
+Removed unused uploadMedia from JokatekoTransport, aligned mediaId validation, added Valibot Decision schemas and drift checks, i18n keys matching default.toml, DecisionsView, MediaGallery (lightbox, normal/autoplay-loop video honoring prefers-reduced-motion, alt-text missing-media cards), DecisionComposer (coexisting Recommended and Current badges, active-only Mermaid preview), Header pending badge, and cross-links in TaskDetailModal, StrategiesView, and GlossaryView in commit 99a5ce5.
+
+### Why / Rationale
+Delivers a shared Solid 2.0 Decisions UI across both the non-PWA embedded daemon and the upcoming Phase 3 hosted PWA.

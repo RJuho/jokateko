@@ -1,13 +1,13 @@
 +++
 title = 'Implement human change feed and Decisions MCP tools'
-status = 'in_review'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'feature']
-summary = 'Implement human change feed, ambient MCP unread-change middleware, Decisions MCP tools (ask/list/get/update_status/delete/search), and config-driven media guidance.'
+summary = 'Implemented UI/FS/MCP origin attribution, bounded in-memory human change feed, ambient MCP unread middleware, and Decisions MCP tools with config-driven media guidance.'
 dependencies = ['261216-implement-decisions-format-entity-links']
 created_at = '2026-12-16T16:41:07Z'
-changed_at = '2026-12-16T17:27:37Z'
+changed_at = '2026-12-17T08:42:41Z'
 +++
 
 ## Specification
@@ -43,3 +43,12 @@ Add human/external change attribution, an in-memory unread change feed (`change_
 - [x] Ambient MCP middleware appends a 1-line unread notice on other tool calls without modifying `StructuredContent`
 - [x] `get_board_state`, `search_all`, `list_tags`, and config-driven `[media] agent_guidance` work as specified
 - [x] `just lint test` passes with MCP unit and integration tests
+
+## Completion Summary
+- **Completed At:** 2026-12-17T08:42:41Z
+
+### What Was Done
+Added internal/service/origin.go, bounded in-memory change_log and change_cursors tables in internal/store/changes.go, ambient originAndUnreadMiddleware in internal/mcp/middleware.go, Decisions and unread-change MCP tools (ask_decision, list_decisions, get_decision, update_decision_status, delete_decision, search_decisions, get_unread_changes, acknowledge_changes), board state counts, and dynamic [media] agent_guidance in commit d10b119.
+
+### Why / Rationale
+Lets AI agents ask structured Decisions and reliably detect human answers and edits without polling blindly or writing read-receipts into Git.

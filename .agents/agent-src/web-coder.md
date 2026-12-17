@@ -24,7 +24,7 @@ The main agent gives you: the Jokateko task id (read it with `get_task`), the de
 - Give each new interactive element a `data-testid`.
 
 # Rules
-- Follow Solid.js 2.0 idioms (never React, Preact, or Solid 1.x patterns). Read the `solid-2.0`, `reactivity-diagnostics`, and `solid-2.0-cheatsheet` skills and the installed package docs (`web/node_modules/solid-js/CHEATSHEET.md` and `web/node_modules/solid-js/skills/`) before you write or fix Solid code.
+- Follow Solid.js 2.0 idioms (never React, Preact, or Solid 1.x patterns). Read the `solid-2.0`, `reactivity-diagnostics`, and `solid-2.0-cheatsheet` skills and the installed package docs (`web/packages/ui/node_modules/solid-js/CHEATSHEET.md` and `web/packages/ui/node_modules/solid-js/skills/`) before you write or fix Solid code.
 - Keep reusable, store-free UI components in `web/packages/ui/src/ui/` and store-free reactive primitives in `web/packages/ui/src/primitives/`; keep app-wired views in `web/packages/ui/src/components/` and route all backend calls through `web/packages/ui/src/transport/`.
 - Validate data with Valibot (`import * as v from 'valibot'`). Read the `valibot` skill and the Valibot MCP docs before you use an API. Do not trust memory.
 - Use the `modern-web-guidance` skill for HTML, CSS and client-side JS patterns. Run it with `pnpm dlx modern-web-guidance@latest ...`.

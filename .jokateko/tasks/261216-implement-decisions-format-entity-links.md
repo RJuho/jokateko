@@ -1,13 +1,13 @@
 +++
 title = 'Implement Decisions format, entity links, store, validator, and REST API'
-status = 'in_review'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'feature']
-summary = 'Add Decisions Markdown/TOML format, cross-entity links (tasks, milestones, strategies, glossary, decisions), structured options, SQLite store, validator DEC-001..011, service, and REST/SSE API.'
+summary = 'Implemented Decisions Markdown/TOML entity format, unified cross-entity links, SQLite/FTS5 store, watcher, DEC-001..011 validator rules, service mutations, and REST/SSE endpoints.'
 dependencies = ['261216-add-config-csp-and-paths-for-decisions-a', '261216-implement-read-only-media-engine-and-htt']
 created_at = '2026-12-16T16:40:45Z'
-changed_at = '2026-12-16T17:17:47Z'
+changed_at = '2026-12-17T08:42:34Z'
 +++
 
 ## Specification
@@ -52,3 +52,12 @@ Implement the Decisions entity format (`.jokateko/decisions/YYMMDD-slug.md`), cr
 - [x] `internal/service` write-path guards match `jokateko parse`, and `force: true` deletes clean up Decision cross-links cleanly
 - [x] REST endpoints and SSE events (`decision.created|updated|deleted`) work on both `Handler()` and `APIHandler()`, with runtime media `available` populated
 - [x] `just generate` and `just lint test` pass with unit and parser fuzz tests
+
+## Completion Summary
+- **Completed At:** 2026-12-17T08:42:34Z
+
+### What Was Done
+Added internal/model/decision.go, internal/parser/decision.go, internal/store/decisions.go (decisions + decision_links + FTS5 + tags), watcher ingestion, DEC-001..DEC-011 validator checks, service CRUD/answer/status/force-delete link cleanup, gentypes unions, and /api/decisions REST/SSE handlers in commit 796b29e.
+
+### Why / Rationale
+Provides the Tasks-as-Code file format, SQLite indexing, referential integrity, and transport-neutral REST/SSE API for Decisions across Tasks, Milestones, Strategies, Glossary, and Decisions.

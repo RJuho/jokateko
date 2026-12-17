@@ -5,8 +5,36 @@ package model
 
 import "time"
 
-// Status is an exported non-struct type that Sample embeds.
+// Status is an exported non-struct type with no typed consts that Sample embeds.
 type Status string
+
+// Kind is a closed string enum emitted as a TypeScript literal union.
+type Kind string
+
+const (
+	KindAlpha Kind = "alpha"
+	KindBeta  Kind = "beta"
+)
+
+// Level is a closed integer enum using iota.
+type Level int
+
+const (
+	_ Level = iota
+	LevelOne
+	LevelTwo
+	LevelThree
+)
+
+// OpenTag defines default constants but stays an open string in TypeScript.
+//
+//gentypes:open
+type OpenTag string
+
+const (
+	OpenTagDefault OpenTag = "default"
+	OpenTagCustom  OpenTag = "custom"
+)
 
 // base is unexported, but encoding/json still promotes its exported fields.
 type base struct {

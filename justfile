@@ -181,10 +181,17 @@ screenshots: root-link build playwright-browser
 test-install: cross-compile
     sh tests/install/run.sh
 
-# Fuzz the Markdown parser (FUZZTIME, default 10s)
+# Fuzz the Markdown and Decision parsers (FUZZTIME, default 10s per target)
 [group('test')]
 fuzz-markdown:
-    CGO_ENABLED=0 go test -v ./internal/parser -fuzz=Fuzz -fuzztime={{ fuzztime }}
+    CGO_ENABLED=0 go test -v ./internal/parser -fuzz=^FuzzParseTaskWithCriteria$ -fuzztime={{ fuzztime }}
+    CGO_ENABLED=0 go test -v ./internal/parser -fuzz=^FuzzParseDecision$ -fuzztime={{ fuzztime }}
+
+# Fuzz the read-only media engine (FUZZTIME, default 10s per target)
+[group('test')]
+fuzz-media:
+    CGO_ENABLED=0 go test -v ./internal/media -fuzz=^FuzzValidateID$ -fuzztime={{ fuzztime }}
+    CGO_ENABLED=0 go test -v ./internal/media -fuzz=^FuzzDetectMIME$ -fuzztime={{ fuzztime }}
 
 # Fuzz the REST API (FUZZTIME, default 10s)
 [group('test')]
@@ -198,7 +205,7 @@ fuzz-mcp:
 
 # Run all fuzz tests
 [group('test')]
-fuzz-all: fuzz-markdown fuzz-api fuzz-mcp
+fuzz-all: fuzz-markdown fuzz-media fuzz-api fuzz-mcp
 
 # Run the multichannel integration chaos test (about 10s)
 [group('test')]

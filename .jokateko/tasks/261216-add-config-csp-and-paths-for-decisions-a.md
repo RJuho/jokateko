@@ -1,13 +1,13 @@
 +++
 title = 'Add config, CSP, and paths for Decisions and Media'
-status = 'in_review'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['backend', 'feature', 'security']
-summary = 'Add [paths] decisions/media, [media] settings and agent_guidance, CSP media-src, CFG-012 validation, and jokateko init scaffolding.'
+summary = 'Added [paths] decisions and optional media, [media] settings and config-driven agent_guidance, CSP media-src/img-src updates, CFG-012 validation, and jokateko init scaffolding.'
 dependencies = ['261216-restructure-workspace-and-extract-transp']
 created_at = '2026-12-16T16:40:18Z'
-changed_at = '2026-12-16T16:47:21Z'
+changed_at = '2026-12-17T08:42:12Z'
 +++
 
 ## Specification
@@ -48,3 +48,12 @@ Add configuration fields, Content-Security-Policy (CSP) directives, validation r
 - [x] `csp.Build` emits `media-src` and updated `img-src`
 - [x] `jokateko init` creates `.jokateko/decisions/` and generates a valid commented `config.toml`
 - [x] Go unit tests in `internal/config`, `internal/csp`, and `cmd/jokateko` pass (`just lint test` and `jokateko parse`)
+
+## Completion Summary
+- **Completed At:** 2026-12-17T08:42:12Z
+
+### What Was Done
+Updated internal/config/default.toml, config.go, load.go, validate.go (CFG-005 and CFG-012), internal/csp/csp.go (media-src), internal/validator/validator.go (multi-error unwrapping), internal/watcher/ingest.go, and cmd/jokateko/init.go (.jokateko/decisions/), with unit tests in commit c8d7c1d.
+
+### Why / Rationale
+Establishes validated workspace paths, safe MIME allowlist defaults, strict project-folder media read boundaries, and editable config-driven media format guidance for downstream Decisions tasks.

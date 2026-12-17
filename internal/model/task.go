@@ -8,6 +8,10 @@ import (
 )
 
 // Priority represents the urgency level of a task.
+// Custom priority IDs can be configured in config.toml, so this type remains an
+// open string in generated TypeScript types.
+//
+//gentypes:open
 type Priority string
 
 const (

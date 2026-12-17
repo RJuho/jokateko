@@ -1,13 +1,13 @@
 +++
 title = 'Implement read-only media engine and HTTP Range API'
-status = 'in_review'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'feature', 'security']
-summary = 'Implement read-only internal/media engine (strict allow list, magic-byte sniffing, worktree opt-in) and GET /api/media/{id} HTTP 206 Range endpoint.'
+summary = 'Implemented half-duplex read-only internal/media engine and GET /api/media/{id} HTTP 206 Range endpoint with zero security findings.'
 dependencies = ['261216-add-config-csp-and-paths-for-decisions-a']
 created_at = '2026-12-16T16:40:30Z'
-changed_at = '2026-12-16T17:04:49Z'
+changed_at = '2026-12-17T08:42:21Z'
 +++
 
 ## Specification
@@ -42,3 +42,12 @@ Implement the half-duplex (read-only) binary media engine in `internal/media` an
 - [x] `GET /api/media/{id}` serves `206 Partial Content` byte ranges with `ETag` and `nosniff`, and returns clean `404` when media is missing or unreferenced
 - [x] No `POST /api/media` route exists and existing JSON-only `POST`/`PUT` middleware stays intact
 - [x] Go unit, security, and fuzz tests in `internal/media` and `internal/server` pass (`just lint test` and `security-reviewer` clean)
+
+## Completion Summary
+- **Completed At:** 2026-12-17T08:42:21Z
+
+### What Was Done
+Added internal/model/media.go, internal/media (allow list, bidirectional Git worktree discovery, os.OpenRoot containment, FIFO pre-open guard, magic-byte MIME sniffing, byte caps, fuzz tests), and internal/server/handlers_media.go (GET /api/media/{id} only, 206 Range, ETag, nosniff, private immutable Cache-Control, same-origin CORP) in commit 795eb8e.
+
+### Why / Rationale
+Isolates security-critical binary file verification and HTTP Range video/image serving with strict project-folder-only defaults and no browser upload surface.
