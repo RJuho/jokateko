@@ -2,12 +2,7 @@ import type { Column, Priority } from '../schemas/models'
 import { DONE_STATUS, isDoneStatus } from './status'
 
 export type SortMode =
-	| 'default'
-	| 'priority'
-	| 'target_at'
-	| 'changed_at'
-	| 'created_at'
-	| 'title'
+	'default' | 'priority' | 'target_at' | 'changed_at' | 'created_at' | 'title'
 
 export type SortableTask = {
 	id: string

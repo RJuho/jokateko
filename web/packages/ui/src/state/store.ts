@@ -30,11 +30,7 @@ import { saveStateToStorage } from './storage'
 
 export type Tab = 'board' | 'strategies' | 'glossary' | 'calendar' | 'decisions'
 export type DecisionEntityType =
-	| 'task'
-	| 'milestone'
-	| 'strategy'
-	| 'glossary'
-	| 'decision'
+	'task' | 'milestone' | 'strategy' | 'glossary' | 'decision'
 export type { SortMode }
 
 /** Version shown when the build carries no release version (dev builds). */
