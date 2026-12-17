@@ -82,6 +82,8 @@ export const defaultTranslations = {
 	decision_media_autoplay_badge: 'Autoplay loop (muted)',
 	decision_static_readonly_hint:
 		'Read-only snapshot. Open the live daemon to answer this decision.',
+	decision_next_waiting: 'Waiting Decisions',
+	decision_next_all_done: 'All done, no decisions waiting right now.',
 
 	// Footer
 	footer_text: 'Build with ❤️ in 🇪🇺 with 🤖',
@@ -382,6 +384,7 @@ export const defaultTranslations = {
 	arial_media_next: 'Next image',
 	arial_close_lightbox: 'Close image preview',
 	arial_open_decision: 'Open decision {title}',
+	arial_next_waiting_decisions: 'Waiting decisions',
 } as const
 
 export type TranslationKey = keyof typeof defaultTranslations

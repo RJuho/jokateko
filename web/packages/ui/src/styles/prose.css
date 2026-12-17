@@ -9,7 +9,15 @@
 	}
 
 	.prose.max-w-none,
-	:is(.jk-dialog-body, .jk-strategy-card-body, .jk-glossary-card-body) .prose {
+	:is(
+			.jk-dialog-body,
+			.jk-strategy-card-body,
+			.jk-glossary-card-body,
+			.jk-decision-prose-pad,
+			.jk-decision-option-desc,
+			.jk-decision-mermaid-preview
+		)
+		.prose {
 		max-inline-size: none;
 	}
 

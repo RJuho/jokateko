@@ -574,4 +574,104 @@ test.describe('Accessibility (WCAG 2.0/2.1 A & AA via @axe-core/playwright)', ()
 			)
 		})
 	}
+
+	test('Decision post-submit waiting strip and all-done state pass WCAG 2.0/2.1 A/AA in winter, sunset, and black themes', async ({
+		page,
+	}) => {
+		let localServer: TestServerInstance | undefined
+		try {
+			localServer = await startTestServer()
+
+			const d1 = await callMcpTool<{ id: string }>(
+				localServer.url,
+				'ask_decision',
+				{
+					title: 'A11y Post-Submit First Decision',
+					summary: 'Verify post-submit waiting strip contrast and semantics.',
+					question: 'Select an option to trigger the waiting strip.',
+					selection_mode: 'single',
+					priority: 'high',
+					options: [{ id: 'opt-first', label: 'Approve First' }],
+				},
+			)
+			const d2 = await callMcpTool<{ id: string }>(
+				localServer.url,
+				'ask_decision',
+				{
+					title: 'A11y Post-Submit Second Decision',
+					summary: 'Appears in the horizontal waiting strip.',
+					question: 'Select an option to trigger the all-done state.',
+					selection_mode: 'single',
+					priority: 'medium',
+					options: [{ id: 'opt-second', label: 'Approve Second' }],
+				},
+			)
+
+			await page.emulateMedia({ colorScheme: 'light' })
+			await page.goto(`${localServer.url}/#decision/${d1.id}`)
+			await expect(
+				page.locator(`[data-testid="decision-detail-${d1.id}"]`),
+			).toBeVisible()
+
+			// Submit Decision 1 -> horizontal waiting strip with Decision 2
+			await page
+				.locator('[data-testid="decision-option-input-opt-first"]')
+				.check()
+			await page.locator('[data-testid="decision-submit-answer"]').click()
+			await expect(
+				page.locator('[data-testid="decision-next-waiting"]'),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-next-card-${d2.id}"]`),
+			).toBeVisible()
+
+			// Cycle through winter -> sunset -> black on the waiting strip
+			const root = page.locator('html')
+			const toggle = page.locator('[data-testid="theme-controller-toggle"]')
+			for (const theme of ['winter', 'sunset', 'black'] as const) {
+				await toggle.click()
+				await expect(root).toHaveAttribute('data-theme', theme)
+				await expectNoAxeViolations(
+					page,
+					`Decision post-submit waiting strip (${theme} theme)`,
+				)
+			}
+
+			// Navigate via waiting card to Decision 2 and submit -> all-done state
+			await page.locator(`[data-testid="decision-next-card-${d2.id}"]`).click()
+			await expect(
+				page.locator(`[data-testid="decision-detail-${d2.id}"]`),
+			).toBeVisible()
+			await page
+				.locator('[data-testid="decision-option-input-opt-second"]')
+				.check()
+			await page.locator('[data-testid="decision-submit-answer"]').click()
+			await expect(
+				page.locator('[data-testid="decision-next-all-done"]'),
+			).toBeVisible()
+
+			// Currently on black; cycle black -> system -> winter -> sunset -> black
+			await expectNoAxeViolations(
+				page,
+				'Decision post-submit all-done state (black theme)',
+			)
+			// black -> system -> winter
+			await toggle.click()
+			await toggle.click()
+			await expect(root).toHaveAttribute('data-theme', 'winter')
+			await expectNoAxeViolations(
+				page,
+				'Decision post-submit all-done state (winter theme)',
+			)
+			// winter -> sunset
+			await toggle.click()
+			await expect(root).toHaveAttribute('data-theme', 'sunset')
+			await expectNoAxeViolations(
+				page,
+				'Decision post-submit all-done state (sunset theme)',
+			)
+		} finally {
+			if (localServer) await localServer.stop()
+		}
+	})
 })

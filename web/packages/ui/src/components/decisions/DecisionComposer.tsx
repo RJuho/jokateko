@@ -1,14 +1,23 @@
 import { Check, Sparkles } from '@lucide/solid'
 import { createEffect, createMemo, createSignal, For, Show } from 'solid-js'
+import { navigateTo } from '../../router'
 import type { Decision } from '../../schemas/models'
-import { answerDecision, mode, updateDecisionStatus } from '../../state/store'
+import {
+	answerDecision,
+	decisions,
+	mode,
+	updateDecisionStatus,
+} from '../../state/store'
 import { isDarkTheme } from '../../state/theme'
 import { getTransport } from '../../transport'
 import { MarkdownContent } from '../../ui/MarkdownContent'
-import { t } from '../../utils/i18n'
+import { formatBrowserDateTime } from '../../utils/date'
+import { getNextWaitingDecisions } from '../../utils/decisions'
+import { t, tf, uiLocale } from '../../utils/i18n'
 import { extractMermaidBlocks } from '../../utils/media'
 import { renderMermaidDiagrams } from '../../utils/mermaid'
 import { mermaidSource } from '../../utils/mermaidLoader'
+import { PriorityBadge } from '../common/Badge'
 import { MediaGallery } from './MediaGallery'
 
 export interface DecisionComposerProps {
@@ -24,6 +33,19 @@ export function DecisionComposer(props: DecisionComposerProps) {
 	const [error, setError] = createSignal<string | null>(null)
 	const [previewEl, setPreviewEl] = createSignal<HTMLDivElement | undefined>(
 		undefined,
+	)
+
+	// Writable derived signal keyed on decision ID: stays true when the same
+	// decision transitions pending -> answered, and resets when switching IDs.
+	const decisionId = createMemo(() => props.decision.id)
+	const [justSubmitted, setJustSubmitted] = createSignal(() => {
+		decisionId()
+		return false
+	})
+
+	const locale = createMemo(() => uiLocale())
+	const nextWaitingDecisions = createMemo(() =>
+		getNextWaitingDecisions(decisions(), props.decision.id),
 	)
 
 	const isStaticMode = createMemo(
@@ -135,15 +157,29 @@ export function DecisionComposer(props: DecisionComposerProps) {
 
 		setIsSubmitting(true)
 		setError(null)
+		const targetId = props.decision.id
 		try {
-			await answerDecision(props.decision.id, {
+			await answerDecision(targetId, {
 				selected_options: chosen,
 				answer: trimmedComment,
 			})
+			if (props.decision.id === targetId) {
+				setJustSubmitted(true)
+			}
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err))
 		} finally {
 			setIsSubmitting(false)
+		}
+	}
+
+	function openNextDecision(id: string) {
+		navigateTo(`decision/${id}`)
+		if (typeof document !== 'undefined') {
+			const scroller = document.querySelector<HTMLElement>('.jk-shell-scroll')
+			if (scroller) {
+				scroller.scrollTop = 0
+			}
 		}
 	}
 
@@ -525,6 +561,83 @@ export function DecisionComposer(props: DecisionComposerProps) {
 						</button>
 					</div>
 				</form>
+			</Show>
+
+			{/* Post-Submit Next Waiting Decisions Strip */}
+			<Show when={justSubmitted()}>
+				<section
+					class='jk-decision-next-section'
+					aria-label={t('arial_next_waiting_decisions')}
+					aria-live='polite'
+					data-testid='decision-next-waiting'
+				>
+					<div class='jk-decision-section-bar'>
+						<h2 class='jk-section-label'>{t('decision_next_waiting')}</h2>
+						<Show when={nextWaitingDecisions().length > 0}>
+							<span
+								class='jk-badge jk-mono'
+								data-variant='outline'
+								data-size='xs'
+								data-testid='decision-next-waiting-count'
+							>
+								{nextWaitingDecisions().length}
+							</span>
+						</Show>
+					</div>
+
+					<Show
+						when={nextWaitingDecisions().length > 0}
+						fallback={
+							<div
+								class='jk-decision-next-empty'
+								data-testid='decision-next-all-done'
+							>
+								{t('decision_next_all_done')}
+							</div>
+						}
+					>
+						<div class='jk-decision-next-scroll no-scrollbar'>
+							<div class='jk-decision-next-strip'>
+								<For each={nextWaitingDecisions()} keyed={(d) => d.id}>
+									{(d) => (
+										<button
+											type='button'
+											class='jk-decision-next-card jk-glass-cell'
+											onClick={() => openNextDecision(d().id)}
+											title={tf('arial_open_decision', { title: d().title })}
+											data-testid={`decision-next-card-${d().id}`}
+										>
+											<span class='jk-decision-next-meta'>
+												<PriorityBadge
+													priority={d().priority}
+													variant='cell'
+													className='jk-decision-next-priority'
+												/>
+												<Show when={d().created_at}>
+													{(createdAt) => (
+														<span class='jk-decision-next-date jk-mono'>
+															{formatBrowserDateTime(createdAt(), locale())}
+														</span>
+													)}
+												</Show>
+											</span>
+											<span class='jk-decision-next-title jk-clamp-2'>
+												{d().title}
+											</span>
+											<Show when={d().summary}>
+												{(summary) => (
+													<span class='jk-decision-next-summary jk-clamp-2'>
+														{summary()}
+													</span>
+												)}
+											</Show>
+										</button>
+									)}
+								</For>
+							</div>
+						</div>
+					</Show>
+				</section>
 			</Show>
 		</div>
 	)

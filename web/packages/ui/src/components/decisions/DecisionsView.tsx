@@ -16,6 +16,7 @@ import { isDarkTheme } from '../../state/theme'
 import { CopyButton, CopyIdButton } from '../../ui/CopyButton'
 import { MarkdownContent } from '../../ui/MarkdownContent'
 import { formatBrowserDateTime } from '../../utils/date'
+import { compareDecisionsForList } from '../../utils/decisions'
 import { t, tf, uiLocale } from '../../utils/i18n'
 import { matchesQuery, normalizeQuery } from '../../utils/search'
 import { PriorityBadge, TagBadge } from '../common/Badge'
@@ -23,25 +24,9 @@ import { DecisionComposer } from './DecisionComposer'
 import { DecisionStatusBadge, decisionStatusLabel } from './DecisionStatusBadge'
 import { MediaGallery } from './MediaGallery'
 
+export { compareDecisionsForList }
+
 type StatusFilter = 'all' | DecisionStatus
-
-const STATUS_ORDER: Record<DecisionStatus, number> = {
-	pending: 0,
-	answered: 1,
-	resolved: 2,
-	dismissed: 3,
-}
-
-function compareDecisionsForList(a: Decision, b: Decision): number {
-	const statusDiff = STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
-	if (statusDiff !== 0) return statusDiff
-	const aTime = a.changed_at || a.created_at || ''
-	const bTime = b.changed_at || b.created_at || ''
-	if (aTime !== bTime) {
-		return aTime > bTime ? -1 : 1
-	}
-	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-}
 
 function countLinkedItems(d: Decision, referencedByCount?: number): number {
 	return (
@@ -55,7 +40,7 @@ function countLinkedItems(d: Decision, referencedByCount?: number): number {
 }
 
 export function DecisionsView() {
-	const [statusFilter, setStatusFilter] = createSignal<StatusFilter>('all')
+	const [statusFilter, setStatusFilter] = createSignal<StatusFilter>('pending')
 	const [selectedTag, setSelectedTag] = createSignal<string | null>(null)
 
 	const searchQuery = createMemo(() => normalizeQuery(filters().searchQuery))
@@ -88,12 +73,6 @@ export function DecisionsView() {
 		const counts = statusCounts()
 		return [
 			{
-				id: 'all',
-				label: t('decision_status_all'),
-				count: counts.all,
-				testId: 'decision-filter-all',
-			},
-			{
 				id: 'pending',
 				label: decisionStatusLabel('pending'),
 				count: counts.pending,
@@ -116,6 +95,12 @@ export function DecisionsView() {
 				label: decisionStatusLabel('dismissed'),
 				count: counts.dismissed,
 				testId: 'decision-filter-dismissed',
+			},
+			{
+				id: 'all',
+				label: t('decision_status_all'),
+				count: counts.all,
+				testId: 'decision-filter-all',
 			},
 		]
 	})

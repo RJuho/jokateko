@@ -103,6 +103,19 @@
 		white-space: nowrap;
 	}
 
+	.jk-decision-detail {
+		--modal-pad-x: var(--doc-pad-x);
+	}
+
+	.jk-decision-detail > .jk-docs-header {
+		border-block-end: 0;
+	}
+
+	.jk-decision-detail > .jk-task-detail-timestamps {
+		border-block-start: var(--b);
+		border-block-end: 0;
+	}
+
 	.jk-decision-detail-topbar {
 		display: flex;
 		align-items: stretch;
@@ -295,6 +308,103 @@
 		padding: var(--space-3) var(--doc-pad-x);
 		border-block-start: var(--b);
 		background-color: var(--bg-surface);
+	}
+
+	/* Post-Submit Next Waiting Decisions Strip */
+	.jk-decision-next-section {
+		display: flex;
+		flex-direction: column;
+		border-block-start: var(--b);
+		background-color: var(--bg-canvas);
+	}
+
+	.jk-decision-next-scroll {
+		display: flex;
+		align-items: stretch;
+		inline-size: 100%;
+		overflow-x: auto;
+		overflow-y: hidden;
+		background-color: var(--bg-canvas);
+	}
+
+	.jk-decision-next-strip {
+		display: inline-flex;
+		align-items: stretch;
+		flex-shrink: 0;
+	}
+
+	.jk-decision-next-card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		inline-size: 15.5rem;
+		padding: var(--space-3);
+		text-align: start;
+		border-inline-end: var(--b);
+		flex-shrink: 0;
+		user-select: none;
+	}
+
+	.jk-decision-next-card:first-child {
+		padding-inline-start: var(--doc-pad-x);
+	}
+
+	.jk-decision-next-card:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: -2px;
+	}
+
+	@media (min-width: 640px) {
+		.jk-decision-next-card {
+			inline-size: 17.5rem;
+		}
+	}
+
+	.jk-decision-next-meta {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		inline-size: 100%;
+		min-inline-size: 0;
+	}
+
+	.jk-decision-next-priority {
+		padding: 0;
+	}
+
+	.jk-decision-next-date {
+		font-size: var(--text-2xs);
+		color: var(--ink-subtle);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-inline-size: 0;
+	}
+
+	.jk-decision-next-title {
+		font-size: var(--text-sm);
+		font-weight: 700;
+		line-height: 1.35;
+		color: var(--ink);
+		transition: color var(--duration-fast) var(--ease-out);
+	}
+
+	.jk-decision-next-card:hover .jk-decision-next-title {
+		color: var(--accent);
+	}
+
+	.jk-decision-next-summary {
+		font-size: var(--text-xs);
+		line-height: 1.4;
+		color: var(--ink-muted);
+	}
+
+	.jk-decision-next-empty {
+		padding: var(--space-4) var(--doc-pad-x);
+		font-size: var(--text-sm);
+		color: var(--ink-muted);
+		background-color: var(--bg-canvas);
 	}
 
 	.jk-decision-static-hint {

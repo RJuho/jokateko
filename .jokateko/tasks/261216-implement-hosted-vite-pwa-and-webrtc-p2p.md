@@ -7,7 +7,7 @@ tags = ['api', 'backend', 'dependencies', 'feature', 'frontend', 'security']
 summary = 'Build standalone Vite PWA at jokateko.dev/ (GitHub Pages) with landing/connect screen and opt-in pure-Go WebRTC P2P transport (STUN/optional TURN).'
 dependencies = ['261216-verify-decisions-e2e-accessibility-secur']
 created_at = '2026-12-16T11:06:39Z'
-changed_at = '2026-12-16T16:41:33Z'
+changed_at = '2026-12-17T09:27:01Z'
 +++
 
 ## Specification
@@ -47,3 +47,25 @@ Hard constraint: `jokateko serve` HTTP server is never a PWA (no Service Worker,
 - [ ] `.github/workflows/pages.yml` deploys PWA at `jokateko.dev/` while preserving `/install.sh` and `/jokateko/`
 - [ ] Embedded `jokateko serve` HTTP output remains strictly non-PWA (no manifest, no Service Worker)
 - [ ] Playwright E2E test verifies live sync, mutations, and video streaming between `web/apps/pwa` and `jokateko serve --p2p`, and `security-reviewer` signs off
+
+## Notes
+
+### [2026-12-17 09:11 UTC]
+
+Planning update:
+- Added Tier-2 strategies: `p2p-authentication-and-credential-rotati` (32+ char host-cached auth code, DTLS-bound mutual handshake, local-only rotation via CLI / local HTTP GUI / local-only API) and `pwa-automatic-updates-and-reload-policy` (startup + 1-hour SW update checks, full-width topbar `Update available - Reload to update`, prompted reload).
+- Opened 4 architectural Decisions for human review:
+  - `261217-webrtc-signaling-architecture-for-hosted`
+  - `261217-p2p-auth-code-rotation-and-peer-session`
+  - `261217-push-notifications-delivery-and-payload`
+  - `261217-keep-p2p-media-datachannel-strictly-read`
+- Created companion Backlog task `261217-add-interactive-keyboard-actions-to-joka` (with Decision `261217-daemon-cli-keyboard-actions-tty-input-mo`) for daemon CLI keyboard actions.
+- Detailed implementation plan written for human approval before coding.
+
+### [2026-12-17 09:27 UTC]
+
+Human Decisions resolved and locked into plan:
+- `261217-webrtc-signaling-architecture-for-hosted`: **relay-plus-selfhost-and-manual** (blind relay protocol + configurable `[p2p] signaling_url` + `jokateko signal` self-host + manual SDP fallback).
+- `261217-p2p-auth-code-rotation-and-peer-session`: **rotate-revokes-all** (rotating the 32+ char auth code immediately disconnects and invalidates all paired PWA devices and drops old push subscriptions).
+- `261217-push-notifications-delivery-and-payload`: **webpush-encrypted-title** (direct pure-Go RFC 8291 `aes128gcm` + RFC 8292 VAPID Web Push with E2E-encrypted Decision title and ID).
+- `261217-keep-p2p-media-datachannel-strictly-read`: **readonly-half-duplex** (P2P `media` DataChannel stays strictly read-only daemon -> PWA).

@@ -894,8 +894,11 @@ test.describe('Decisions E2E (MCP, SSE, Media, HTTP 206, Unread Feed, Missing Me
 				}
 			})
 
-			// Open #decisions list view in static export
+			// Open #decisions list view in static export (defaults to Pending tab)
 			await page.goto(`file://${exportPath}#decisions`)
+			await expect(
+				page.locator('[data-testid="decision-filter-pending"]'),
+			).toHaveAttribute('aria-pressed', 'true')
 			await expect(
 				page.locator(`[data-testid="decision-card-${decId}"]`),
 			).toBeVisible()
@@ -959,6 +962,539 @@ test.describe('Decisions E2E (MCP, SSE, Media, HTTP 206, Unread Feed, Missing Me
 		} finally {
 			if (server) await server.stop()
 			if (exportDir) rmSync(exportDir, { recursive: true, force: true })
+		}
+	})
+
+	test('default Pending filter, All tab last, and status filtering across pending/answered/resolved/dismissed', async ({
+		page,
+	}) => {
+		let server: TestServerInstance | undefined
+		const pageErrors: string[] = []
+		page.on('pageerror', (err) => pageErrors.push(err.message))
+
+		try {
+			server = await startTestServer()
+
+			const dPendingRes = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Pending Filter Decision',
+					summary: 'Should appear under default Pending filter.',
+					question: 'Pending question.',
+					priority: 'high',
+				},
+			)
+			const dPendingId = dPendingRes.structuredContent!.id
+
+			const dAnsweredRes = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Answered Filter Decision',
+					summary: 'Should be hidden under default Pending filter.',
+					question: 'Answered question.',
+					priority: 'medium',
+				},
+			)
+			const dAnsweredId = dAnsweredRes.structuredContent!.id
+			const answerResp = await fetch(
+				`${server.url}/api/decisions/${dAnsweredId}/answer`,
+				{
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ answer: 'Approved via REST API.' }),
+				},
+			)
+			expect(answerResp.status).toBe(200)
+
+			const dResolvedRes = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Resolved Filter Decision',
+					summary: 'Resolved decision for filter coverage.',
+					question: 'Resolved question.',
+					priority: 'low',
+				},
+			)
+			const dResolvedId = dResolvedRes.structuredContent!.id
+			await callMcpTool(server.url, 'update_decision_status', {
+				id: dResolvedId,
+				status: 'resolved',
+			})
+
+			const dDismissedRes = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Dismissed Filter Decision',
+					summary: 'Dismissed decision for filter coverage.',
+					question: 'Dismissed question.',
+					priority: 'low',
+				},
+			)
+			const dDismissedId = dDismissedRes.structuredContent!.id
+			await callMcpTool(server.url, 'update_decision_status', {
+				id: dDismissedId,
+				status: 'dismissed',
+			})
+
+			await page.goto(`${server.url}/#decisions`)
+
+			// Default Pending tab is selected
+			await expect(
+				page.locator('[data-testid="decision-filter-pending"]'),
+			).toHaveAttribute('aria-pressed', 'true')
+			await expect(
+				page.locator('[data-testid="decision-filter-all"]'),
+			).toHaveAttribute('aria-pressed', 'false')
+
+			// Status filter buttons inside .jk-tier-strip appear in exact DOM order with All last
+			const filterOrder = await page
+				.locator('.jk-tier-strip > button[data-testid^="decision-filter-"]')
+				.evaluateAll((els) =>
+					els.map((el) => el.getAttribute('data-testid')),
+				)
+			expect(filterOrder).toEqual([
+				'decision-filter-pending',
+				'decision-filter-answered',
+				'decision-filter-resolved',
+				'decision-filter-dismissed',
+				'decision-filter-all',
+			])
+
+			// Under default Pending, only the pending decision is visible
+			await expect(
+				page.locator(`[data-testid="decision-card-${dPendingId}"]`),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dAnsweredId}"]`),
+			).toHaveCount(0)
+			await expect(
+				page.locator(`[data-testid="decision-card-${dResolvedId}"]`),
+			).toHaveCount(0)
+			await expect(
+				page.locator(`[data-testid="decision-card-${dDismissedId}"]`),
+			).toHaveCount(0)
+
+			// Clicking Answered shows only answered decision
+			await page.locator('[data-testid="decision-filter-answered"]').click()
+			await expect(
+				page.locator('[data-testid="decision-filter-answered"]'),
+			).toHaveAttribute('aria-pressed', 'true')
+			await expect(
+				page.locator('[data-testid="decision-filter-pending"]'),
+			).toHaveAttribute('aria-pressed', 'false')
+			await expect(
+				page.locator(`[data-testid="decision-card-${dAnsweredId}"]`),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dPendingId}"]`),
+			).toHaveCount(0)
+			await expect(
+				page.locator(`[data-testid="decision-card-${dResolvedId}"]`),
+			).toHaveCount(0)
+			await expect(
+				page.locator(`[data-testid="decision-card-${dDismissedId}"]`),
+			).toHaveCount(0)
+
+			// Clicking Resolved shows only resolved decision
+			await page.locator('[data-testid="decision-filter-resolved"]').click()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dResolvedId}"]`),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dAnsweredId}"]`),
+			).toHaveCount(0)
+
+			// Clicking Dismissed shows only dismissed decision
+			await page.locator('[data-testid="decision-filter-dismissed"]').click()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dDismissedId}"]`),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dResolvedId}"]`),
+			).toHaveCount(0)
+
+			// Clicking All shows all 4 decisions
+			await page.locator('[data-testid="decision-filter-all"]').click()
+			await expect(
+				page.locator('[data-testid="decision-filter-all"]'),
+			).toHaveAttribute('aria-pressed', 'true')
+			await expect(
+				page.locator(`[data-testid="decision-card-${dPendingId}"]`),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dAnsweredId}"]`),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dResolvedId}"]`),
+			).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-card-${dDismissedId}"]`),
+			).toBeVisible()
+
+			// Return to Pending and verify live SSE arrival appears without reload
+			await page.locator('[data-testid="decision-filter-pending"]').click()
+			const dLiveRes = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Live SSE Pending Decision',
+					summary: 'Arrives over SSE while Pending tab is active.',
+					question: 'Confirm live SSE update on default Pending tab.',
+				},
+			)
+			const dLiveId = dLiveRes.structuredContent!.id
+			await expect(
+				page.locator(`[data-testid="decision-card-${dLiveId}"]`),
+			).toBeVisible({ timeout: 5000 })
+
+			expect(pageErrors).toEqual([])
+		} finally {
+			if (server) await server.stop()
+		}
+	})
+
+	test('Decision detail timestamps left alignment, single 1px hairline seams, and full prose width', async ({
+		page,
+	}) => {
+		let server: TestServerInstance | undefined
+		const pageErrors: string[] = []
+		page.on('pageerror', (err) => pageErrors.push(err.message))
+
+		try {
+			server = await startTestServer()
+
+			const dWithTagsRes = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Layout Rail & Full-Width Prose Audit',
+					summary: 'Checks left alignment, 1px hairline seams, and full prose width.',
+					question:
+						'This question paragraph should expand to the full available width inside the docs frame without hitting an artificial 72ch column cap.',
+					asked_by: 'layout-auditor',
+					tags: ['ui', 'frontend'],
+					selection_mode: 'single',
+					options: [
+						{
+							id: 'opt-wide',
+							label: 'Full-Width Option',
+							description:
+								'Option description prose should also use the full available inline width without the 72ch cap.',
+						},
+					],
+				},
+			)
+			const dWithTagsId = dWithTagsRes.structuredContent!.id
+
+			const dNoTagsRes = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Layout Seam Without Tags',
+					summary: 'Verifies single 1px seam when tags strip is absent.',
+					question: 'Question immediately follows timestamps.',
+					asked_by: 'layout-auditor',
+				},
+			)
+			const dNoTagsId = dNoTagsRes.structuredContent!.id
+
+			// Desktop viewport check
+			await page.setViewportSize({ width: 1280, height: 720 })
+			await page.goto(`${server.url}/#decision/${dWithTagsId}`)
+			const detail = page.locator(`[data-testid="decision-detail-${dWithTagsId}"]`)
+			await expect(detail).toBeVisible()
+
+			const desktopMetrics = await detail.evaluate((root) => {
+				const header = root.querySelector<HTMLElement>('.jk-docs-header')
+				const title = root.querySelector<HTMLElement>('.jk-docs-title')
+				const timestamps = root.querySelector<HTMLElement>(
+					'.jk-task-detail-timestamps',
+				)
+				const firstCell = timestamps?.querySelector<HTMLElement>(
+					'.jk-modal-ts-cell',
+				)
+				const nextEl = timestamps?.nextElementSibling as HTMLElement | null
+				const questionProse = root.querySelector<HTMLElement>(
+					'.jk-decision-prose-pad .prose',
+				)
+				const optionProse = root.querySelector<HTMLElement>(
+					'.jk-decision-option-desc .prose',
+				)
+
+				if (
+					!header
+					|| !title
+					|| !timestamps
+					|| !firstCell
+					|| !nextEl
+					|| !questionProse
+					|| !optionProse
+				) {
+					return null
+				}
+
+				const titleLeft = title.getBoundingClientRect().left
+				const firstCellRect = firstCell.getBoundingClientRect()
+				const firstCellPadLeft = Number.parseFloat(
+					getComputedStyle(firstCell).paddingLeft,
+				)
+				const firstCellRail = firstCellRect.left + firstCellPadLeft
+
+				return {
+					titleLeft,
+					firstCellRail,
+					headerBorderBottom: getComputedStyle(header).borderBottomWidth,
+					tsBorderTop: getComputedStyle(timestamps).borderTopWidth,
+					tsBorderBottom: getComputedStyle(timestamps).borderBottomWidth,
+					nextBorderTop: getComputedStyle(nextEl).borderTopWidth,
+					nextClassName: nextEl.className,
+					questionProseMaxWidth: getComputedStyle(questionProse).maxWidth,
+					optionProseMaxWidth: getComputedStyle(optionProse).maxWidth,
+				}
+			})
+
+			expect(desktopMetrics).not.toBeNull()
+			expect(
+				Math.abs(desktopMetrics!.firstCellRail - desktopMetrics!.titleLeft),
+			).toBeLessThanOrEqual(1)
+			expect(desktopMetrics!.headerBorderBottom).toBe('0px')
+			expect(desktopMetrics!.tsBorderTop).toBe('1px')
+			expect(desktopMetrics!.tsBorderBottom).toBe('0px')
+			expect(desktopMetrics!.nextBorderTop).toBe('1px')
+			expect(desktopMetrics!.questionProseMaxWidth).toBe('none')
+			expect(desktopMetrics!.optionProseMaxWidth).toBe('none')
+
+			// Mobile viewport check: all stacked timestamp cells align with title rail
+			await page.setViewportSize({ width: 390, height: 844 })
+			const mobileMetrics = await detail.evaluate((root) => {
+				const header = root.querySelector<HTMLElement>('.jk-docs-header')
+				const title = root.querySelector<HTMLElement>('.jk-docs-title')
+				const timestamps = root.querySelector<HTMLElement>(
+					'.jk-task-detail-timestamps',
+				)
+				const cells = Array.from(
+					timestamps?.querySelectorAll<HTMLElement>('.jk-modal-ts-cell') ?? [],
+				)
+				const nextEl = timestamps?.nextElementSibling as HTMLElement | null
+
+				if (!header || !title || !timestamps || cells.length === 0 || !nextEl) {
+					return null
+				}
+
+				const titleLeft = title.getBoundingClientRect().left
+				const cellRails = cells.map((cell) => {
+					const rect = cell.getBoundingClientRect()
+					return rect.left + Number.parseFloat(getComputedStyle(cell).paddingLeft)
+				})
+
+				return {
+					titleLeft,
+					cellRails,
+					headerBorderBottom: getComputedStyle(header).borderBottomWidth,
+					tsBorderTop: getComputedStyle(timestamps).borderTopWidth,
+					tsBorderBottom: getComputedStyle(timestamps).borderBottomWidth,
+					nextBorderTop: getComputedStyle(nextEl).borderTopWidth,
+				}
+			})
+
+			expect(mobileMetrics).not.toBeNull()
+			for (const rail of mobileMetrics!.cellRails) {
+				expect(Math.abs(rail - mobileMetrics!.titleLeft)).toBeLessThanOrEqual(1)
+			}
+			expect(mobileMetrics!.headerBorderBottom).toBe('0px')
+			expect(mobileMetrics!.tsBorderTop).toBe('1px')
+			expect(mobileMetrics!.tsBorderBottom).toBe('0px')
+			expect(mobileMetrics!.nextBorderTop).toBe('1px')
+
+			// Verify single 1px seam when decision has no tags (question section follows timestamps directly)
+			await page.setViewportSize({ width: 1280, height: 720 })
+			await page.goto(`${server.url}/#decision/${dNoTagsId}`)
+			const noTagsDetail = page.locator(
+				`[data-testid="decision-detail-${dNoTagsId}"]`,
+			)
+			await expect(noTagsDetail).toBeVisible()
+
+			const noTagsSeams = await noTagsDetail.evaluate((root) => {
+				const header = root.querySelector<HTMLElement>('.jk-docs-header')
+				const timestamps = root.querySelector<HTMLElement>(
+					'.jk-task-detail-timestamps',
+				)
+				const nextEl = timestamps?.nextElementSibling as HTMLElement | null
+				if (!header || !timestamps || !nextEl) return null
+				return {
+					headerBorderBottom: getComputedStyle(header).borderBottomWidth,
+					tsBorderTop: getComputedStyle(timestamps).borderTopWidth,
+					tsBorderBottom: getComputedStyle(timestamps).borderBottomWidth,
+					nextTestId: nextEl.getAttribute('data-testid'),
+					nextBorderTop: getComputedStyle(nextEl).borderTopWidth,
+				}
+			})
+
+			expect(noTagsSeams).not.toBeNull()
+			expect(noTagsSeams!.headerBorderBottom).toBe('0px')
+			expect(noTagsSeams!.tsBorderTop).toBe('1px')
+			expect(noTagsSeams!.tsBorderBottom).toBe('0px')
+			expect(noTagsSeams!.nextTestId).toBe('decision-question-section')
+			expect(noTagsSeams!.nextBorderTop).toBe('1px')
+
+			expect(pageErrors).toEqual([])
+		} finally {
+			if (server) await server.stop()
+		}
+	})
+
+	test('post-submit Waiting Decisions horizontal scroll strip, navigation reset, all-done state, and SSE update', async ({
+		page,
+	}) => {
+		let server: TestServerInstance | undefined
+		const pageErrors: string[] = []
+		page.on('pageerror', (err) => pageErrors.push(err.message))
+
+		try {
+			server = await startTestServer()
+
+			const d1Res = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'First Pending Decision',
+					summary: 'Answer this first to reveal the waiting strip.',
+					question: 'Choose the initial direction.',
+					selection_mode: 'single',
+					priority: 'high',
+					options: [
+						{ id: 'opt-a', label: 'Option A' },
+						{ id: 'opt-b', label: 'Option B' },
+					],
+				},
+			)
+			const d1Id = d1Res.structuredContent!.id
+
+			const d2Res = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Second Pending Decision',
+					summary: 'Appears in the post-submit waiting strip after Decision 1.',
+					question: 'Choose the follow-up direction.',
+					selection_mode: 'single',
+					priority: 'medium',
+					options: [
+						{ id: 'opt-c', label: 'Option C' },
+						{ id: 'opt-d', label: 'Option D' },
+					],
+				},
+			)
+			const d2Id = d2Res.structuredContent!.id
+
+			await page.goto(`${server.url}/#decision/${d1Id}`)
+			await expect(
+				page.locator(`[data-testid="decision-detail-${d1Id}"]`),
+			).toBeVisible()
+
+			// Before submitting Decision 1, waiting strip is not rendered
+			const nextWaiting = page.locator('[data-testid="decision-next-waiting"]')
+			await expect(nextWaiting).toHaveCount(0)
+
+			// Submit Decision 1 while Decision 2 is still pending
+			await page.locator('[data-testid="decision-option-input-opt-a"]').check()
+			await page.locator('[data-testid="decision-submit-answer"]').click()
+			await expect(
+				page.locator('[data-testid="decision-detail-status"]'),
+			).toHaveText('Answered')
+
+			// Post-submit waiting strip appears immediately below .jk-decision-composer-actions
+			await expect(nextWaiting).toBeVisible()
+			const actionsBox = await page
+				.locator('[data-testid="decision-composer"] .jk-decision-composer-actions')
+				.boundingBox()
+			const nextBox = await nextWaiting.boundingBox()
+			expect(actionsBox).not.toBeNull()
+			expect(nextBox).not.toBeNull()
+			expect(nextBox!.y).toBeGreaterThanOrEqual(
+				actionsBox!.y + actionsBox!.height - 1,
+			)
+
+			// Count badge shows 1 and Decision 2 card is visible inside the horizontal scroll strip
+			await expect(
+				page.locator('[data-testid="decision-next-waiting-count"]'),
+			).toHaveText('1')
+			await expect(
+				page.locator('[data-testid="decision-next-all-done"]'),
+			).toHaveCount(0)
+
+			const scrollContainer = nextWaiting.locator('.jk-decision-next-scroll')
+			await expect(scrollContainer).toHaveCSS('overflow-x', 'auto')
+
+			const d2NextCard = scrollContainer.locator(
+				`[data-testid="decision-next-card-${d2Id}"]`,
+			)
+			await expect(d2NextCard).toBeVisible()
+			await expect(
+				page.locator(`[data-testid="decision-next-card-${d1Id}"]`),
+			).toHaveCount(0)
+
+			// Clicking the waiting card navigates to Decision 2 and resets/hides the waiting strip
+			await d2NextCard.click()
+			await expect(page).toHaveURL(new RegExp(`#decision/${d2Id}$`))
+			await expect(
+				page.locator(`[data-testid="decision-detail-${d2Id}"]`),
+			).toBeVisible()
+			await expect(nextWaiting).toHaveCount(0)
+
+			// Submit Decision 2 (0 pending Decisions remaining) -> All-done state appears
+			await page.locator('[data-testid="decision-option-input-opt-c"]').check()
+			await page.locator('[data-testid="decision-submit-answer"]').click()
+			await expect(
+				page.locator('[data-testid="decision-detail-status"]'),
+			).toHaveText('Answered')
+
+			await expect(nextWaiting).toBeVisible()
+			await expect(
+				page.locator('[data-testid="decision-next-waiting-count"]'),
+			).toHaveCount(0)
+			const allDone = page.locator('[data-testid="decision-next-all-done"]')
+			await expect(allDone).toBeVisible()
+			await expect(allDone).toContainText(
+				'All done, no decisions waiting right now.',
+			)
+
+			// Live SSE arrival of a 3rd pending decision replaces All-done with the waiting card
+			const d3Res = await callMcpTool<DecisionDetailPayload>(
+				server.url,
+				'ask_decision',
+				{
+					title: 'Third Pending Decision via SSE',
+					summary: 'Verifies live SSE update and keyboard navigation.',
+					question: 'Confirm keyboard navigation from the waiting strip.',
+				},
+			)
+			const d3Id = d3Res.structuredContent!.id
+			const d3NextCard = page.locator(
+				`[data-testid="decision-next-card-${d3Id}"]`,
+			)
+			await expect(d3NextCard).toBeVisible({ timeout: 5000 })
+			await expect(allDone).toHaveCount(0)
+			await expect(
+				page.locator('[data-testid="decision-next-waiting-count"]'),
+			).toHaveText('1')
+
+			// Keyboard activation on the waiting card navigates to Decision 3 and resets the strip
+			await d3NextCard.focus()
+			await page.keyboard.press('Enter')
+			await expect(page).toHaveURL(new RegExp(`#decision/${d3Id}$`))
+			await expect(
+				page.locator(`[data-testid="decision-detail-${d3Id}"]`),
+			).toBeVisible()
+			await expect(nextWaiting).toHaveCount(0)
+
+			expect(pageErrors).toEqual([])
+		} finally {
+			if (server) await server.stop()
 		}
 	})
 })
