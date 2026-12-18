@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/RJuho/jokateko/internal/config"
 )
 
 func TestMultichannelChaos(t *testing.T) {
@@ -28,7 +30,9 @@ func TestMultichannelChaos(t *testing.T) {
 	}
 	defer os.Remove("jokateko-chaos")
 
-	// 2. Setup temporary workspace
+	// 2. Setup temporary workspace and isolated P2P host state dir
+	t.Setenv("JOKATEKO_P2P_STATE_DIR", t.TempDir())
+	t.Setenv(config.EnvP2PSignalingURL, "")
 	workspace := t.TempDir()
 	tasksDir := filepath.Join(workspace, ".jokateko", "tasks")
 	os.MkdirAll(tasksDir, 0755)

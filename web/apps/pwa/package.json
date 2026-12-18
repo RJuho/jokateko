@@ -1,0 +1,26 @@
+{
+	"name": "@jokateko/pwa",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"preview": "vite preview",
+		"typecheck": "tsc --noEmit && tsc -p tsconfig.sw.json --noEmit"
+	},
+	"dependencies": {
+		"@jokateko/ui": "workspace:*",
+		"@lucide/solid": "1.93.0",
+		"@solidjs/web": "2.0.5",
+		"mermaid": "^12.4.1",
+		"solid-js": "2.0.5",
+		"valibot": "1.6.0"
+	},
+	"devDependencies": {
+		"@solidjs/compiler": "2.0.4",
+		"typescript": "^7.0.2",
+		"vite": "^8.4.4",
+		"vite-plugin-pwa": "^2.0.0"
+	}
+}

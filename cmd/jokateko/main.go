@@ -42,6 +42,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return cmdBuild(subArgs, stdout, stderr)
 	case "mcp":
 		return runMCP(ctx, subArgs, os.Stdin, stdout, stderr)
+	case "p2p":
+		return cmdP2P(ctx, subArgs, stdout, stderr)
+	case "signal":
+		return cmdSignal(ctx, subArgs, stdout, stderr)
 	case "version", "-v", "--version", "-version":
 		return cmdVersion(subArgs, stdout, stderr)
 	case "about":
@@ -86,6 +90,8 @@ Available Commands:
   init        Scaffold a new .jokateko/ directory and default configuration
   build       Export a single-file static HTML snapshot (--mermaidjs=cdn|bundled|none)
   mcp         Run MCP stdio server or proxy to active serve daemon
+  p2p         Inspect or rotate local WebRTC P2P pairing credentials (status|code|rotate)
+  signal      Run a self-hostable blind HTTP/SSE WebRTC signaling relay
   version     Print binary version, commit, date, and architecture
   about       Display project information, build metadata, and MIT license
   licenses    List third-party open-source dependencies and licenses

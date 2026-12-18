@@ -14,5 +14,6 @@
 @import "./styles/views/calendar.css";
 @import "./styles/views/docs.css";
 @import "./styles/views/decisions.css";
+@import "./styles/views/p2p.css";
 @import "./styles/views/mermaid.css";
 @import "./styles/utilities.css";

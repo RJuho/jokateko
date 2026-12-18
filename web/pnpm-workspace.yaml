@@ -8,6 +8,8 @@ allowBuilds:
 
 overrides:
   postcss-selector-parser: '>=6.1.5'
+  minimatch: '>=11.0.8'
+  glob: '>=14.0.6'
 
 permissions:
   '@solidjs/web':

@@ -24,10 +24,12 @@
 	"scripts": {
 		"preinstall": "node scripts/assert-pnpm.mjs --require-pnpm",
 		"build": "node scripts/assert-pnpm.mjs && pnpm --filter @jokateko/embedded run build",
+		"build:pwa": "node scripts/assert-pnpm.mjs && pnpm --filter @jokateko/pwa run build",
 		"check:fix": "node scripts/assert-pnpm.mjs && biome check --write",
 		"check": "node scripts/assert-pnpm.mjs && biome check",
 		"dev": "node scripts/assert-pnpm.mjs && pnpm --filter @jokateko/embedded run dev",
-		"test": "node scripts/assert-pnpm.mjs && node --conditions=browser --conditions=development --import ./scripts/ts-resolve.mjs --test 'packages/ui/src/**/*.test.ts'",
+		"dev:pwa": "node scripts/assert-pnpm.mjs && pnpm --filter @jokateko/pwa run dev",
+		"test": "node scripts/assert-pnpm.mjs && node --conditions=browser --conditions=development --import ./scripts/ts-resolve.mjs --test 'packages/ui/src/**/*.test.ts' 'apps/pwa/src/**/*.test.ts'",
 		"test:e2e": "node scripts/assert-pnpm.mjs && playwright test --config ../playwright.config.ts",
 		"typecheck": "node scripts/assert-pnpm.mjs && pnpm -r run typecheck"
 	},

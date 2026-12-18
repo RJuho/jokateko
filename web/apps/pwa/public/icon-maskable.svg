@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="Jokateko">
+  <title>Jokateko</title>
+  <defs>
+    <linearGradient id="mask-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1b1d22"/>
+      <stop offset="1" stop-color="#111318"/>
+    </linearGradient>
+    <linearGradient id="mask-flute" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.3"/>
+      <stop offset="0.25" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="0.65" stop-color="#000000" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.24"/>
+    </linearGradient>
+    <clipPath id="mask-safe-clip">
+      <rect x="96" y="96" width="320" height="320"/>
+    </clipPath>
+  </defs>
+
+  <!-- Full-bleed safe background for adaptive/maskable icons -->
+  <rect width="512" height="512" fill="url(#mask-bg)"/>
+
+  <g clip-path="url(#mask-safe-clip)">
+    <rect x="96" y="176" width="64" height="240" fill="#64748b"/>
+    <rect x="160" y="140" width="64" height="276" fill="#3b82f6"/>
+    <rect x="224" y="158" width="64" height="258" fill="#f59e0b"/>
+    <rect x="288" y="122" width="64" height="294" fill="#8b5cf6"/>
+    <rect x="352" y="96" width="64" height="320" fill="#10b981"/>
+
+    <rect x="96" y="96" width="64" height="320" fill="url(#mask-flute)"/>
+    <rect x="160" y="96" width="64" height="320" fill="url(#mask-flute)"/>
+    <rect x="224" y="96" width="64" height="320" fill="url(#mask-flute)"/>
+    <rect x="288" y="96" width="64" height="320" fill="url(#mask-flute)"/>
+    <rect x="352" y="96" width="64" height="320" fill="url(#mask-flute)"/>
+
+    <g stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5">
+      <line x1="160" y1="96" x2="160" y2="416"/>
+      <line x1="224" y1="96" x2="224" y2="416"/>
+      <line x1="288" y1="96" x2="288" y2="416"/>
+      <line x1="352" y1="96" x2="352" y2="416"/>
+    </g>
+
+    <path d="M148 278 L218 346 L368 188" stroke="#0f172a" stroke-opacity="0.4" stroke-width="34" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M148 272 L218 340 L368 182" stroke="#ffffff" stroke-opacity="0.96" stroke-width="24" stroke-linecap="square" stroke-linejoin="miter"/>
+  </g>
+  <rect x="96" y="96" width="320" height="320" stroke="#ffffff" stroke-opacity="0.4" stroke-width="3"/>
+</svg>

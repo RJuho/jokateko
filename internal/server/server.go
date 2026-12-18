@@ -43,6 +43,8 @@ type Server struct {
 	mediaMu     sync.RWMutex
 	mediaEngine *media.Engine
 	mediaLookup MediaLookup
+	p2pMu       sync.RWMutex
+	p2pCtrl     P2PLocalController
 }
 
 // SetMCPHandler configures an optional Model Context Protocol HTTP/SSE handler mounted at /api/mcp.
@@ -84,6 +86,11 @@ func New(svc *service.Service, sse *SSEHub) *Server {
 
 	mux := http.NewServeMux()
 	s.registerAPIRoutes(mux)
+
+	// Local-Only P2P Management Endpoints (never mounted on APIHandler)
+	mux.HandleFunc("GET /api/local/p2p/status", s.handleLocalP2PStatus)
+	mux.HandleFunc("POST /api/local/p2p/rotate", s.handleLocalP2PRotate)
+	mux.HandleFunc("POST /api/local/p2p/manual-offer", s.handleLocalP2PManualOffer)
 
 	// Model Context Protocol (MCP) Endpoint
 	mcpHandlerFunc := func(w http.ResponseWriter, r *http.Request) {

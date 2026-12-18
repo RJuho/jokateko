@@ -1,5 +1,6 @@
 import { Show } from 'solid-js'
 import { config, connectionStatus, mode } from '../../state/store'
+import { getTransport } from '../../transport'
 import { formatBrowserDateTime } from '../../utils/date'
 import { t, uiLocale } from '../../utils/i18n'
 
@@ -12,6 +13,8 @@ interface ModeIndicatorProps {
 export function ModeIndicator(props: ModeIndicatorProps) {
 	const isConnected = () => connectionStatus() === 'connected'
 	const isClient = () => mode() === 'client'
+	const transportMode = () => getTransport().mode
+	const isP2P = () => transportMode() === 'p2p'
 	const build = () => config().build
 
 	return (
@@ -60,11 +63,12 @@ export function ModeIndicator(props: ModeIndicatorProps) {
 						: t('arial_live_reconnecting')
 				}
 				data-testid='mode-indicator-live'
+				data-transport={transportMode()}
 				data-connection={connectionStatus()}
 			>
 				<div class='jk-mode-row'>
 					<span class='jk-mode-label'>
-						{isConnected() ? 'live' : 'reconnecting'}
+						{isConnected() ? (isP2P() ? 'p2p' : 'live') : 'reconnecting'}
 					</span>
 				</div>
 				<Show when={build()?.branch}>

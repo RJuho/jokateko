@@ -170,7 +170,13 @@ status = "${m.status || 'open'}"
 	let serverPort = 0
 
 	await new Promise<void>((resolve, reject) => {
-		srvProc = spawn(binaryPath, ['serve', '-dir', dir, '-port', '0'])
+		srvProc = spawn(binaryPath, ['serve', '-dir', dir, '-port', '0'], {
+			env: {
+				...process.env,
+				JOKATEKO_P2P_STATE_DIR: join(dir, '.p2p-state'),
+				JOKATEKO_P2P_SIGNALING_URL: '',
+			},
+		})
 		let output = ''
 
 		srvProc.stdout?.on('data', (data: any) => {

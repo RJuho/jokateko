@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -16,6 +18,7 @@ var (
 	tagRegex             = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	localeRe             = regexp.MustCompile(`^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
 	hexColorRe           = regexp.MustCompile(`^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$`)
+	envVarNameRe         = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	validSortByFields    = []string{"default", "priority", "target_at", "changed_at", "created_at", "title", "id"}
 	validSortDirections  = []string{"asc", "desc"}
 	validMediaSeverities = []string{"ignore", "warning", "error"}
@@ -221,6 +224,74 @@ func Validate(cfg *Config, rootPath string) error {
 	for i, dir := range cfg.Media.AllowedSourceDirs {
 		if strings.TrimSpace(dir) == "" {
 			errs = append(errs, fmt.Errorf("CFG-012: media.allowed_source_dirs at index %d must not be empty", i))
+		}
+	}
+
+	// CFG-013: WebRTC P2P STUN/TURN servers, signaling URL, and Web Push subject
+	for i, rawSTUN := range cfg.P2P.STUNServers {
+		stun := strings.TrimSpace(rawSTUN)
+		lower := strings.ToLower(stun)
+		rest, ok := strings.CutPrefix(lower, "stun:")
+		if !ok {
+			rest, ok = strings.CutPrefix(lower, "stuns:")
+		}
+		if !ok || strings.TrimSpace(rest) == "" {
+			errs = append(errs, fmt.Errorf("CFG-013: p2p.stun_servers[%d] (%q) must start with stun: or stuns:", i, rawSTUN))
+		}
+	}
+	for i, ts := range cfg.P2P.TURNServers {
+		if len(ts.URLs) == 0 {
+			errs = append(errs, fmt.Errorf("CFG-013: p2p.turn_servers[%d].urls must not be empty", i))
+		}
+		for j, rawURL := range ts.URLs {
+			u := strings.TrimSpace(rawURL)
+			lower := strings.ToLower(u)
+			rest, ok := strings.CutPrefix(lower, "turn:")
+			if !ok {
+				rest, ok = strings.CutPrefix(lower, "turns:")
+			}
+			if !ok || strings.TrimSpace(rest) == "" {
+				errs = append(errs, fmt.Errorf("CFG-013: p2p.turn_servers[%d].urls[%d] (%q) must start with turn: or turns:", i, j, rawURL))
+			}
+		}
+		if strings.TrimSpace(ts.Username) == "" {
+			errs = append(errs, fmt.Errorf("CFG-013: p2p.turn_servers[%d].username must not be empty", i))
+		}
+		if !envVarNameRe.MatchString(strings.TrimSpace(ts.CredentialEnv)) {
+			errs = append(errs, fmt.Errorf("CFG-013: p2p.turn_servers[%d].credential_env (%q) must be a valid environment variable name", i, ts.CredentialEnv))
+		}
+	}
+	if sigURL := strings.TrimSpace(cfg.P2P.SignalingURL); sigURL != "" {
+		u, err := url.Parse(sigURL)
+		if err != nil || u.Scheme == "" || u.Hostname() == "" {
+			errs = append(errs, fmt.Errorf("CFG-013: p2p.signaling_url (%q) is not a valid URL", sigURL))
+		} else {
+			scheme := strings.ToLower(u.Scheme)
+			host := u.Hostname()
+			isLoopback := strings.EqualFold(host, "localhost") || host == "127.0.0.1" || host == "::1"
+			if !isLoopback {
+				if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+					isLoopback = true
+				}
+			}
+			switch scheme {
+			case "https":
+				// always allowed
+			case "http":
+				if !isLoopback {
+					errs = append(errs, fmt.Errorf("CFG-013: p2p.signaling_url (%q) may use http only for loopback hosts (127.0.0.1, localhost, ::1)", sigURL))
+				}
+			default:
+				errs = append(errs, fmt.Errorf("CFG-013: p2p.signaling_url (%q) must use https (or http for loopback)", sigURL))
+			}
+		}
+	}
+	if subj := strings.TrimSpace(cfg.P2P.PushSubject); subj != "" {
+		lower := strings.ToLower(subj)
+		mailtoRest, isMailto := strings.CutPrefix(lower, "mailto:")
+		httpsRest, isHTTPS := strings.CutPrefix(lower, "https://")
+		if (!isMailto || strings.TrimSpace(mailtoRest) == "") && (!isHTTPS || strings.TrimSpace(httpsRest) == "") {
+			errs = append(errs, fmt.Errorf("CFG-013: p2p.push_subject (%q) must start with mailto: or https://", subj))
 		}
 	}
 

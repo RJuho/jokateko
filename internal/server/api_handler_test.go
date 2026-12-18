@@ -68,6 +68,20 @@ func TestAPIHandlerServesRESTRoutes(t *testing.T) {
 				t.Errorf("GET %s on APIHandler: got %d, want 404", path, rec.Code)
 			}
 		}
+		localRoutes := []struct {
+			method string
+			path   string
+		}{
+			{http.MethodGet, "/api/local/p2p/status"},
+			{http.MethodPost, "/api/local/p2p/rotate"},
+			{http.MethodPost, "/api/local/p2p/manual-offer"},
+		}
+		for _, route := range localRoutes {
+			rec := do(t, h, route.method, route.path, `{}`)
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("%s %s on APIHandler: got %d, want 404", route.method, route.path, rec.Code)
+			}
+		}
 	})
 }
 

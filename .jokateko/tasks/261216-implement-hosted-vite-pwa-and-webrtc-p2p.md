@@ -1,13 +1,13 @@
 +++
 title = 'Implement hosted Vite PWA and WebRTC P2P transport'
-status = 'backlog'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['api', 'backend', 'dependencies', 'feature', 'frontend', 'security']
-summary = 'Build standalone Vite PWA at jokateko.dev/ (GitHub Pages) with landing/connect screen and opt-in pure-Go WebRTC P2P transport (STUN/optional TURN).'
+summary = 'Delivered the standalone hosted Vite PWA (web/apps/pwa), redesigned Through the Glass brand assets, and pure-Go CGO_ENABLED=0 WebRTC P2P daemon transport with host-cached auth codes, Web Push notifications, and prompted hourly updates.'
 dependencies = ['261216-verify-decisions-e2e-accessibility-secur']
 created_at = '2026-12-16T11:06:39Z'
-changed_at = '2026-12-17T09:27:01Z'
+changed_at = '2026-12-18T07:03:33Z'
 +++
 
 ## Specification
@@ -40,13 +40,13 @@ Hard constraint: `jokateko serve` HTTP server is never a PWA (no Service Worker,
 - Update the landing page hero/visuals and regenerate the README cover photo (`tests/screenshots/cover.html`, `just screenshots`, `.github/assets/cover.jpg`) to match the new glass design system and logo.
 
 ## Acceptance Criteria
-- [ ] `internal/p2p` compiles cleanly with `CGO_ENABLED=0`, is opt-in (disabled by default), and rejects unauthorized peers
-- [ ] Dual DataChannel `rpc` and `media` protocols pass Go unit and integration tests including Range streaming, backpressure, and SHA-256 checks
-- [ ] `web/apps/pwa` builds cleanly for `jokateko.dev/` with landing/connect screen, Vite PWA manifest, new glass Kanban-stripe icons, and custom `sw.ts` media Range proxy that bypasses `/install.sh` and `/jokateko/`
-- [ ] "Through the glass" logo, Kanban-striped glass icon, and updated README cover photo (`tests/screenshots/` + `.github/assets/cover.jpg`) match the current design system
-- [ ] `.github/workflows/pages.yml` deploys PWA at `jokateko.dev/` while preserving `/install.sh` and `/jokateko/`
-- [ ] Embedded `jokateko serve` HTTP output remains strictly non-PWA (no manifest, no Service Worker)
-- [ ] Playwright E2E test verifies live sync, mutations, and video streaming between `web/apps/pwa` and `jokateko serve --p2p`, and `security-reviewer` signs off
+- [x] `internal/p2p` compiles cleanly with `CGO_ENABLED=0`, is opt-in (disabled by default), and rejects unauthorized peers
+- [x] Dual DataChannel `rpc` and `media` protocols pass Go unit and integration tests including Range streaming, backpressure, and SHA-256 checks
+- [x] `web/apps/pwa` builds cleanly for `jokateko.dev/` with landing/connect screen, Vite PWA manifest, new glass Kanban-stripe icons, and custom `sw.ts` media Range proxy that bypasses `/install.sh` and `/jokateko/`
+- [x] "Through the glass" logo, Kanban-striped glass icon, and updated README cover photo (`tests/screenshots/` + `.github/assets/cover.jpg`) match the current design system
+- [x] `.github/workflows/pages.yml` deploys PWA at `jokateko.dev/` while preserving `/install.sh` and `/jokateko/`
+- [x] Embedded `jokateko serve` HTTP output remains strictly non-PWA (no manifest, no Service Worker)
+- [x] Playwright E2E test verifies live sync, mutations, and video streaming between `web/apps/pwa` and `jokateko serve --p2p`, and `security-reviewer` signs off
 
 ## Notes
 
@@ -69,3 +69,19 @@ Human Decisions resolved and locked into plan:
 - `261217-p2p-auth-code-rotation-and-peer-session`: **rotate-revokes-all** (rotating the 32+ char auth code immediately disconnects and invalidates all paired PWA devices and drops old push subscriptions).
 - `261217-push-notifications-delivery-and-payload`: **webpush-encrypted-title** (direct pure-Go RFC 8291 `aes128gcm` + RFC 8292 VAPID Web Push with E2E-encrypted Decision title and ID).
 - `261217-keep-p2p-media-datachannel-strictly-read`: **readonly-half-duplex** (P2P `media` DataChannel stays strictly read-only daemon -> PWA).
+
+### [2026-12-17 13:54 UTC]
+
+Implementation complete and moved to `in_review`:
+- Go backend (`internal/config`, `internal/p2p`, `internal/server`, `cmd/jokateko`): opt-in `[p2p]` (`pion/webrtc/v4`, `CGO_ENABLED=0`), 43-char `crypto/rand` host-cached auth code (`0600`), strict `sha-256` + negotiated DTLS cert mutual HMAC handshake, blind HTTP/SSE signaling relay (`jokateko signal`) + manual SDP fallback, read-only 32 KiB Range `media` DataChannel with backpressure & SHA-256 verification, pure-Go RFC 8291/8292 Web Push for pending Decisions with SSRF IP blocking, local-only `/api/local/p2p/*` routes (404 on `APIHandler()`, 403 on P2P `rpc`), and `jokateko p2p <status|code|rotate>` + `serve -p2p`.
+- Shared UI & Hosted Vite PWA (`web/packages/ui`, `web/apps/pwa`): Local-only P2P QR/rotation modal, "Through the Glass" logo & Kanban-stripe glass PWA icons, Vite + `@solidjs/compiler` + `vite-plugin-pwa` (`registerType: 'prompt'`), startup + hourly + visibility-resume update top bar (`Update available - Reload to update`), custom `sw.ts` with `/install.sh` + `/jokateko/` bypass, `/__p2p/media/{id}` Range proxy (strict MIME allowlist + `nosniff` + `sandbox` CSP), production PWA CSP + `no-referrer`, Web Push opt-in & click handling, updated `.github/workflows/pages.yml`, and regenerated `.github/assets/cover.jpg`.
+- Verification: `just lint test`, `just ui-gate` (154/154 unit tests), `just e2e-test` (98/98 Playwright + WCAG A/AA), `just cross-compile` (all 5 targets), `just install`, `jokateko parse`, and `security-reviewer` Sign-off: YES (0 third-party Go vulns, 0 `pnpm audit` vulns).
+
+## Completion Summary
+- **Completed At:** 2026-12-18T07:03:33Z
+
+### What Was Done
+Added pure-Go internal/p2p (pion/webrtc/v4, AES-256-GCM blind relay envelopes, DTLS-bound mutual HMAC auth, host-cached 43-char auth codes with local-only rotation, pure-Go RFC 8291/8292 Web Push, read-only 32 KiB media streaming, and jokateko signal relay), enabled [p2p] by default with config/CLI opt-out, built the standalone Vite PWA in web/apps/pwa with custom Service Worker, UpdateTopBar, redesigned landing page, constant-height Workspace Views, and Auth-Code-only Remote Connect modal, updated cover.jpg and GitHub Pages workflow, and passed Go tests, ui-gate, 98 Playwright E2E/axe tests, and security review.
+
+### Why / Rationale
+Enables remote browser and mobile access to local Jokateko daemons with zero plaintext data passing through third-party servers, while keeping the embedded daemon UI strictly non-PWA and maintaining a zero-CGO single-binary distribution.

@@ -7,103 +7,149 @@
 <!--
 	Template for the README / GitHub social preview cover (1280×640).
 	`just screenshots` copies it to screenshots/cover.html with the captured
-	views and web/src/logo.svg filled in, then renders cover.png (2x) and cover-social.jpg (1x).
+	views and web/packages/ui/src/logo.svg filled in, then renders cover.png (2x) and cover-social.jpg (1x).
 -->
 <style>
 	:root {
-		--bg: #0b1022;
-		--bg-2: #141a36;
-		--ink: #f4f6ff;
-		--muted: #a9b1d6;
+		--bg: #181a1f;
+		--surface: #21242b;
+		--rule: #383c47;
+		--ink: #f1f3f7;
+		--muted: #b5bcc9;
+		--accent: #60a5fa;
 	}
 	* { box-sizing: border-box; margin: 0; }
 	html, body { width: 1280px; height: 640px; overflow: hidden; }
 	body {
 		position: relative;
-		background:
-			radial-gradient(900px 520px at 78% 40%, rgb(75 157 243 / 0.26), transparent 70%),
-			linear-gradient(135deg, var(--bg) 0%, var(--bg-2) 100%);
+		background-color: var(--bg);
 		color: var(--ink);
-		font-family: Inter, 'Segoe UI', 'Helvetica Neue', 'Liberation Sans', Arial, sans-serif;
+		font-family: Inter, 'Helvetica Neue', 'Segoe UI', 'Liberation Sans', Arial, sans-serif;
 	}
 
-	/* Tilted screenshot wall: starts behind the brand block and runs off the right edge */
+	/* Top 5-column Kanban fluted glass accent band */
+	.stripe-bar {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		height: 8px;
+		display: grid;
+		grid-template-columns: repeat(5, 1fr);
+		z-index: 4;
+		border-bottom: 1px solid var(--rule);
+	}
+	.stripe-bar span {
+		background:
+			linear-gradient(90deg, rgb(255 255 255 / 0.28) 0%, transparent 35%, rgb(0 0 0 / 0.22) 100%),
+			var(--c);
+	}
+
+	/* Swiss Grid architectural wall of captured views */
 	.wall {
 		position: absolute;
-		left: 360px;
-		top: -150px;
+		left: 420px;
+		top: -130px;
 		display: flex;
-		gap: 28px;
-		transform: perspective(2200px) rotateX(16deg) rotateY(-18deg) rotateZ(-9deg);
+		gap: 20px;
+		transform: perspective(2200px) rotateX(14deg) rotateY(-16deg) rotateZ(-7deg);
 		transform-origin: 0 50%;
 	}
-	.col { display: flex; flex-direction: column; gap: 28px; }
-	.col:nth-child(2) { margin-top: -170px; }
-	.col:nth-child(3) { margin-top: -60px; }
+	.col { display: flex; flex-direction: column; gap: 20px; }
+	.col:nth-child(2) { margin-top: -150px; }
+	.col:nth-child(3) { margin-top: -50px; }
 	.col img {
 		display: block;
-		width: 520px;
+		width: 500px;
 		aspect-ratio: 1440 / 900;
 		object-fit: cover;
 		object-position: top left;
-		border-radius: 14px;
-		border: 1px solid rgb(255 255 255 / 0.14);
-		box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.65), 0 0 0 1px rgb(0 0 0 / 0.25);
+		border-radius: 0;
+		border: 1px solid rgb(255 255 255 / 0.2);
 	}
 
-	/* Fades the wall out under the brand block so the logo stays readable */
+	/* Clean architectural veil separating the Swiss brand column from the tilted wall */
 	.fade {
 		position: absolute;
 		inset: 0;
-		background: linear-gradient(90deg, var(--bg) 0%, var(--bg) 30%, rgb(11 16 34 / 0.85) 42%, rgb(11 16 34 / 0) 62%);
+		background:
+			linear-gradient(90deg, var(--bg) 0%, var(--bg) 36%, rgb(24 26 31 / 0.88) 48%, rgb(24 26 31 / 0.1) 68%),
+			radial-gradient(640px 420px at 22% 45%, rgb(96 165 250 / 0.14), transparent 70%);
+	}
+
+	/* Swiss hairline vertical rail */
+	.rail {
+		position: absolute;
+		top: 8px;
+		bottom: 0;
+		left: 556px;
+		width: 1px;
+		background: var(--rule);
+		z-index: 2;
 	}
 
 	.brand {
 		position: absolute;
-		left: 80px;
+		left: 64px;
 		top: 50%;
 		transform: translateY(-50%);
-		width: 480px;
+		width: 456px;
+		z-index: 3;
 	}
-	/* Soft glow keeps the dark bottom of the logo gradient visible on the navy background */
 	.logo svg {
 		display: block;
-		width: 150px;
-		height: auto;
-		filter: drop-shadow(0 0 28px rgb(75 157 243 / 0.45));
+		width: 112px;
+		height: 112px;
 	}
 	h1 {
-		margin-top: 32px;
-		font-size: 72px;
+		margin-top: 28px;
+		font-size: 68px;
 		font-weight: 800;
-		letter-spacing: -0.03em;
+		letter-spacing: -0.04em;
 		line-height: 1;
 	}
 	.tagline {
-		margin-top: 18px;
-		font-size: 26px;
-		line-height: 1.35;
+		margin-top: 16px;
+		font-size: 24px;
+		line-height: 1.38;
 		color: var(--muted);
 	}
-	.chips { display: flex; gap: 10px; margin-top: 28px; }
+	/* Gapless flush Swiss Grid feature strip (0px corners, hairline dividers) */
+	.chips {
+		display: inline-flex;
+		margin-top: 28px;
+		border: 1px solid var(--rule);
+		background: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.02));
+	}
 	.chips span {
-		padding: 7px 14px;
-		border-radius: 999px;
-		border: 1px solid rgb(255 255 255 / 0.16);
-		background: rgb(255 255 255 / 0.06);
-		font-size: 16px;
+		padding: 9px 14px;
+		font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+		font-size: 13px;
+		font-weight: 600;
+		letter-spacing: 0.02em;
 		color: var(--ink);
+	}
+	.chips span + span {
+		border-left: 1px solid var(--rule);
 	}
 </style>
 </head>
 <body>
+	<div class="stripe-bar" aria-hidden="true">
+		<span style="--c: #64748b"></span>
+		<span style="--c: #3b82f6"></span>
+		<span style="--c: #f59e0b"></span>
+		<span style="--c: #8b5cf6"></span>
+		<span style="--c: #10b981"></span>
+	</div>
 	<div class="wall" id="wall"></div>
 	<div class="fade"></div>
+	<div class="rail" aria-hidden="true"></div>
 	<div class="brand">
 		<div class="logo" aria-hidden="true"><!--LOGO--></div>
 		<h1>Jokateko</h1>
-		<p class="tagline">Markdown-driven Kanban for humans and AI agents</p>
-		<div class="chips"><span>Tasks-as-Code</span><span>MCP server</span><span>Single binary</span></div>
+		<p class="tagline">Markdown-driven Kanban &amp; Decisions for humans and AI agents</p>
+		<div class="chips"><span>Tasks-as-Code</span><span>MCP</span><span>WebRTC P2P</span><span>Single Binary</span></div>
 	</div>
 <script>
 	// Filled in by tests/screenshots/capture.spec.ts; three columns, top to bottom

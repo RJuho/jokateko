@@ -1,8 +1,9 @@
 name: Pages
 
-# Publishes site/ to https://jokateko.dev (install.sh at the root) together with Jokateko's own
-# board, exported by the released binary to https://jokateko.dev/jokateko/. Called by the release
-# workflow after a stable release is published, so the site always matches a released version.
+# Publishes the hosted Vite PWA to https://jokateko.dev together with site/CNAME,
+# site/install.sh at the root, and Jokateko's own board exported by the released binary
+# to https://jokateko.dev/jokateko/. Called by the release workflow after a stable
+# release is published, so the site always matches a released version.
 # Run it by hand with a tag selected under "Use workflow from" to redeploy that release's site.
 on:
   workflow_call:
@@ -22,19 +23,28 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
-    name: Deploy to GitHub Pages
+  build:
+    name: Build Hosted PWA & Pages Artifact
     runs-on: ubuntu-latest
     permissions:
       contents: read  # check out the tagged sources
-      pages: write    # deploy to GitHub Pages
-      id-token: write # verify the deployment origin
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    container:
+      image: ghcr.io/rjuho/jokateko-devcontainer:latest
+      options: --user root
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build hosted Vite PWA
+        run: just pwa-build
+
+      - name: Stage Pages root (PWA + CNAME + install.sh)
+        run: |
+          rm -rf pages-dist
+          mkdir -p pages-dist
+          cp -a web/apps/pwa/dist/. pages-dist/
+          cp site/CNAME pages-dist/CNAME
+          cp site/install.sh pages-dist/install.sh
 
       # The installer from this checkout fetches the published release binary and verifies its
       # checksum, so the board export below doubles as an end-to-end check of the release.
@@ -44,17 +54,33 @@ jobs:
           JOKATEKO_INSTALL_DIR: ${{ runner.temp }}/bin
         run: sh site/install.sh
 
-      # One Pages deployment replaces the whole site, so the board goes into the same artifact
-      - name: Export Jokateko board
+      # One Pages deployment replaces the whole site, so the exported board goes into pages-dist/jokateko/
+      - name: Export Jokateko board & verify artifact
         run: |
-          "$RUNNER_TEMP/bin/jokateko" build -dir . -out site/jokateko -mermaidjs=cdn
-          grep -q 'id="jokateko-data"' site/jokateko/index.html
+          "$RUNNER_TEMP/bin/jokateko" build -dir . -out pages-dist/jokateko -mermaidjs=cdn
+          test -f pages-dist/index.html
+          test -f pages-dist/manifest.webmanifest
+          test -f pages-dist/sw.js
+          test -f pages-dist/install.sh
+          test -f pages-dist/CNAME
+          grep -q 'id="jokateko-data"' pages-dist/jokateko/index.html
 
-      - name: Upload site
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: site
+          path: pages-dist
 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

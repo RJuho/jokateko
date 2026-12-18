@@ -219,6 +219,29 @@ export const defaultTranslations = {
 	about_full_license_text: 'Full License Text',
 	about_no_dependencies_match: 'No dependencies match "{query}"',
 
+	// Remote P2P & Local Pairing
+	p2p_remote_access: 'Remote P2P',
+	p2p_modal_title: 'Remote P2P Access',
+	p2p_modal_subtitle:
+		'Pair the hosted PWA at jokateko.dev with this local daemon over encrypted WebRTC.',
+	p2p_auth_code_label: 'Authentication Code',
+	p2p_reveal_code: 'Reveal',
+	p2p_hide_code: 'Hide',
+	p2p_copy_code: 'Copy Code',
+	p2p_copy_pair_link: 'Copy Pairing Link',
+	p2p_rotate_code: 'Rotate Code',
+	p2p_rotating_code: 'Rotating...',
+	p2p_rotate_confirm:
+		'Rotating the authentication code immediately disconnects all paired remote devices. Continue?',
+	p2p_connected_peers: 'Connected Peers ({count})',
+	p2p_no_peers: 'No remote devices connected.',
+	p2p_signaling_connected: 'Signaling connected',
+	p2p_signaling_offline: 'Signaling offline',
+	p2p_scan_qr_hint:
+		'Scan with your phone camera or open jokateko.dev and enter the code.',
+	p2p_ice_direct: 'Direct',
+	p2p_ice_relay: 'TURN Relay',
+
 	// Aria Attributes (explicitly marked with 'arial' in name)
 	arial_main_nav: 'Main Navigation',
 	arial_mobile_nav: 'Mobile Navigation',
@@ -385,6 +408,11 @@ export const defaultTranslations = {
 	arial_close_lightbox: 'Close image preview',
 	arial_open_decision: 'Open decision {title}',
 	arial_next_waiting_decisions: 'Waiting decisions',
+
+	// Remote P2P aria & titles
+	arial_p2p_modal: 'Remote P2P access and authentication code',
+	arial_p2p_trigger: 'Remote P2P access',
+	arial_p2p_qr: 'QR code for pairing Jokateko PWA',
 } as const
 
 export type TranslationKey = keyof typeof defaultTranslations

@@ -25,6 +25,7 @@ type Config struct {
 	Tags         TagsConfig             `toml:"tags"`
 	Media        MediaConfig            `toml:"media"`
 	MCP          MCPConfig              `toml:"mcp"`
+	P2P          P2PConfig              `toml:"p2p"`
 	Translations map[string]string      `toml:"translations"`
 }
 
@@ -173,6 +174,24 @@ type MCPConfig struct {
 	Enabled        bool   `toml:"enabled"`
 	AllowMutations bool   `toml:"allow_mutations"`
 	Instructions   string `toml:"instructions"`
+}
+
+// P2PConfig defines WebRTC P2P remote access, signaling, and Web Push settings.
+type P2PConfig struct {
+	Enabled      bool               `toml:"enabled"`
+	STUNServers  []string           `toml:"stun_servers"`
+	TURNServers  []TURNServerConfig `toml:"turn_servers"`
+	SignalingURL string             `toml:"signaling_url"`
+	PushEnabled  bool               `toml:"push_enabled"`
+	PushSubject  string             `toml:"push_subject"`
+}
+
+// TURNServerConfig configures an optional TURN relay server.
+// Secrets are never stored in config.toml; CredentialEnv names the environment variable holding the credential.
+type TURNServerConfig struct {
+	URLs          []string `toml:"urls"`
+	Username      string   `toml:"username"`
+	CredentialEnv string   `toml:"credential_env"`
 }
 
 // Dirs holds the absolute entity directory paths of a workspace.

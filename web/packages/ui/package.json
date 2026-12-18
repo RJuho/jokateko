@@ -5,6 +5,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./media-id": "./src/transport/mediaId.ts",
 		"./styles.css": "./src/styles.css"
 	},
 	"scripts": {

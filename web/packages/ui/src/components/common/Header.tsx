@@ -1,4 +1,5 @@
-import { Info, Menu, Search, X } from '@lucide/solid'
+import { Info, Menu, QrCode, Search, X } from '@lucide/solid'
+import type { JSX } from '@solidjs/web'
 import {
 	createEffect,
 	createMemo,
@@ -7,6 +8,7 @@ import {
 	onSettled,
 	Show,
 } from 'solid-js'
+import * as v from 'valibot'
 import { navigateTo } from '../../router'
 import type {
 	Decision,
@@ -15,6 +17,7 @@ import type {
 	Strategy,
 	Task,
 } from '../../schemas/models'
+import { type LocalP2PStatus, LocalP2PStatusSchema } from '../../schemas/p2p'
 import {
 	activeTab,
 	config,
@@ -22,6 +25,7 @@ import {
 	filters,
 	glossary,
 	milestones,
+	mode,
 	openAboutModal,
 	pendingDecisionsCount,
 	setSearchQuery,
@@ -29,12 +33,14 @@ import {
 	type Tab,
 	tasks,
 } from '../../state/store'
+import { getTransport } from '../../transport'
 import { t, tf } from '../../utils/i18n'
 import {
 	measureInputCaretX,
 	setGlassSearchCaret,
 } from '../../utils/reededGlass'
 import { matchesQuery, normalizeQuery } from '../../utils/search'
+import { LocalP2PModal } from '../modal/LocalP2PModal'
 import { ModeIndicator } from './ModeIndicator'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -166,9 +172,44 @@ function computeSearchResults(
 	}
 }
 
-export function Header() {
+export interface HeaderProps {
+	extraActions?: JSX.Element
+}
+
+export function Header(props: HeaderProps) {
 	const [isMobileMenuOpen, setIsMobileMenuOpen] = createSignal(false)
 	const [isSearchDropdownOpen, setIsSearchDropdownOpen] = createSignal(false)
+	const [localP2PStatus, setLocalP2PStatus] =
+		createSignal<LocalP2PStatus | null>(null)
+	const [isLocalP2PModalOpen, setIsLocalP2PModalOpen] = createSignal(false)
+
+	// Probe local-only P2P status once when running against local HTTP daemon (never in p2p/static/client)
+	createEffect(
+		() => mode() === 'live',
+		(isLive) => {
+			if (!isLive || getTransport().mode !== 'live') {
+				setLocalP2PStatus(null)
+				setIsLocalP2PModalOpen(false)
+				return
+			}
+			const controller = new AbortController()
+			getTransport()
+				.request('GET', '/api/local/p2p/status', undefined, controller.signal)
+				.then((res) => {
+					if (controller.signal.aborted || !res.ok) return
+					const parsed = v.safeParse(LocalP2PStatusSchema, res.data)
+					if (parsed.success && parsed.output.enabled) {
+						setLocalP2PStatus(parsed.output)
+					} else {
+						setLocalP2PStatus(null)
+					}
+				})
+				.catch(() => {
+					// P2P local status unavailable or disabled
+				})
+			return () => controller.abort()
+		},
+	)
 
 	let searchInputEl: HTMLInputElement | undefined
 	let searchContainerEl: HTMLElement | undefined
@@ -523,8 +564,23 @@ export function Header() {
 					</Show>
 				</search>
 
-				{/* 4. Theme Toggle & About Action Cells */}
+				{/* 4. Extra Host Actions, Local P2P Trigger, Theme Toggle & About Action Cells */}
 				<div class='jk-header-actions'>
+					{props.extraActions}
+					<Show when={localP2PStatus()?.enabled}>
+						<button
+							type='button'
+							onClick={() => setIsLocalP2PModalOpen(true)}
+							class='jk-btn jk-glass-cell jk-p2p-trigger'
+							data-variant='cell'
+							title={t('arial_p2p_trigger')}
+							aria-label={t('arial_p2p_trigger')}
+							data-testid='local-p2p-trigger'
+						>
+							<QrCode class='jk-icon-md' aria-hidden='true' />
+							<span class='jk-p2p-trigger-label'>{t('p2p_remote_access')}</span>
+						</button>
+					</Show>
 					<ThemeToggle testId='theme-controller-toggle' />
 					<button
 						type='button'
@@ -617,6 +673,21 @@ export function Header() {
 								</button>
 							)}
 						</For>
+						<Show when={localP2PStatus()?.enabled}>
+							<button
+								type='button'
+								onClick={() => {
+									setIsMobileMenuOpen(false)
+									setIsLocalP2PModalOpen(true)
+								}}
+								data-testid='mobile-local-p2p-trigger'
+								class='jk-btn jk-glass-cell'
+								data-variant='cell'
+							>
+								<QrCode class='jk-icon-md' aria-hidden='true' />
+								<span>{t('p2p_remote_access')}</span>
+							</button>
+						</Show>
 						<button
 							type='button'
 							onClick={() => {
@@ -637,6 +708,13 @@ export function Header() {
 					</div>
 				</section>
 			</Show>
+
+			<LocalP2PModal
+				open={isLocalP2PModalOpen()}
+				onClose={() => setIsLocalP2PModalOpen(false)}
+				initialStatus={localP2PStatus()}
+				onStatusUpdate={(next) => setLocalP2PStatus(next)}
+			/>
 		</header>
 	)
 }

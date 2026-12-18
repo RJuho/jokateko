@@ -69,6 +69,26 @@ ui-dev: deps
 ui-build: deps
     cd web && pnpm run build
 
+# Start the hosted Vite PWA dev server (web/apps/pwa) on 0.0.0.0:5173
+[group('build')]
+pwa-dev: deps
+    cd web && pnpm --filter @jokateko/pwa run dev --host 0.0.0.0 --port 5173
+
+# Build the hosted Vite PWA into web/apps/pwa/dist/ (never embedded in Go)
+[group('build')]
+pwa-build: deps
+    cd web && pnpm run build:pwa
+
+# Build and preview the hosted Vite PWA on 0.0.0.0:4173 alongside a local blind signaling relay on 0.0.0.0:8090
+[group('build')]
+pwa-preview: build pwa-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ./{{ bin_dir }}/{{ binary }} signal -addr 0.0.0.0:8090 &
+    SIGNAL_PID=$!
+    trap 'kill "$SIGNAL_PID" 2>/dev/null || true' EXIT INT TERM
+    cd web && pnpm --filter @jokateko/pwa run preview --host 0.0.0.0 --port 4173
+
 # Build the Go binary with link-time version flags (honours GOOS/GOARCH from the environment)
 [group('build')]
 build: ui-build licenses
@@ -136,9 +156,9 @@ ui-check: deps
 ui-check-fix: deps
     cd web && pnpm run check:fix
 
-# Run all Web UI gates (typecheck, unit tests, Biome check, embedded bundle)
+# Run all Web UI gates (typecheck, unit tests, Biome check, embedded bundle, hosted PWA build)
 [group('test')]
-ui-gate: typecheck ui-test ui-check ui-build
+ui-gate: typecheck ui-test ui-check ui-build pwa-build
 
 # Run Go tests for specific packages without rebuilding Web UI (safe during parallel Go/Web work for packages not importing web)
 [group('test')]
@@ -166,9 +186,21 @@ lint: agents-check mcp-check test-hooks
     @test -z "$(gofmt -l cmd internal web tests)" || { echo "gofmt needed:"; gofmt -l cmd internal web tests; exit 1; }
     CGO_ENABLED=0 go vet ./...
 
+# Audit Go and Web dependencies for known security vulnerabilities (govulncheck + pnpm audit)
+[group('test')]
+audit: deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if command -v govulncheck >/dev/null 2>&1; then
+        CGO_ENABLED=0 govulncheck ./...
+    else
+        CGO_ENABLED=0 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+    fi
+    cd web && pnpm audit
+
 # Run Playwright end-to-end tests against a fresh build
 [group('test')]
-e2e-test: root-link build playwright-browser
+e2e-test: root-link build pwa-build playwright-browser
     {{ playwright }} test
 
 # Capture README screenshots of a demo workspace and render the cover; output goes to screenshots/

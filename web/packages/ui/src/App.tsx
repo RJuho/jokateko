@@ -1,3 +1,4 @@
+import type { JSX } from '@solidjs/web'
 import { Match, onSettled, Switch } from 'solid-js'
 import { KanbanBoard } from './components/board/KanbanBoard'
 import { MilestoneCards } from './components/board/MilestoneCards'
@@ -35,6 +36,8 @@ import { initReededGlassEngine } from './utils/reededGlass'
 
 export interface AppProps {
 	transport?: JokatekoTransport
+	topSlot?: JSX.Element
+	headerSlot?: JSX.Element
 }
 
 export function App(props: AppProps) {
@@ -85,8 +88,10 @@ export function App(props: AppProps) {
 
 	return (
 		<div class='jk-shell'>
+			{props.topSlot}
+
 			{/* Application Header */}
-			<Header />
+			<Header extraActions={props.headerSlot} />
 
 			{/* Main Content Area: Fits fixed screen height without double body scrollbars */}
 			<div class='jk-shell-main'>

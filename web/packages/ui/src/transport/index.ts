@@ -7,6 +7,7 @@ export {
 	createClientTransport,
 	createStaticTransport,
 } from './localTransport'
+export { assertValidMediaId } from './mediaId'
 export {
 	getTransport,
 	resetTransport,

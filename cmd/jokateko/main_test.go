@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/RJuho/jokateko/internal/config"
+	"github.com/RJuho/jokateko/internal/p2p"
 	"github.com/RJuho/jokateko/internal/version"
 )
 
@@ -174,6 +176,8 @@ func TestCLI_Build(t *testing.T) {
 }
 
 func TestCLI_Serve(t *testing.T) {
+	t.Setenv(p2p.EnvStateDir, t.TempDir())
+	t.Setenv(config.EnvP2PSignalingURL, "")
 	tempDir := t.TempDir()
 
 	// Initialize workspace first

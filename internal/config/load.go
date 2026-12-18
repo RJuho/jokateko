@@ -22,6 +22,12 @@ const (
 
 	// EnvPort overrides the server listening port.
 	EnvPort = "JOKATEKO_PORT"
+
+	// EnvP2PEnabled overrides [p2p] enabled ("true", "1", "false", "0").
+	EnvP2PEnabled = "JOKATEKO_P2P_ENABLED"
+
+	// EnvP2PSignalingURL overrides [p2p] signaling_url.
+	EnvP2PSignalingURL = "JOKATEKO_P2P_SIGNALING_URL"
 )
 
 // Load reads and parses the Jokateko configuration from disk.
@@ -92,6 +98,19 @@ func applyEnvOverrides(cfg *Config) {
 			cfg.Server.Port = port
 		}
 	}
+
+	if p2pEnabled := strings.ToLower(strings.TrimSpace(os.Getenv(EnvP2PEnabled))); p2pEnabled != "" {
+		switch p2pEnabled {
+		case "true", "1":
+			cfg.P2P.Enabled = true
+		case "false", "0":
+			cfg.P2P.Enabled = false
+		}
+	}
+
+	if sigURL, ok := os.LookupEnv(EnvP2PSignalingURL); ok {
+		cfg.P2P.SignalingURL = strings.TrimSpace(sigURL)
+	}
 }
 
 // rawConfig represents the optional unmarshaled TOML structure where fields
@@ -110,6 +129,7 @@ type rawConfig struct {
 	Tags         *rawTagsConfig         `toml:"tags"`
 	Media        *rawMediaConfig        `toml:"media"`
 	MCP          *rawMCPConfig          `toml:"mcp"`
+	P2P          *rawP2PConfig          `toml:"p2p"`
 	Translations map[string]string      `toml:"translations"`
 }
 
@@ -186,6 +206,15 @@ type rawMCPConfig struct {
 	Enabled        *bool   `toml:"enabled"`
 	AllowMutations *bool   `toml:"allow_mutations"`
 	Instructions   *string `toml:"instructions"`
+}
+
+type rawP2PConfig struct {
+	Enabled      *bool               `toml:"enabled"`
+	STUNServers  *[]string           `toml:"stun_servers"`
+	TURNServers  *[]TURNServerConfig `toml:"turn_servers"`
+	SignalingURL *string             `toml:"signaling_url"`
+	PushEnabled  *bool               `toml:"push_enabled"`
+	PushSubject  *string             `toml:"push_subject"`
 }
 
 // mergeConfig overlays explicit values from rawConfig onto target,
@@ -380,6 +409,36 @@ func mergeConfig(target *Config, raw *rawConfig) {
 		}
 		if raw.MCP.Instructions != nil {
 			target.MCP.Instructions = *raw.MCP.Instructions
+		}
+	}
+
+	// P2P section
+	if raw.P2P != nil {
+		if raw.P2P.Enabled != nil {
+			target.P2P.Enabled = *raw.P2P.Enabled
+		}
+		if raw.P2P.STUNServers != nil {
+			target.P2P.STUNServers = slices.Clone(*raw.P2P.STUNServers)
+		}
+		if raw.P2P.TURNServers != nil {
+			cloned := make([]TURNServerConfig, len(*raw.P2P.TURNServers))
+			for i, ts := range *raw.P2P.TURNServers {
+				cloned[i] = TURNServerConfig{
+					URLs:          slices.Clone(ts.URLs),
+					Username:      strings.TrimSpace(ts.Username),
+					CredentialEnv: strings.TrimSpace(ts.CredentialEnv),
+				}
+			}
+			target.P2P.TURNServers = cloned
+		}
+		if raw.P2P.SignalingURL != nil {
+			target.P2P.SignalingURL = strings.TrimSpace(*raw.P2P.SignalingURL)
+		}
+		if raw.P2P.PushEnabled != nil {
+			target.P2P.PushEnabled = *raw.P2P.PushEnabled
+		}
+		if raw.P2P.PushSubject != nil {
+			target.P2P.PushSubject = strings.TrimSpace(*raw.P2P.PushSubject)
 		}
 	}
 
