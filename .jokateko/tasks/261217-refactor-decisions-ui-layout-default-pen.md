@@ -1,12 +1,12 @@
 +++
 title = 'Refactor Decisions UI layout, default Pending tab, and post-submit queue strip'
-status = 'in_review'
+status = 'done'
 priority = 'medium'
 milestone = '261216-decisions-pwa'
 tags = ['frontend', 'ui']
-summary = 'Default Decisions to Pending (All tab last), fix timestamp alignment and double border, add post-submit horizontal waiting Decisions strip with all-done message, and remove 72ch prose width cap.'
+summary = 'Refactored Decisions UI to default to Pending (All tab last), fixed timestamp alignment and hairline borders, added a horizontal post-submit waiting Decisions strip with an all-done state, and removed the 72ch prose width cap.'
 created_at = '2026-12-17T09:24:02Z'
-changed_at = '2026-12-17T09:35:19Z'
+changed_at = '2026-12-18T07:03:33Z'
 +++
 
 ## Specification
@@ -27,3 +27,12 @@ Refactor the Decisions Web UI based on initial dogfooding feedback:
 - [x] `.jk-decision-prose-pad .prose` uses full available width (`max-inline-size: none`) without the `72ch` limit
 - [x] New translation keys exist in both `internal/config/default.toml` and `web/packages/ui/src/utils/i18n.ts`
 - [x] `just ui-gate`, `just lint test`, and `just e2e-test` pass (including new Playwright assertions and WCAG A/AA checks)
+
+## Completion Summary
+- **Completed At:** 2026-12-18T07:03:33Z
+
+### What Was Done
+Updated DecisionsView, AnswerComposer, and decisions.css to make Pending the default tab and move All to the end, aligned jk-task-detail-timestamps cleanly with a single 1px border, removed the max-width cap on jk-decision-prose-pad, and added a horizontally scrollable next-waiting-decisions strip after answer submission with an all-done message when empty. Verified with unit tests and Playwright E2E/axe checks.
+
+### Why / Rationale
+Improved review ergonomics based on real dogfooding feedback so users land directly on actionable Decisions and can move smoothly through the queue without wasted horizontal space or visual seams.

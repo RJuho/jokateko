@@ -1,12 +1,12 @@
 +++
 title = 'Fix MCP and UI writes echoing as unread fs changes in change_log'
-status = 'in_review'
+status = 'done'
 priority = 'high'
 milestone = '261216-decisions-pwa'
 tags = ['backend', 'bug', 'mcp']
-summary = 'Fix watcher suppression cache misses where MCP and UI writes echo back through fsnotify as duplicate source="fs" unread human changes, causing false [Jokateko Notice] banners and wasted agent tokens.'
+summary = 'Fixed watcher suppression cache misses so MCP and UI self-writes no longer echo back through fsnotify as duplicate source="fs" unread human changes.'
 created_at = '2026-12-17T09:26:16Z'
-changed_at = '2026-12-17T09:52:32Z'
+changed_at = '2026-12-18T07:03:33Z'
 +++
 
 ## Problem
@@ -37,3 +37,12 @@ Investigate and fix why self-writes from `internal/service` (`internal/writer` s
 Root cause: `SuppressionCache.ShouldSuppressWrite` and `ShouldSuppressDelete` in `internal/writer/suppress.go` deleted cache entries on the first matching `fsnotify` event, so any follow-up event for the same unchanged bytes (common after atomic rename + `syncDir` on container/virtiofs filesystems) fell through as a fake `OriginFS` human edit. Also normalized cache paths with `filepath.Clean` and aligned standalone proxy TTL (`internal/proxy/proxy.go`) from 1 s to 3 s.
 Fix: Keep matching-hash write entries and delete entries until TTL expires; delete stale write entries immediately when a different content hash arrives so genuine external edits (and reverts) are ingested as `OriginFS`.
 Verified with `just lint test` and `just chaos-test`.
+
+## Completion Summary
+- **Completed At:** 2026-12-18T07:03:33Z
+
+### What Was Done
+Normalized paths with filepath.Clean in internal/writer/suppress.go, retained matching-hash write and delete suppression entries until their TTL expires while invalidating immediately on hash mismatch, aligned internal/proxy suppression TTL to 3 seconds, and added unit and proxy tests covering multi-event bursts and rapid external edits.
+
+### Why / Rationale
+Container and virtiofs filesystems emit multiple fsnotify events for a single atomic write; popping suppression entries on the first event caused false unread human-change notices that wasted agent tokens.
