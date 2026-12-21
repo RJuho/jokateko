@@ -33,11 +33,11 @@
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
-		"@biomejs/biome": "^2.6.10",
-		"@playwright/test": "^1.65.2",
+		"@biomejs/biome": "^2.6.11",
+		"@playwright/test": "^1.66.1",
 		"@solidjs/compiler": "2.0.4",
-		"@types/node": "26.6.11",
+		"@types/node": "26.6.12",
 		"esbuild": "^0.28.2",
-		"typescript": "^7.0.2"
+		"typescript": "^7.1.2"
 	}
 }
